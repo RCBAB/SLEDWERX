@@ -406,6 +406,14 @@ deleted by the app; see Migration 8 below.
 - **Remembered view** is per browser (a cookie), not per account.
 - **Leaving with unsaved changes:** links, view switches and closing the tab
   ask first; the browser's Back button in the app doesn't.
+- **First Trail without the initial setup (accepted, 2026-11-30):** the app
+  creates Trail 1 only by finalizing the initial setup. Every screen goes
+  through it, and the server action behind Save Adjustments, Record
+  adjustment and new skis or carbides refuses a first Trail. The database
+  itself (Migration 15, as approved) still accepts a first Trail saved
+  directly with `save_suspension_configuration` while no draft exists, for
+  example by a script or an older app version. No migration was added for
+  this; it can be closed in the database later if needed.
 - **Older data:** sleds with several setups from before Quick Tune keep them
   internally; their revisions are numbered into one Trail sequence in the
   order they were saved, and the active setup's latest revision is the active

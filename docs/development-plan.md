@@ -15,7 +15,7 @@ designed and its open decisions settled before any implementation starts.
 | 1 | [Suspension Measurement / Turns](#1-suspension-measurement--turns) | Complete: both PRs merged, production testing passed |
 | 2 | [Maintenance Inspection & Replacement Tracking](#2-maintenance-inspection--replacement-tracking) | Complete: PR 1 (Migration 13), PR 2 (interface) and Migration 14 merged and live; all production testing passed |
 | 3 | [Universal touchscreen keyboard (Garage Mode)](#3-universal-touchscreen-keyboard-garage-mode) | Complete: merged (#29) and live; 12 of 12 production tests passed |
-| 4 | [Suspension setup management](#4-suspension-setup-management) | In progress: Migration 15 applied, merged (#31) and live-tested; interface PR in review (draft) |
+| 4 | [Suspension setup management](#4-suspension-setup-management) | In progress: Migration 15 and the interface (#33) merged; live acceptance testing next |
 | 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | Not started |
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Not started |
 | 7 | [Sharing screens](#7-sharing-screens) | Not started |
@@ -410,7 +410,7 @@ Additional requirements (approved 2026-11-30):
   `delete_suspension_trail`, `delete_suspension_setup`, the restore rules and
   numbering above. No existing data changes; existing Trails stay finalized.
   Details: [database.md](database.md#suspension-setup-management-migration-15).
-- **Interface PR** (draft, in review): the initial setup screen (Save Progress /
+- **Interface PR** (#33, merged and deployed): the initial setup screen (Save Progress /
   Finalize Initial Setup), Delete Trail with the next-active choice, Delete
   setup, and the Recently Deleted entries.
 
@@ -453,8 +453,9 @@ behaviour.
     again under the lock, and deleting or restoring a Trail or a setup takes
     the same lock. Regression tests: `021` and
     `scripts/test-suspension-concurrency.sh` (two real sessions).
-- **Interface PR** (draft, in review; Migration 15's functions only, no
-  migration):
+- **Interface PR** (#33; Migration 15's functions only, no migration):
+  approved and squash-merged at the approved head (`57f92fd`) on
+  2026-11-30. Live acceptance testing is next.
   - Initial setup panel at the top of the Suspension page while there are no
     Trails; Quick Tune saves into the draft with **Save Progress**;
     **Finalize Initial Setup…** asks for confirmation and makes Trail 1;
@@ -462,8 +463,13 @@ behaviour.
     setup…**.
   - Trail 1 comes only from finalizing: the Suspension Map, the snowmobile
     page and the Garage Board offer no adjustment before it, and the server
-    action refuses one. (The database itself still accepts a first Trail
-    without a draft, as Migration 15 was approved; no migration added.)
+    action refuses one.
+  - **Accepted limitation (approved 2026-11-30):** the database itself
+    still accepts a first Trail saved directly with
+    `save_suspension_configuration` while no draft exists (Migration 15 as
+    approved). The application and server-side enforcement are sufficient
+    for the current scope; no migration was added. Recorded in
+    [suspension-tuning.md](suspension-tuning.md#known-limitations).
   - **Delete** on each Trail (owners and editors), with the next-active
     choice and equipment check for the active Trail and the "only Trail"
     explanation; **Start over → Delete suspension setup…** with what is

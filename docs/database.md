@@ -907,6 +907,11 @@ every existing Trail stays a finalized Trail with its number.
   skis and carbides stay. Without `confirm` it is refused (the app shows the
   counts itself before asking). The next
   initial setup starts again at Trail 1 (numbers are unique per setup now).
+- **Accepted limitation:** `save_suspension_configuration` still accepts a
+  first Trail while the snowmobile has no Trails and no draft. The app never
+  does this (Trail 1 comes from finalizing the initial setup, and its server
+  action refuses a first Trail); closing it in the database would need a
+  migration, which was not added (approved 2026-11-30).
 - **Restoring a setup** is refused (hint `setup_conflict`) while a newer
   setup has Trails or their numbers would clash, and while a draft exists
   (`draft_exists`). Then its newest Trail becomes active if none is. Setups

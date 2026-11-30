@@ -7,6 +7,10 @@ designed and its open decisions settled before any implementation starts.
 |---|---|---|
 | 1 | [Suspension Measurement / Turns](#1-suspension-measurement--turns) | Complete: both PRs merged, production testing passed |
 | 2 | [Maintenance Inspection & Replacement Tracking](#2-maintenance-inspection--replacement-tracking) | Complete: PR 1 (Migration 13), PR 2 (interface) and Migration 14 merged and live; all production testing passed |
+| 3 | [Universal touchscreen keyboard (Garage Mode)](#3-universal-touchscreen-keyboard-garage-mode) | Planning: findings and plan under review |
+| 4 | [Suspension setup management](#4-suspension-setup-management) | Not started |
+| 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | Not started |
+| 6 | [Sharing screens](#6-sharing-screens) | Not started |
 
 Production context (as of 2026-11-25):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
@@ -312,3 +316,34 @@ Proposed change (additive):
   edits and re-saves keep the time; existing starting points and history are
   unchanged; completing an inspection resets the requirement. Limited to this
   functionality. PR 2 doesn't depend on it.
+
+---
+
+## 3. Universal touchscreen keyboard (Garage Mode)
+
+Added 2026-11-30 from production testing; ahead of sharing screens. Goal:
+operate the entire application on a wall-mounted touchscreen without a
+physical keyboard or mouse. One centralized, reusable on-screen keyboard
+(text, numbers, decimals, negative numbers and special characters as each
+field needs) throughout Garage Mode, without changing normal desktop or
+mobile use. Today the keyboard exists only in the Garage Board's Wall
+Display. Plan and open decisions: under review; nothing is built yet.
+
+## 4. Suspension setup management
+
+Added 2026-11-30 from production testing. An initial draft setup that does
+not create new Trail revisions until it is explicitly finalized, and the
+ability to delete setups and individual Trails. Not started; to be planned
+after item 3.
+
+## 5. Snowmobile card photo positioning
+
+Added 2026-11-30 from production testing. Positioning, zooming and resizing
+the snowmobile photo on its cards. Not started; to be planned after item 4.
+
+## 6. Sharing screens
+
+Invite people to a snowmobile, change their role and remove access. The
+roles, permissions and invitation functions already exist in the database;
+the app has no screens for them yet. Not started; after items 3-5.
+

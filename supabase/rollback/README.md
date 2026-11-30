@@ -18,9 +18,38 @@ below call for it, and preferably after talking it through.
 
 ## Order matters
 
-Roll back the newest migration first: Migration 14, then 13, then 12, then 11, then 10, then 9, then 8, then 7, then 6, then 5, then 4, then 3, then 2, then 1. Each
+Roll back the newest migration first: Migration 15, then 14, then 13, then 12, then 11, then 10, then 9, then 8, then 7, then 6, then 5, then 4, then 3, then 2, then 1. Each
 older rollback fails safely (changing nothing) while a newer migration that
 depends on it is still applied.
+
+---
+
+## `20261130090000_rollback.sql` (Migration 15)
+
+Undoes `supabase/migrations/20261130090000_suspension_setup_management.sql`:
+removes `suspension_revisions.is_draft`, the initial setup draft, deleting
+one Trail and deleting the whole setup (`save_suspension_draft`,
+`finalize_suspension_draft`, `delete_suspension_trail`,
+`delete_suspension_setup` and their triggers), and puts back exactly what
+Migrations 7 and 9 had: the revision and evaluation checks, numbering,
+`activate_suspension_configuration`, a required Trail number unique per
+snowmobile, and the foreign key on `restored_from_revision_id`; the Trail
+number counter (`private.suspension_setup_numbers`) is dropped. Setups,
+Trails, the active Trail, evaluations and photos are unchanged. Migration
+14's rollback refuses while Migration 15 is applied.
+
+It **refuses** (fix forward instead) while anything exists that Migrations
+1-14 can't hold: an initial setup draft (even one in Recently Deleted), a
+Trail deleted on its own, a Trail number used twice on a snowmobile (a setup
+deleted and started again at Trail 1), or a restored Trail whose original was
+permanently deleted.
+
+```sql
+set sledwerx.confirm_rollback = '20261130090000';
+-- then run the whole file in the same session.
+```
+
+Tested by `scripts/test-migration-15-rollback.sh` (CI, local stack only).
 
 ---
 
@@ -31,7 +60,8 @@ removes `maintenance_plans.inspect_baseline_at` and its trigger, and puts
 back Migration 13's `maintenance_board` exactly as it was (an inspection
 starting point is again compared by date only). Only the times the starting
 points were set are lost; schedules, starting points and service history are
-unchanged. Migration 13's rollback refuses while Migration 14 is applied.
+unchanged. Migration 13's rollback refuses while Migration 14 is applied,
+and it refuses while Migration 15 is applied (roll that back first).
 
 ```sql
 set sledwerx.confirm_rollback = '20261128090000';

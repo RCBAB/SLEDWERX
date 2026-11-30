@@ -63,6 +63,16 @@ export class QuickTuneSchemaMissing extends Error {
   }
 }
 
+/**
+ * A finalized Trail. Migration 15 adds the initial setup draft, which has no
+ * Trail number yet; this version of the app doesn't show drafts (the setup
+ * screens come with the interface PR), so they are left out by their missing
+ * number. This works the same before and after Migration 15.
+ */
+function isTrail<T extends { config_number: number | null }>(row: T): row is T & { config_number: number } {
+  return row.config_number !== null;
+}
+
 type DbError = { code?: string; message?: string } | null | undefined;
 
 /** Unknown column or table: the schema is older than this code. */
@@ -289,7 +299,7 @@ export async function getSuspensionData(sledId: string, userId: string, includeD
   }
 
   const settings = settingsBySled.get(sledId) ?? [];
-  const revisionRows = revisions.data ?? [];
+  const revisionRows = (revisions.data ?? []).filter(isTrail);
   const revisionIds = revisionRows.map((r) => r.id);
   const settingIds = settings.map((s) => s.id);
 
@@ -519,10 +529,11 @@ export async function getActiveSuspensions(sledIds: string[]): Promise<Map<strin
   ]);
   if (revisions.error || feedback.error) throw new Error("Could not load suspension setups.");
   const turnsRows = await loadTurnsRows(supabase, activeIds, false);
+  const activeTrails = (revisions.data ?? []).map((r) => r).filter(isTrail);
 
   for (const sledId of sledIds) {
     const state = (states ?? []).find((s) => s.sled_id === sledId);
-    const revision = (revisions.data ?? []).find((r) => r.id === state?.active_revision_id);
+    const revision = activeTrails.find((r) => r.id === state?.active_revision_id);
     const newest = revision
       ? latestFeedback(
           (feedback.data ?? [])

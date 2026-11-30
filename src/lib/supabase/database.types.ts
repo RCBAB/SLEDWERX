@@ -617,23 +617,17 @@ isOneToOne: false
                   ]
                 },"suspension_revisions": {
                   Row: {
-                    "based_on_revision_id": string | null,"carbide_length": string | null,"client_request_id": string | null,"config_number": number,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"engine_hours": number | null,"id": string,"note": string | null,"odometer_mi": number | null,"restored_from_revision_id": string | null,"revision_number": number,"setting_values": NonNullable<Json>,"setup_id": string,"ski_model": string | null,"sled_id": string,"updated_at": string,"updated_by": string | null,"version": number
+                    "based_on_revision_id": string | null,"carbide_length": string | null,"client_request_id": string | null,"config_number": number | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"engine_hours": number | null,"id": string,"is_draft": boolean,"note": string | null,"odometer_mi": number | null,"restored_from_revision_id": string | null,"revision_number": number,"setting_values": NonNullable<Json>,"setup_id": string,"ski_model": string | null,"sled_id": string,"updated_at": string,"updated_by": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "based_on_revision_id"?: string | null,"carbide_length"?: string | null,"client_request_id"?: string | null,"config_number": number,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"engine_hours"?: number | null,"id"?: string,"note"?: string | null,"odometer_mi"?: number | null,"restored_from_revision_id"?: string | null,"revision_number": number,"setting_values"?: NonNullable<Json>,"setup_id": string,"ski_model"?: string | null,"sled_id": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "based_on_revision_id"?: string | null,"carbide_length"?: string | null,"client_request_id"?: string | null,"config_number"?: number | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"engine_hours"?: number | null,"id"?: string,"is_draft"?: boolean,"note"?: string | null,"odometer_mi"?: number | null,"restored_from_revision_id"?: string | null,"revision_number": number,"setting_values"?: NonNullable<Json>,"setup_id": string,"ski_model"?: string | null,"sled_id": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Update: {
-                    "based_on_revision_id"?: string | null,"carbide_length"?: string | null,"client_request_id"?: string | null,"config_number"?: number,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"engine_hours"?: number | null,"id"?: string,"note"?: string | null,"odometer_mi"?: number | null,"restored_from_revision_id"?: string | null,"revision_number"?: number,"setting_values"?: NonNullable<Json>,"setup_id"?: string,"ski_model"?: string | null,"sled_id"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "based_on_revision_id"?: string | null,"carbide_length"?: string | null,"client_request_id"?: string | null,"config_number"?: number | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"engine_hours"?: number | null,"id"?: string,"is_draft"?: boolean,"note"?: string | null,"odometer_mi"?: number | null,"restored_from_revision_id"?: string | null,"revision_number"?: number,"setting_values"?: NonNullable<Json>,"setup_id"?: string,"ski_model"?: string | null,"sled_id"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
-      foreignKeyName: "suspension_revisions_restored_from_revision_id_fkey"
-      columns: ["restored_from_revision_id"]
-isOneToOne: false
-      referencedRelation: "suspension_revisions"
-      referencedColumns: ["id"]
-    },{
       foreignKeyName: "suspension_revisions_setup_id_fkey"
       columns: ["setup_id"]
 isOneToOne: false
@@ -816,6 +810,15 @@ isOneToOne: false
 "create_suspension_setup":
 { Args: { "p_copy_from_revision_id"?: string,"p_name": string,"p_notes"?: string,"p_sled_id": string }; Returns: Json
                            },
+"delete_suspension_setup":
+{ Args: { "p_confirm"?: boolean,"p_sled_id": string }; Returns: Json
+                           },
+"delete_suspension_trail":
+{ Args: { "p_equipment_installed"?: boolean,"p_next_active_revision_id"?: string,"p_revision_id": string,"p_version": number }; Returns: Json
+                           },
+"finalize_suspension_draft":
+{ Args: { "p_confirm"?: boolean,"p_revision_id": string,"p_version": number }; Returns: Json
+                           },
 "permanently_delete_sled":
 { Args: { "p_sled_id": string }; Returns: undefined
                            },
@@ -850,6 +853,9 @@ isOneToOne: false
 { Args: { "p_base_revision_id"?: string,"p_carbide_length"?: string,"p_changes"?: Json,"p_engine_hours"?: number,"p_idempotency_key"?: string,"p_note"?: string,"p_odometer_mi"?: number,"p_ski_model"?: string,"p_sled_id": string }; Returns: Json
                            } |
 { Args: { "p_base_revision_id": string,"p_carbide_length": string,"p_changes": Json,"p_engine_hours": number,"p_idempotency_key": string,"p_note": string,"p_odometer_mi": number,"p_ski_model": string,"p_sled_id": string,"p_turns": Json }; Returns: Json
+                           },
+"save_suspension_draft":
+{ Args: { "p_carbide_length"?: string,"p_changes"?: Json,"p_engine_hours"?: number,"p_note"?: string,"p_odometer_mi"?: number,"p_ski_model"?: string,"p_sled_id": string,"p_version"?: number }; Returns: Json
                            },
 "save_suspension_revision":
 { Args: { "p_base_revision_id": string,"p_changes": Json,"p_engine_hours"?: number,"p_idempotency_key"?: string,"p_note"?: string,"p_odometer_mi"?: number,"p_setup_id": string }; Returns: Json

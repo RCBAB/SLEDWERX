@@ -14,7 +14,7 @@ designed and its open decisions settled before any implementation starts.
 |---|---|---|
 | 1 | [Suspension Measurement / Turns](#1-suspension-measurement--turns) | Complete: both PRs merged, production testing passed |
 | 2 | [Maintenance Inspection & Replacement Tracking](#2-maintenance-inspection--replacement-tracking) | Complete: PR 1 (Migration 13), PR 2 (interface) and Migration 14 merged and live; all production testing passed |
-| 3 | [Universal touchscreen keyboard (Garage Mode)](#3-universal-touchscreen-keyboard-garage-mode) | Approved; implementation PR #29 (merge and deployment approved 2026-11-30); live testing pending |
+| 3 | [Universal touchscreen keyboard (Garage Mode)](#3-universal-touchscreen-keyboard-garage-mode) | Complete: merged (#29) and live; 12 of 12 production tests passed |
 | 4 | [Suspension setup management](#4-suspension-setup-management) | Not started |
 | 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | Not started |
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Not started |
@@ -364,12 +364,18 @@ Implementation: one shared keyboard for the whole app (no keyboard code per
 screen); fields describe what they take (number, decimal, negative, email,
 password, text) and the keyboard picks its layout. No database change.
 
+Status: **complete** (2026-11-30). Merged as `b661dbe`
+([#29](https://github.com/RCBAB/SLEDWERX/pull/29)) and deployed to
+production; 12 of 12 live tests on the garage touchscreen passed, and test
+records were cleaned up afterwards. User guide:
+[wall-display.md](wall-display.md).
+
 ## 4. Suspension setup management
 
 Added 2026-11-30 from production testing. An initial draft setup that does
 not create new Trail revisions until it is explicitly finalized, and the
-ability to delete setups and individual Trails. Not started; next after
-item 3.
+ability to delete setups and individual Trails. Next: planning started
+2026-11-30 (findings and plan under review; nothing built yet).
 
 ## 5. Snowmobile card photo positioning
 

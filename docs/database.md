@@ -904,7 +904,8 @@ every existing Trail stays a finalized Trail with its number.
 - **Deleting the setup.** `delete_suspension_setup(sled, confirm)` (owners and
   editors): every Trail, the draft, evaluations, photos and turns history go
   to Recently Deleted with the setup; the settings list and the installed
-  skis and carbides stay. Without `confirm` it returns the counts. The next
+  skis and carbides stay. Without `confirm` it is refused (the app shows the
+  counts itself before asking). The next
   initial setup starts again at Trail 1 (numbers are unique per setup now).
 - **Restoring a setup** is refused (hint `setup_conflict`) while a newer
   setup has Trails or their numbers would clash, and while a draft exists

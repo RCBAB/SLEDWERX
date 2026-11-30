@@ -1,5 +1,7 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
+
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -75,7 +77,13 @@ function failed(error: DbError, subject: SuspensionSubject, extra?: Partial<Susp
 
 /** A soft delete or restore of one row, with the version check. */
 async function setDeleted(
-  table: "suspension_setups" | "suspension_settings" | "suspension_feedback" | "suspension_photos" | "sled_measurement_photos",
+  table:
+    | "suspension_setups"
+    | "suspension_settings"
+    | "suspension_feedback"
+    | "suspension_photos"
+    | "sled_measurement_photos"
+    | "suspension_revisions",
   id: string,
   version: number,
   deleted: boolean,
@@ -103,6 +111,134 @@ async function setDeleted(
 /** Bring a setup and its whole history back from Recently Deleted (within 30 days). Owners and editors. */
 export async function restoreSetup(setupId: string, version: number): Promise<SuspensionActionState> {
   return setDeleted("suspension_setups", setupId, version, false, "setup");
+}
+
+// ---------------------------------------------------------------------------
+// Setup management (Migration 15): the initial setup draft, deleting one
+// Trail, deleting the whole setup. The database decides who may do what and
+// enforces every rule (one draft, no Trail beside it, the active Trail is
+// replaced first, the last Trail goes only with its setup, numbers never
+// reused); these give friendly messages.
+// ---------------------------------------------------------------------------
+
+export type DraftInput = {
+  sledId: string;
+  /** Setting id -> new value ("" or null clears it). Only changed settings. */
+  changes: Record<string, string | null>;
+  ski?: string | null;
+  carbide?: string | null;
+  /** Unchanged when null or undefined; "" clears it. */
+  note?: string | null;
+  odometer?: string | number | null;
+  engineHours?: string | number | null;
+  /** The draft's version as last loaded (null when starting it). */
+  version: number | null;
+};
+
+/**
+ * Save Progress on the initial setup: creates the draft or merges the changes
+ * into it. Nothing becomes a Trail. A stale version (changed on another
+ * device) is refused. Owners, editors and mechanics (a mechanic only on a
+ * draft they started).
+ */
+export async function saveDraft(input: DraftInput): Promise<SuspensionActionState> {
+  await signedInUser();
+  const sledId = uuidSchema.safeParse(input.sledId);
+  if (!sledId.success || (input.version !== null && !validVersion(input.version))) return { error: "Reload the page and try again." };
+  const meta = adjustmentSchema.safeParse({
+    note: input.note ?? "",
+    odometer: input.odometer == null ? "" : String(input.odometer),
+    engineHours: input.engineHours == null ? "" : String(input.engineHours),
+    idempotencyKey: randomUUID(),
+  });
+  if (!meta.success) return { fieldErrors: fieldErrorsOf(meta.error) };
+  if (input.ski != null && !isSkiModel(input.ski)) return { error: "Choose a ski model." };
+  if (input.carbide != null && !isCarbideLength(input.carbide)) return { error: "Choose a carbide length." };
+
+  const supabase = await createClient();
+  const checked = await checkedChanges(supabase, sledId.data, input.changes ?? {});
+  if (!("changes" in checked)) return checked;
+
+  const { data, error } = await supabase.rpc("save_suspension_draft", {
+    p_sled_id: sledId.data,
+    p_changes: checked.changes,
+    ...(input.ski ? { p_ski_model: input.ski } : {}),
+    ...(input.carbide ? { p_carbide_length: input.carbide } : {}),
+    // null keeps the note; "" clears it.
+    ...(input.note == null ? {} : { p_note: meta.data.note ?? "" }),
+    ...(meta.data.odometer != null ? { p_odometer_mi: meta.data.odometer } : {}),
+    ...(meta.data.engineHours != null ? { p_engine_hours: meta.data.engineHours } : {}),
+    ...(input.version !== null ? { p_version: input.version } : {}),
+  });
+  const saved = data as { revision_id?: string } | null;
+  if (error || !saved?.revision_id) return { error: suspensionErrorMessage(error, "configuration") };
+  refresh();
+  return { ok: true, id: saved.revision_id, savedAt: Date.now() };
+}
+
+/** Finalize Initial Setup (after the user confirmed): the draft becomes the next Trail and the active one. */
+export async function finalizeDraft(revisionId: string, version: number): Promise<SuspensionActionState> {
+  await signedInUser();
+  if (!uuidSchema.safeParse(revisionId).success || !validVersion(version)) return { error: "Reload the page and try again." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("finalize_suspension_draft", {
+    p_revision_id: revisionId,
+    p_version: version,
+    p_confirm: true,
+  });
+  if (error) return { error: suspensionErrorMessage(error, "configuration") };
+  const result = data as { config_number?: number } | null;
+  refresh();
+  return { ok: true, id: revisionId, configNumber: result?.config_number, savedAt: Date.now() };
+}
+
+/**
+ * Delete one Trail (to Recently Deleted with its ride evaluations and photos),
+ * or discard the initial setup draft. The active Trail needs the Trail that
+ * becomes active instead (with the usual skis and carbides check). Owners and
+ * editors.
+ */
+export async function deleteTrail(input: {
+  revisionId: string;
+  version: number;
+  nextActiveId?: string | null;
+  equipmentInstalled?: boolean;
+}): Promise<SuspensionActionState> {
+  await signedInUser();
+  if (!uuidSchema.safeParse(input.revisionId).success || !validVersion(input.version)) return { error: "Reload the page and try again." };
+  if (input.nextActiveId != null && !uuidSchema.safeParse(input.nextActiveId).success)
+    return { error: "Choose which Trail becomes active." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("delete_suspension_trail", {
+    p_revision_id: input.revisionId,
+    p_version: input.version,
+    ...(input.nextActiveId ? { p_next_active_revision_id: input.nextActiveId } : {}),
+    p_equipment_installed: input.equipmentInstalled === true,
+  });
+  if (error) return { error: suspensionErrorMessage(error, "configuration") };
+  const result = data as { config_number?: number } | null;
+  refresh();
+  return { ok: true, id: input.revisionId, configNumber: result?.config_number ?? undefined, savedAt: Date.now() };
+}
+
+/** Bring a Trail (or a discarded draft) back from Recently Deleted. The active Trail never changes. Owners and editors. */
+export async function restoreTrail(revisionId: string, version: number): Promise<SuspensionActionState> {
+  return setDeleted("suspension_revisions", revisionId, version, false, "configuration");
+}
+
+/**
+ * Delete the whole suspension setup (after the user confirmed): every Trail,
+ * the draft, ride evaluations, photos and turns history go to Recently
+ * Deleted. The settings list and the installed skis and carbides stay; the
+ * next initial setup starts again at Trail 1. Owners and editors.
+ */
+export async function deleteSetup(sledId: string): Promise<SuspensionActionState> {
+  await signedInUser();
+  if (!uuidSchema.safeParse(sledId).success) return { error: "Reload the page and try again." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_suspension_setup", { p_sled_id: sledId, p_confirm: true });
+  if (error) return { error: suspensionErrorMessage(error, "setup") };
+  return done();
 }
 
 // ---------------------------------------------------------------------------
@@ -272,6 +408,38 @@ export type ConfigurationInput = {
   idempotencyKey: string;
 };
 
+const NO_TRAILS_YET = "This snowmobile has no Trails yet. Enter the initial setup on its Suspension page and finalize it as Trail 1.";
+
+/** Changed values, checked per setting for friendly messages (the database checks them again). */
+async function checkedChanges(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  sledId: string,
+  input: Record<string, string | null>,
+): Promise<{ changes: Record<string, string | null> } | SuspensionActionState> {
+  const ids = Object.keys(input);
+  const changes: Record<string, string | null> = {};
+  const fieldErrors: Record<string, string[]> = {};
+  if (!ids.length) return { changes };
+  if (ids.length > 200 || !ids.every((id) => uuidSchema.safeParse(id).success)) return { error: "Reload the page and try again." };
+  const { data: rows, error } = await supabase
+    .from("suspension_settings")
+    .select("id, name, value_type")
+    .eq("sled_id", sledId)
+    .in("id", ids)
+    .is("deleted_at", null);
+  if (error) return failed(error, "revision");
+  const byId = new Map((rows ?? []).map((r) => [r.id, r]));
+  for (const id of ids) {
+    const setting = byId.get(id);
+    if (!setting) continue; // removed meanwhile: nothing to change
+    const check = checkSettingValue(setting.value_type as SettingValueType, input[id] ?? "", setting.name);
+    if (check.ok) changes[id] = check.value;
+    else fieldErrors[`${VALUE_FIELD}${id}`] = [check.error];
+  }
+  if (Object.keys(fieldErrors).length) return { fieldErrors, error: Object.values(fieldErrors)[0][0] };
+  return { changes };
+}
+
 /**
  * Save the next numbered configuration. Values are checked here for friendly
  * messages (per setting), then by the database, which also carries every
@@ -294,27 +462,21 @@ async function saveConfigurationCore(input: ConfigurationInput): Promise<Suspens
   if (input.carbide != null && !isCarbideLength(input.carbide)) return { error: "Choose a carbide length." };
 
   const supabase = await createClient();
-  const ids = Object.keys(input.changes ?? {});
-  const changes: Record<string, string | null> = {};
-  const fieldErrors: Record<string, string[]> = {};
-  if (ids.length) {
-    if (ids.length > 200 || !ids.every((id) => uuidSchema.safeParse(id).success)) return { error: "Reload the page and try again." };
-    const { data: rows, error } = await supabase
-      .from("suspension_settings")
-      .select("id, name, value_type")
+  // Migration 15: the first Trail comes only from finalizing the initial setup.
+  if (!base.data) {
+    const { count, error } = await supabase
+      .from("suspension_revisions")
+      .select("id", { count: "exact", head: true })
       .eq("sled_id", sledId.data)
-      .in("id", ids)
+      .eq("is_draft", false)
       .is("deleted_at", null);
-    if (error) return failed(error, "revision");
-    const byId = new Map((rows ?? []).map((r) => [r.id, r]));
-    for (const id of ids) {
-      const setting = byId.get(id);
-      if (!setting) continue; // removed meanwhile: nothing to change
-      const check = checkSettingValue(setting.value_type as SettingValueType, input.changes[id] ?? "", setting.name);
-      if (check.ok) changes[id] = check.value;
-      else fieldErrors[`${VALUE_FIELD}${id}`] = [check.error];
-    }
+    if (error && !isSchemaMissing(error)) return failed(error, "revision");
+    if (!error && !count) return { error: NO_TRAILS_YET };
   }
+  const checked = await checkedChanges(supabase, sledId.data, input.changes ?? {});
+  if (!("changes" in checked)) return checked;
+  const changes = checked.changes;
+  const fieldErrors: Record<string, string[]> = {};
   // Migration 12: turns adjustments (checked again by the database).
   const turns: Record<string, number> = {};
   const turnIds = Object.keys(input.turns ?? {});

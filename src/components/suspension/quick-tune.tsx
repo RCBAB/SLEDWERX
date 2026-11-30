@@ -3,7 +3,7 @@
 import { AlertTriangle, Camera, Link2, Minus, Plus, Split, Undo2 } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
-import { recordMeasurement, saveConfiguration, type SuspensionActionState } from "@/app/garage/suspension-actions";
+import { recordMeasurement, saveConfiguration, saveDraft, type SuspensionActionState } from "@/app/garage/suspension-actions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
@@ -25,6 +25,7 @@ import {
   configName,
   type Equipment,
   type Snapshot,
+  type SuspensionDraft,
   type SuspensionRevision,
   type SuspensionSetting,
   type SuspensionZone,
@@ -47,7 +48,8 @@ import { ReminderChip } from "./reminders";
 
 /** Measurement photos of the active configuration (Migration 10); null when there are none to show. */
 export type MeasurementPhotoAccess = {
-  configNumber: number;
+  /** null: the initial setup draft (Migration 15). */
+  configNumber: number | null;
   count: (settingId: string) => number;
   canAdd: boolean;
   open: (setting: SuspensionSetting, name: string) => void;
@@ -57,6 +59,8 @@ const MeasurementContext = createContext<MeasurementPhotoAccess | null>(null);
 /** Measurement / Turns (Migration 12) for the rows: the active Trail's status and the pending turns. */
 type TurnsAccess = {
   activeId: string | null;
+  /** Entering the initial setup (Migration 15): plain values only; turns start counting from Trail 1. */
+  initialSetup: boolean;
   photoUploads: boolean;
   turnsOf: (settingId: string) => TrailTurns | undefined;
   pending: Record<string, string>;
@@ -94,6 +98,8 @@ export function QuickTune({
   onRecorded,
   photoUploads = false,
   measurement = null,
+  initialSetup = false,
+  draft = null,
 }: {
   sledId: string;
   settings: SuspensionSetting[];
@@ -114,10 +120,18 @@ export function QuickTune({
   photoUploads?: boolean;
   /** Measurement photos of the active configuration (photo changes never touch adjustments). */
   measurement?: MeasurementPhotoAccess | null;
+  /**
+   * No Trails yet (Migration 15): changes are saved into the initial setup
+   * draft with Save Progress; nothing becomes a Trail until it is finalized.
+   */
+  initialSetup?: boolean;
+  /** The initial setup draft so far (null before the first Save Progress). */
+  draft?: SuspensionDraft | null;
 }) {
   /** The values just saved, shown until the refreshed page brings them as the active configuration. */
   const [justSaved, setJustSaved] = useState<Snapshot | null>(null);
-  const saved: Snapshot = useMemo(() => justSaved ?? active?.values ?? {}, [justSaved, active]);
+  const base = initialSetup ? (draft?.values ?? null) : (active?.values ?? null);
+  const saved: Snapshot = useMemo(() => justSaved ?? base ?? {}, [justSaved, base]);
   const [pending, setPending] = useState<PendingValues>({});
   // Migration 12: typed turns adjustments, Measurement / Turns choice per setting.
   const [justSavedTurns, setJustSavedTurns] = useState<TrailTurnsMap | null>(null);
@@ -135,10 +149,12 @@ export function QuickTune({
   // new skis or carbides, someone else's save): keep anything typed, now
   // measured against the new active values. Making another configuration
   // active on purpose starts Quick Tune afresh (the page remounts it).
-  const [baseId, setBaseId] = useState(active?.id ?? null);
-  const activeId = active?.id ?? null;
-  if (activeId !== baseId) {
-    setBaseId(activeId);
+  // The initial setup's draft counts as changed with every save (its version).
+  const baseKey = initialSetup ? (draft ? `${draft.id}:${draft.version}` : null) : (active?.id ?? null);
+  const [baseId, setBaseId] = useState(baseKey);
+  const activeId = initialSetup ? null : (active?.id ?? null);
+  if (baseKey !== baseId) {
+    setBaseId(baseKey);
     setJustSaved(null);
     setJustSavedTurns(null);
   }
@@ -174,6 +190,7 @@ export function QuickTune({
 
   const turnsAccess: TurnsAccess = {
     activeId,
+    initialSetup,
     photoUploads,
     turnsOf: (id) => activeTurns[id],
     pending: pendingTurns,
@@ -189,7 +206,7 @@ export function QuickTune({
         return next;
       });
     },
-    mode: (id) => modes[id] ?? "measurement",
+    mode: (id) => (initialSetup ? "measurement" : (modes[id] ?? "measurement")),
     setMode: (ids, mode) => {
       setModes((m) => ({ ...m, ...Object.fromEntries(ids.map((id) => [id, mode])) }));
       // A setting gets either a measurement or turns in one save, never both.
@@ -239,16 +256,26 @@ export function QuickTune({
     setBusy(true);
     setError(null);
     try {
-      const result = await saveConfiguration({
-        sledId,
-        baseRevisionId: active?.id ?? null,
-        changes,
-        turns,
-        note,
-        odometer,
-        engineHours,
-        idempotencyKey: key,
-      });
+      const result = initialSetup
+        ? await saveDraft({
+            sledId,
+            changes,
+            // An empty note box keeps the saved note.
+            note: note.trim() ? note : null,
+            odometer,
+            engineHours,
+            version: draft?.version ?? null,
+          })
+        : await saveConfiguration({
+            sledId,
+            baseRevisionId: active?.id ?? null,
+            changes,
+            turns,
+            note,
+            odometer,
+            engineHours,
+            idempotencyKey: key,
+          });
       if (result.ok) {
         // Show the saved values at once (not the previous ones) until the refresh arrives.
         const after = applyChanges(saved, changes, settings);
@@ -378,7 +405,9 @@ export function QuickTune({
                           <span data-testid="change-count">
                             {count} change{count === 1 ? "" : "s"}
                           </span>{" "}
-                          · saved as the next Trail configuration · notes (optional)
+                          {initialSetup
+                            ? "· saved to the initial setup (not a Trail yet) · notes (optional)"
+                            : "· saved as the next Trail configuration · notes (optional)"}
                         </>
                       )}
                     </span>
@@ -404,7 +433,13 @@ export function QuickTune({
                       onClick={() => void save()}
                       disabled={busy || invalid.size > 0 || !count}
                     >
-                      {busy ? "Saving…" : confirmLarge && large.length ? "Save Anyway" : "Save Adjustments"}
+                      {busy
+                        ? "Saving…"
+                        : initialSetup
+                          ? "Save Progress"
+                          : confirmLarge && large.length
+                            ? "Save Anyway"
+                            : "Save Adjustments"}
                     </Button>
                   </div>
                 </div>
@@ -594,6 +629,7 @@ function Control({
   const methods = setting.inputMethods;
   const t = tc?.turnsOf(setting.id);
   const outstanding = turnsOutstanding(t);
+  const initialSetup = tc?.initialSetup ?? false;
   const mode: "measurement" | "turns" =
     methods === "turns" ? "turns" : methods === "measurement" ? "measurement" : (tc?.mode(setting.id) ?? "measurement");
   const typedTurns = tc?.pending[setting.id] ?? "";
@@ -675,9 +711,13 @@ function Control({
         ) : null}
       </div>
 
-      {canAdjust ? (
+      {canAdjust && initialSetup && methods === "turns" ? (
+        <p className="max-w-56 text-right text-sm text-muted" data-testid="qt-turns-later">
+          Adjusted in turns from Trail 1
+        </p>
+      ) : canAdjust ? (
         <div className={cn("flex flex-col items-end gap-2", !number && "w-full sm:w-auto")}>
-          {methods === "both" ? (
+          {methods === "both" && !initialSetup ? (
             <div className="inline-flex rounded-xl bg-white/5 p-1 ring-1 ring-white/10" role="group" aria-label={`How to adjust ${name}`}>
               {(["measurement", "turns"] as const).map((m) => (
                 <button

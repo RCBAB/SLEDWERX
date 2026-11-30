@@ -60,8 +60,20 @@ async function save(page: Page, values: Record<string, string>) {
     const [sectionId, name] = key.split("|");
     await section(page, sectionId).getByRole("textbox", { name, exact: true }).fill(value);
   }
+  if (await suspensionPage(page).getByTestId("initial-setup").isVisible()) return saveInitialSetup(page);
   await bar(page).getByRole("button", { name: "Save Adjustments" }).click();
   await expect(bar(page)).toBeHidden({ timeout: 15_000 });
+}
+
+/** Migration 15: with no Trails yet, Quick Tune saves the initial setup (Save Progress), then it's finalized as Trail 1. */
+async function saveInitialSetup(page: Page) {
+  await bar(page).getByRole("button", { name: "Save Progress" }).click();
+  await expect(bar(page)).toBeHidden({ timeout: 15_000 });
+  await expect(suspensionPage(page).getByTestId("initial-setup")).toHaveAttribute("data-draft", "true", { timeout: 15_000 });
+  await suspensionPage(page).getByRole("button", { name: "Finalize Initial Setup…" }).click();
+  const finalize = page.getByRole("dialog", { name: "Finalize Initial Setup" });
+  await finalize.getByRole("button", { name: "Finalize as Trail 1" }).click();
+  await expect(finalize).toBeHidden({ timeout: 15_000 });
 }
 
 async function choose(page: Page, slot: number, name: string, file = png(`photo-${slot}`)) {

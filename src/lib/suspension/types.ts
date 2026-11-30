@@ -133,6 +133,12 @@ export function equipmentMismatch(required: Equipment, installed: Equipment): bo
 /** Numbered configurations are shown as "Trail N". */
 export const configName = (number: number) => `Trail ${number}`;
 
+/** The initial setup draft has no number yet (Migration 15). */
+export const INITIAL_SETUP = "Initial setup";
+
+/** "Trail N", or "Initial setup" for the draft. */
+export const trailLabel = (number: number | null) => (number === null ? INITIAL_SETUP : configName(number));
+
 export const MAX_SUSPENSION_PHOTOS = 6;
 /** Measurement photos per setting per configuration (Migration 10). */
 export const MAX_MEASUREMENT_PHOTOS = 2;
@@ -207,6 +213,8 @@ export type SuspensionRevision = {
   number: number;
   /** Sled-wide configuration number: "Trail N". */
   configNumber: number;
+  /** Row version (deleting a Trail checks it; Migration 15). */
+  version: number;
   equipment: Equipment;
   /** The configuration this one was made from (if recorded). */
   basedOnId: string | null;
@@ -233,7 +241,8 @@ export type SuspensionRevision = {
 export type SuspensionSetup = { id: string; name: string; notes: string | null; isActive: boolean; version: number; createdAt: string };
 
 export type DeletedSuspensionItem = {
-  kind: "setup" | "setting" | "feedback";
+  /** trail: one Trail deleted on its own; draft: a discarded initial setup (Migration 15). */
+  kind: "setup" | "setting" | "feedback" | "trail" | "draft";
   id: string;
   name: string;
   detail: string | null;
@@ -241,6 +250,27 @@ export type DeletedSuspensionItem = {
   /** Whole days left to restore it (worked out when the page was loaded). */
   daysLeft: number;
   version: number;
+};
+
+/**
+ * The initial setup draft (Migration 15): saved progress before Trail 1. It
+ * has no number, is never active, and can be continued on any device until it
+ * is finalized as the first Trail.
+ */
+export type SuspensionDraft = {
+  id: string;
+  version: number;
+  /** Values entered so far (may be incomplete). */
+  values: Snapshot;
+  equipment: Equipment;
+  note: string | null;
+  odometer: number | null;
+  engineHours: number | null;
+  createdBy: string | null;
+  createdByName: string;
+  updatedAt: string;
+  updatedByName: string;
+  measurementPhotos: MeasurementPhoto[];
 };
 
 /** Everything the Suspension page shows for one sled. */
@@ -256,8 +286,10 @@ export type SuspensionData = {
   installed: Equipment;
   /** Whether the database has measurement photos (Migration 10). */
   measurementPhotos: boolean;
-  /** Recently Deleted setups, settings and feedback (owners and editors only), newest first. */
+  /** Recently Deleted setups, Trails, drafts, settings and feedback (owners and editors only), newest first. */
   deleted: DeletedSuspensionItem[];
+  /** The initial setup draft, while the snowmobile has no Trails (Migration 15). */
+  draft: SuspensionDraft | null;
 };
 
 /** A sled's suspension at a glance (sled page and Garage Board). */

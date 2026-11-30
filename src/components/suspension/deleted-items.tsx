@@ -2,7 +2,7 @@
 
 import { RotateCcw } from "lucide-react";
 
-import { restoreFeedback, restoreSetting, restoreSetup } from "@/app/garage/suspension-actions";
+import { restoreFeedback, restoreSetting, restoreSetup, restoreTrail } from "@/app/garage/suspension-actions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { DeletedSuspensionItem } from "@/lib/suspension/types";
@@ -10,10 +10,14 @@ import type { DeletedSuspensionItem } from "@/lib/suspension/types";
 import { LocalDate, useRun } from "./shared";
 
 /**
- * Setups, settings and ride feedback deleted in the last 30 days, for owners
- * and editors. Restoring a setup brings back its whole history; a setting,
- * its reference photos; feedback, exactly as it was (author, ride date,
- * rating, note, revision). Nothing here is permanently removed by the app.
+ * Setups, Trails, initial setup drafts, settings and ride feedback deleted in
+ * the last 30 days, for owners and editors. Restoring a setup brings back its
+ * whole history (and its newest Trail becomes active if none is); a Trail,
+ * its ride evaluations and photos, without changing the active Trail; a
+ * draft, while the snowmobile has no Trails; a setting, its reference photos;
+ * feedback, exactly as it was. The database refuses a restore that would
+ * clash (for example an old setup beside a newer one) with a message saying
+ * why. Nothing here is permanently removed by the app.
  */
 export function DeletedItems({ items }: { items: DeletedSuspensionItem[] }) {
   const { busy, error, run } = useRun();
@@ -50,9 +54,11 @@ export function DeletedItems({ items }: { items: DeletedSuspensionItem[] }) {
                   void run(() =>
                     item.kind === "setup"
                       ? restoreSetup(item.id, item.version)
-                      : item.kind === "setting"
-                        ? restoreSetting(item.id, item.version)
-                        : restoreFeedback(item.id, item.version),
+                      : item.kind === "trail" || item.kind === "draft"
+                        ? restoreTrail(item.id, item.version)
+                        : item.kind === "setting"
+                          ? restoreSetting(item.id, item.version)
+                          : restoreFeedback(item.id, item.version),
                   )
                 }
               >

@@ -31,6 +31,8 @@ export type HistoryActions = {
   onAddEvaluation: (revision: SuspensionRevision) => void;
   onEditEvaluation: (revision: SuspensionRevision, feedback: SuspensionFeedback) => void;
   onPhotos: (revision: SuspensionRevision) => void;
+  /** Delete this Trail (owners and editors; Migration 15). */
+  onDelete?: (revision: SuspensionRevision) => void;
 };
 
 /**
@@ -98,6 +100,7 @@ function ConfigurationCard({
   onAddEvaluation,
   onEditEvaluation,
   onPhotos,
+  onDelete,
 }: {
   revision: SuspensionRevision;
   base: SuspensionRevision | undefined;
@@ -282,6 +285,12 @@ function ConfigurationCard({
           <Button type="button" variant="ghost" onClick={() => onPhotos(revision)} aria-label={`Photos of ${name}`}>
             <Camera aria-hidden className="size-4" />
             Photos{revision.photos.length ? ` (${revision.photos.length})` : ""}
+          </Button>
+        ) : null}
+        {can.canRemove && onDelete ? (
+          <Button type="button" variant="ghost" onClick={() => onDelete(revision)} aria-label={`Delete ${name}`}>
+            <Trash2 aria-hidden className="size-4" />
+            Delete
           </Button>
         ) : null}
       </div>

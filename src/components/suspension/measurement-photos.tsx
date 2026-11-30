@@ -8,7 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { saveMeasurementPhoto } from "@/lib/suspension/measurement-photo-upload";
-import { MAX_MEASUREMENT_PHOTOS, configName, type MeasurementPhoto, type SuspensionRevision } from "@/lib/suspension/types";
+import { MAX_MEASUREMENT_PHOTOS, trailLabel, type MeasurementPhoto } from "@/lib/suspension/types";
 
 /** The small camera + "1/2" beside a measurement. */
 export function MeasurementPhotoButton({
@@ -21,7 +21,8 @@ export function MeasurementPhotoButton({
   count: number;
   /** "Sag", "Compression (Left)". */
   name: string;
-  configNumber: number;
+  /** null: the initial setup draft. */
+  configNumber: number | null;
   /** "L" / "R" on a combined left/right row. */
   side?: string;
   onClick: () => void;
@@ -30,7 +31,7 @@ export function MeasurementPhotoButton({
     <button
       type="button"
       onClick={onClick}
-      aria-label={`Measurement photos of ${name} on ${configName(configNumber)}, ${count} of ${MAX_MEASUREMENT_PHOTOS}`}
+      aria-label={`Measurement photos of ${name} on ${trailLabel(configNumber)}, ${count} of ${MAX_MEASUREMENT_PHOTOS}`}
       className={cn(
         "-ml-2 inline-flex min-h-11 min-w-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold hover:bg-white/5 hover:text-foreground",
         count ? "text-foreground/90" : "text-muted",
@@ -64,7 +65,8 @@ export function MeasurementPhotoManager({
   canRemove,
 }: {
   sledId: string;
-  revision: Pick<SuspensionRevision, "id" | "configNumber">;
+  /** A Trail, or the initial setup draft (configNumber null). */
+  revision: { id: string; configNumber: number | null };
   settingId: string;
   name: string;
   photos: MeasurementPhoto[];
@@ -75,7 +77,7 @@ export function MeasurementPhotoManager({
   const [viewing, setViewing] = useState<MeasurementPhoto | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
-  const trail = configName(revision.configNumber);
+  const trail = trailLabel(revision.configNumber);
   const target = { sledId, revisionId: revision.id, settingId };
   const firstOutdated = photos.filter((p) => p.inherited && p.outdated).sort((a, b) => a.slot - b.slot)[0]?.slot ?? null;
 

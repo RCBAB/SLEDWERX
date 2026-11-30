@@ -897,7 +897,10 @@ every existing Trail stays a finalized Trail with its number.
   `choose_next_active`), which is activated first with the usual equipment
   check. The last Trail can't be deleted on its own (hint `last_trail`).
   Restoring it brings everything back and never changes the active Trail.
-  Later Trails are untouched; numbers are never reused.
+  Later Trails are untouched; numbers are never reused, even after a deleted
+  Trail is permanently removed: `private.suspension_setup_numbers` keeps each
+  setup's highest number given (filled from the existing Trails, written only
+  by the numbering trigger, not readable by users).
 - **Deleting the setup.** `delete_suspension_setup(sled, confirm)` (owners and
   editors): every Trail, the draft, evaluations, photos and turns history go
   to Recently Deleted with the setup; the settings list and the installed
@@ -907,13 +910,20 @@ every existing Trail stays a finalized Trail with its number.
   setup has Trails or their numbers would clash, and while a draft exists
   (`draft_exists`). Then its newest Trail becomes active if none is. Setups
   deleted before Migration 15 restore as before.
+- **Two devices at once.** Everything that changes which Trails exist or
+  which one is active (draft saves, finalizing, deleting or restoring a
+  Trail, activating, deleting or restoring a setup) holds the snowmobile's
+  suspension lock and reads the Trail again under it, so a device that had to
+  wait never acts on what it read before (tested with two real sessions in
+  `scripts/test-suspension-concurrency.sh`).
 - **Cleanup.** `restored_from_revision_id` loses its foreign key (like
   `based_on_revision_id`), so permanently deleting a Trail that a surviving
   Trail was restored from never fails. Files stay while any row of any Trail
   refers to them (Migrations 8 and 11, unchanged); a later Trail's inherited
   measurement photos are its own rows.
 
-Tests: `021_suspension_setup_management.test.sql`; rollback
+Tests: `021_suspension_setup_management.test.sql`,
+`scripts/test-suspension-concurrency.sh`; rollback
 `supabase/rollback/20261130090000_rollback.sql` and
 `scripts/test-migration-15-rollback.sh`.
 

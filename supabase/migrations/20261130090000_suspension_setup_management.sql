@@ -17,7 +17,9 @@
 --   brings them back and never changes the active Trail. The active Trail is
 --   deleted only by delete_suspension_trail, which first makes another Trail
 --   active (the usual skis and carbides check); the last Trail can't be
---   deleted on its own (delete the setup). Numbers are never reused (gaps stay).
+--   deleted on its own (delete the setup). Numbers are never reused (gaps
+--   stay), even after a deleted Trail is permanently removed: each setup keeps
+--   its highest number given (private.suspension_setup_numbers).
 --   Later Trails are untouched: their values, turns, measurements and their
 --   own (inherited) photo rows belong to them.
 -- * Deleting the whole setup (owners and editors): every Trail and the draft
@@ -30,6 +32,10 @@
 --   based_on_revision_id), so permanently deleting a Trail that a surviving
 --   Trail was restored from can never fail; files stay while ANY row of any
 --   Trail refers to them (Migrations 8 and 11, unchanged).
+--
+-- * Concurrency: every change to which Trails exist or which one is active
+--   holds the snowmobile's suspension lock and reads the Trail again under it,
+--   so two devices never act on what the other has just changed.
 --
 -- Existing data is not changed: every existing Trail is a finalized Trail
 -- with its number, and nothing existing is deleted or renumbered.
@@ -59,6 +65,20 @@ create unique index suspension_revisions_one_draft
 
 comment on column public.suspension_revisions.is_draft is
   'Migration 15: the initial setup, still a draft (no number, never active, editable). Finalizing makes it a Trail.';
+
+-- The highest Trail number each setup has given, so a number is never given
+-- again even after its Trail is permanently removed by the cleanup. Written
+-- only by the numbering trigger. No foreign key: a row outlives a purged
+-- setup harmlessly (setup ids are never reused), and the cleanup never has to
+-- reach this table. Filled here from the existing Trails (nothing existing
+-- changes).
+create table private.suspension_setup_numbers (
+  setup_id uuid primary key,
+  last_number integer not null check (last_number > 0)
+);
+revoke all on private.suspension_setup_numbers from public, anon, authenticated;
+insert into private.suspension_setup_numbers (setup_id, last_number)
+select r.setup_id, max(r.config_number) from public.suspension_revisions r group by r.setup_id;
 
 -- Informational only (no foreign key), like based_on_revision_id: a purge of
 -- the Trail it was restored from must never fail or touch this Trail.
@@ -178,6 +198,9 @@ begin
       raise exception 'Suspension revisions cannot be changed. Save a new revision instead.' using errcode = '42501';
     end if;
     if new.deleted_at is distinct from old.deleted_at then
+      -- Under the snowmobile's suspension lock, so the checks below see what
+      -- another device has just done (activating, deleting, restoring, finalizing).
+      perform pg_advisory_xact_lock(hashtextextended('sledwerx.suspension_config:' || old.sled_id::text, 0));
       select s.deleted_at into v_setup from public.suspension_setups s where s.id = new.setup_id;
       if new.deleted_at is not null then
         -- With its setup (Migration 7), or on its own (Migration 15).
@@ -254,7 +277,9 @@ $$;
 
 -- Numbers: the next one when a Trail is saved or a draft is finalized. Only
 -- setups that aren't deleted count, so a new setup starts again at Trail 1;
--- deleted Trails of a live setup keep their numbers (never reused).
+-- deleted Trails of a live setup keep their numbers, and a number is never
+-- given again even once its Trail is permanently removed (each setup's
+-- highest number given is kept in private.suspension_setup_numbers).
 create or replace function private.tg_suspension_revisions_number()
 returns trigger
 language plpgsql
@@ -271,10 +296,16 @@ begin
     new.config_number := null;
   else
     perform pg_advisory_xact_lock(hashtextextended('sledwerx.suspension_config:' || new.sled_id::text, 0));
-    new.config_number := coalesce(
+    new.config_number := greatest(
       (select max(r.config_number) from public.suspension_revisions r
        join public.suspension_setups s on s.id = r.setup_id and s.deleted_at is null
-       where r.sled_id = new.sled_id), 0) + 1;
+       where r.sled_id = new.sled_id),
+      (select max(n.last_number) from private.suspension_setup_numbers n
+       join public.suspension_setups s on s.id = n.setup_id and s.deleted_at is null
+       where s.sled_id = new.sled_id),
+      0) + 1;
+    insert into private.suspension_setup_numbers (setup_id, last_number) values (new.setup_id, new.config_number)
+    on conflict (setup_id) do update set last_number = greatest(private.suspension_setup_numbers.last_number, excluded.last_number);
   end if;
   if tg_op = 'INSERT' and new.ski_model is null and new.carbide_length is null then
     select st.ski_model, st.carbide_length into v_state from public.sled_suspension_state st where st.sled_id = new.sled_id;
@@ -366,6 +397,7 @@ set search_path = ''
 as $$
 begin
   if old.deleted_at is not null and new.deleted_at is null then
+    perform pg_advisory_xact_lock(hashtextextended('sledwerx.suspension_config:' || old.sled_id::text, 0));
     if exists (
       select 1 from public.suspension_setups os
       join public.suspension_revisions o on o.setup_id = os.id and o.deleted_at is null
@@ -583,6 +615,9 @@ begin
   end if;
 
   perform pg_advisory_xact_lock(hashtextextended('sledwerx.suspension_config:' || v_rev.sled_id::text, 0));
+  -- Read again under the lock: another device may have just changed it.
+  select r.id, r.sled_id, r.is_draft, r.deleted_at, r.version, r.ski_model, r.carbide_length into v_rev
+  from public.suspension_revisions r where r.id = p_revision_id;
 
   if not v_rev.is_draft or v_rev.deleted_at is not null then
     raise exception 'This initial setup was already finalized or discarded. Reload it.' using errcode = 'PT409', hint = 'not_draft';
@@ -637,6 +672,15 @@ begin
   end if;
 
   perform pg_advisory_xact_lock(hashtextextended('sledwerx.suspension_config:' || v_rev.sled_id::text, 0));
+  -- Read again under the lock: another device may have just deleted or changed it.
+  select r.id, r.sled_id, r.config_number, r.is_draft, r.deleted_at, r.version into v_rev
+  from public.suspension_revisions r where r.id = p_revision_id;
+  if v_rev.deleted_at is not null then
+    raise exception 'This Trail is already in Recently Deleted.' using errcode = 'PT409', hint = 'already_deleted';
+  end if;
+  if p_version is distinct from v_rev.version then
+    raise exception 'This Trail was changed elsewhere. Reload it and try again.' using errcode = 'PT409', hint = 'version_conflict';
+  end if;
 
   select st.active_revision_id into v_active from public.sled_suspension_state st where st.sled_id = v_rev.sled_id;
   if v_active is not distinct from v_rev.id then
@@ -724,7 +768,8 @@ begin
 end;
 $$;
 
--- Making a draft active is never possible (Migration 9's function, plus that check).
+-- Making a draft active is never possible, and the Trail is read again under
+-- the lock (Migration 9's function, plus those two checks).
 create or replace function public.activate_suspension_configuration(
   p_revision_id uuid,
   p_equipment_installed boolean default false
@@ -756,6 +801,12 @@ begin
   end if;
 
   perform pg_advisory_xact_lock(hashtextextended('sledwerx.suspension_config:' || v_rev.sled_id::text, 0));
+  -- Migration 15: read again under the lock (another device may have just deleted it).
+  select r.id, r.sled_id, r.config_number, r.ski_model, r.carbide_length, r.deleted_at, r.is_draft into v_rev
+  from public.suspension_revisions r where r.id = p_revision_id;
+  if v_rev.deleted_at is not null or v_rev.is_draft then
+    raise exception 'Configuration not found.' using errcode = 'P0002';
+  end if;
 
   select st.active_revision_id, st.ski_model, st.carbide_length into v_state
   from public.sled_suspension_state st where st.sled_id = v_rev.sled_id;

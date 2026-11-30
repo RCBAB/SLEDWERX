@@ -8,7 +8,8 @@
 --   and puts back exactly what Migrations 7 and 9 had: the revision and
 --   feedback checks, sled-wide numbering, activate_suspension_configuration,
 --   unique numbers per snowmobile, a required number, and the foreign key on
---   restored_from_revision_id. Also removes Migration 15's migration-history
+--   restored_from_revision_id, and drops the Trail number counter
+--   (private.suspension_setup_numbers). Also removes Migration 15's migration-history
 --   entry. All in ONE transaction.
 -- * REFUSES to run unless confirmed in the same session:
 --       set sledwerx.confirm_rollback = '20261130090000';
@@ -269,6 +270,7 @@ begin
 end;
 $$;
 
+drop table if exists private.suspension_setup_numbers;
 drop function if exists private.suspension_snapshot(uuid, jsonb);
 drop function if exists private.suspension_has_trails(uuid);
 
@@ -295,6 +297,7 @@ begin
                 'delete_suspension_setup', 'suspension_snapshot', 'suspension_has_trails', 'tg_suspension_revisions_cascade',
                 'tg_suspension_setups_restore_check', 'tg_suspension_setups_restore_active'))
      or exists (select 1 from pg_trigger where tgname in ('cascade_trail', 'restore_check', 'restore_active'))
+     or to_regclass('private.suspension_setup_numbers') is not null
      or not exists (select 1 from pg_constraint where conname = 'suspension_revisions_restored_from_revision_id_fkey')
   then
     raise exception 'Rollback verification failed: Migration 15 objects remain. Nothing was changed.';

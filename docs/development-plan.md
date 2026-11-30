@@ -425,8 +425,17 @@ behaviour.
 
 ### Status
 
-- **Migration 15**: draft PR open; not applied to production. Next: Step 1
-  read-only preflight.
+- **Migration 15** (draft PR #31): not applied to production. Step 1
+  preflight passed (30 of 30). Step 2 trial under independent review; the
+  review found two issues, both fixed before any production step:
+  - a number could be given again after its Trail was permanently removed
+    by the cleanup: each setup now keeps its highest number given;
+  - three functions read the Trail before taking the snowmobile's lock, so a
+    device that waited could act on what it read before (for example, make a
+    Trail active that another device had just deleted): they now read it
+    again under the lock, and deleting or restoring a Trail or a setup takes
+    the same lock. Regression tests: `021` and
+    `scripts/test-suspension-concurrency.sh` (two real sessions).
 
 ## 5. Snowmobile card photo positioning
 

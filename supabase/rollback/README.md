@@ -33,7 +33,8 @@ one Trail and deleting the whole setup (`save_suspension_draft`,
 `delete_suspension_setup` and their triggers), and puts back exactly what
 Migrations 7 and 9 had: the revision and evaluation checks, numbering,
 `activate_suspension_configuration`, a required Trail number unique per
-snowmobile, and the foreign key on `restored_from_revision_id`. Setups,
+snowmobile, and the foreign key on `restored_from_revision_id`; the Trail
+number counter (`private.suspension_setup_numbers`) is dropped. Setups,
 Trails, the active Trail, evaluations and photos are unchanged. Migration
 14's rollback refuses while Migration 15 is applied.
 

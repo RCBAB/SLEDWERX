@@ -56,7 +56,7 @@ fingerprint() {
     order by 1;"
 }
 # Everything Migration 15 touches, by name (its functions, triggers, indexes and the restored_from foreign key).
-M15_OBJECTS='suspension_revisions|suspension_feedback|suspension_setups|suspension_snapshot|suspension_has_trails|activate_suspension_configuration|_suspension_draft|delete_suspension_'
+M15_OBJECTS='suspension_setup_numbers|suspension_revisions|suspension_feedback|suspension_setups|suspension_snapshot|suspension_has_trails|activate_suspension_configuration|_suspension_draft|delete_suspension_'
 # The source text of a function body as Migrations 7 and 9 wrote it.
 source_md5() {
   python3 - "$1" "$2" <<'EOF'
@@ -159,6 +159,7 @@ check '[[ "$(prosrc_md5 "private.tg_suspension_revisions_number()")" == "$(sourc
   "numbering is exactly Migration 9's"
 check '[[ "$(prosrc_md5 "public.activate_suspension_configuration(uuid,boolean)")" == "$(source_md5 "$M9" "create function public.activate_suspension_configuration(")" ]]' \
   "activate_suspension_configuration is exactly Migration 9's"
+check '[[ "$(query "select to_regclass('\''private.suspension_setup_numbers'\'') is null")" == "t" ]]' "the Trail number counter is removed"
 check '[[ -z "$(query "select 1 from supabase_migrations.schema_migrations where version = '\''20261130090000'\''")" ]]' \
   "the Migration 15 history entry is removed"
 check '[[ "$(fingerprint | grep -vE "$M15_OBJECTS")" == "$BEFORE_OTHER" ]]' "every other table, policy, trigger and function is exactly as before"

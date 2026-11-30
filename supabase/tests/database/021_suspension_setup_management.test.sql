@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(101);
+select plan(108);
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('d1111111-1111-1111-1111-111111111115', 'sm-owner@example.com', now()),
@@ -107,6 +107,7 @@ select is(has_function_privilege('anon', 'public.save_suspension_draft(uuid,json
           or has_function_privilege('anon', 'public.delete_suspension_trail(uuid,integer,uuid,boolean)', 'execute')
           or has_function_privilege('anon', 'public.delete_suspension_setup(uuid,boolean)', 'execute'), false,
   'anonymous users cannot call the new functions');
+select is((select count(*)::int from private.suspension_setup_numbers), 0, 'the number counter starts from the existing Trails (none here)');
 select is((select cardinality(private.cleanup_registry_problems())), 0, 'the cleanup registry is complete');
 
 -- ---------------------------------------------------------------------------
@@ -377,6 +378,41 @@ select lives_ok($$ select public.finalize_suspension_draft(pg_temp.v('draft4')::
 select throws_ok($$ update public.suspension_revisions set deleted_at = null,
   version = (select version from public.suspension_revisions where id = pg_temp.v('draft3')::uuid) where id = pg_temp.v('draft3')::uuid $$,
   '23514', 'This snowmobile already has its setup. The draft can''t be restored.', 'nor once there are Trails');
+
+-- ---------------------------------------------------------------------------
+-- Numbers are never given again, even after the highest-numbered Trail is
+-- permanently removed (a second snowmobile).
+-- ---------------------------------------------------------------------------
+insert into t select 'n_sled', public.create_sled('Arctic Cat', 'Riot', 2024, 300)::text;
+with x as (insert into public.suspension_settings (sled_id, name, zone, unit) values (pg_temp.v('n_sled')::uuid, 'Spring', 'rear_rear_shock', 'in') returning id)
+insert into t select 'n_rear', id::text from x;
+insert into t select 'n1', public.save_suspension_draft(pg_temp.v('n_sled')::uuid, pg_temp.j('n_rear', '10')) ->> 'revision_id';
+select public.finalize_suspension_draft(pg_temp.v('n1')::uuid, (select version from public.suspension_revisions where id = pg_temp.v('n1')::uuid), true);
+insert into t select 'n2', public.save_suspension_configuration(pg_temp.v('n_sled')::uuid, pg_temp.v('n1')::uuid, pg_temp.j('n_rear', '11'),
+  null, null, null, null, null, gen_random_uuid(), null) ->> 'revision_id';
+insert into t select 'n3', public.save_suspension_configuration(pg_temp.v('n_sled')::uuid, pg_temp.v('n2')::uuid, pg_temp.j('n_rear', '12'),
+  null, null, null, null, null, gen_random_uuid(), null) ->> 'revision_id';
+select public.delete_suspension_trail(pg_temp.v('n3')::uuid, (select version from public.suspension_revisions where id = pg_temp.v('n3')::uuid),
+  pg_temp.v('n2')::uuid, true);
+reset role;
+select set_config('request.jwt.claims', '', true);
+update public.suspension_revisions set deleted_at = now() - interval '40 days' where id = pg_temp.v('n3')::uuid;
+select is(private.cleanup_delete_root('suspension_revisions', pg_temp.v('n3')::uuid, now() - interval '30 days'), 1,
+  'Trail 3, the highest number, is permanently removed by the cleanup');
+select is((select last_number from private.suspension_setup_numbers
+           where setup_id = (select setup_id from public.suspension_revisions where id = pg_temp.v('n2')::uuid)), 3,
+  'the setup still remembers Trail 3 was given');
+set local role authenticated;
+select pg_temp.as_user('d1111111-1111-1111-1111-111111111115');
+select throws_ok($$ select * from private.suspension_setup_numbers $$, '42501', null, 'signed-in users cannot read or change the counter');
+insert into t select 'n4', public.save_suspension_configuration(pg_temp.v('n_sled')::uuid, pg_temp.v('n2')::uuid, pg_temp.j('n_rear', '13'),
+  null, null, null, null, null, gen_random_uuid(), null) ->> 'revision_id';
+select is((select config_number from public.suspension_revisions where id = pg_temp.v('n4')::uuid), 4,
+  'the next Trail is Trail 4: number 3 is not given again after the purge');
+select lives_ok($$ select public.delete_suspension_setup(pg_temp.v('n_sled')::uuid, true) $$, 'the whole setup is deleted');
+insert into t select 'n5', public.save_suspension_draft(pg_temp.v('n_sled')::uuid, pg_temp.j('n_rear', '9')) ->> 'revision_id';
+select is((public.finalize_suspension_draft(pg_temp.v('n5')::uuid, (select version from public.suspension_revisions where id = pg_temp.v('n5')::uuid), true)
+           ->> 'config_number')::int, 1, 'only deleting the whole setup starts the numbers again at Trail 1');
 
 -- The audit log keeps the deletions and restores.
 reset role;

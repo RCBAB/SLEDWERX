@@ -106,6 +106,12 @@ jobs:
       # migrations run again on the result; finally Migration 1's rollback.
       # Migrations 15, 14, 13, 12, 11, 10 and 9 first (leaving the Migration 8 state);
       # the cleanup tests below then run against a clean Migration 8 database.
+      # Migration 15: setup management with two real sessions (two devices).
+      - name: Suspension setup concurrency test (local stack)
+        run: scripts/test-suspension-concurrency.sh
+        env:
+          THROWAWAY_DATABASE: "yes"
+          PSQL: docker exec -i supabase_db_sledwerx psql -U postgres
       - name: Migration 15 rollback test (local stack)
         run: scripts/test-migration-15-rollback.sh
         env:

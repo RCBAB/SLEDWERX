@@ -14,7 +14,7 @@ import { listGarageSleds, type SledListItem } from "@/lib/sleds/queries";
 import type { RangeReading } from "@/lib/service/meter-range";
 import { createClient } from "@/lib/supabase/server";
 
-import { keyboardFromGarageMode, layoutFromGarageMode, type GarageLayout } from "./layout";
+import { layoutFromGarageMode, type GarageLayout } from "./layout";
 
 export type GarageBoardSled = {
   sled: SledListItem;
@@ -36,8 +36,6 @@ export type GarageBoardSled = {
 export type GarageBoardData = {
   userId: string;
   layout: GarageLayout;
-  /** Wall Display on-screen keyboard on (default) or off. */
-  keyboard: boolean;
   owned: GarageBoardSled[];
   shared: GarageBoardSled[];
   packages: MaintenancePackage[];
@@ -61,7 +59,6 @@ export async function getGarageBoard(userId: string): Promise<GarageBoardData> {
     supabase.from("user_preferences").select("garage_mode").eq("id", userId).maybeSingle(),
   ]);
   const layout = layoutFromGarageMode(prefs.data?.garage_mode);
-  const keyboard = keyboardFromGarageMode(prefs.data?.garage_mode);
   const withRoles = sleds.map((sled) => {
     const role: SledRole = sled.ownerId === userId ? "owner" : (roles.get(sled.id) ?? "viewer");
     return { sled, role, can: sledCapabilities(role) };
@@ -95,7 +92,6 @@ export async function getGarageBoard(userId: string): Promise<GarageBoardData> {
   return {
     userId,
     layout,
-    keyboard,
     owned: entries.filter((e) => e.role === "owner"),
     shared: entries.filter((e) => e.role !== "owner"),
     packages,

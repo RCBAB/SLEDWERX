@@ -319,22 +319,25 @@ test("Wall Display keyboard: number pad and full keyboard, never covering the fo
   await expect(await openRecord(page, "Change oil")).toContainText("New filter! Torque 20");
 });
 
-test("keyboard preference follows the account", async ({ page, browser }) => {
+test("Garage Mode and its keyboard setting stay on this device, not the account", async ({ page, browser }) => {
   const email = uniqueEmail("mu-kbpref");
   await signUp(page, email);
   await addSled(page, { make: "Yamaha", model: "Sidewinder", year: "2022", odometer: "500", nickname: "Sidewinder" });
   await page.goto("/garage/board?display=wall");
   await garage(page).getByRole("button", { name: "Keyboard: On" }).click();
   await expect(garage(page).getByRole("button", { name: "Keyboard: Off" })).toBeVisible();
+  await page.reload();
+  await expect(garage(page).getByRole("button", { name: "Keyboard: Off" })).toBeVisible();
 
+  // Another device (browser) signed in to the same account: Garage Mode is off there.
   const other = await browser.newContext();
   const otherPage = await other.newPage();
   await otherPage.goto("/login");
   await signIn(otherPage, email, PASSWORD);
   await expect(otherPage).toHaveURL(/\/garage$/);
-  await expect(async () => {
-    await otherPage.goto("/garage/board?display=wall");
-    await expect(garage(otherPage).getByRole("button", { name: "Keyboard: Off" })).toBeVisible({ timeout: 2000 });
-  }).toPass();
+  await expect(otherPage.getByRole("button", { name: /^Garage Mode/ }).filter({ visible: true })).toHaveAttribute("aria-pressed", "false");
+  // Opening the wall display there switches it on, with the keyboard on.
+  await otherPage.goto("/garage/board?display=wall");
+  await expect(garage(otherPage).getByRole("button", { name: "Keyboard: On" })).toBeVisible();
   await other.close();
 });

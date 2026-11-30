@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Geist, Geist_Mono } from "next/font/google";
+import { GarageModeRoot } from "@/components/keyboard/garage-mode";
+
 import "./globals.css";
 
 const geistSans = Geist({
@@ -50,6 +52,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-full flex-col bg-background font-sans text-foreground">
         {children}
+        {/* Garage Mode (this device only): the on-screen keyboard for every page. */}
+        <GarageModeRoot />
       </body>
     </html>
   );

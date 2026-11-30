@@ -15,8 +15,8 @@ designed and its open decisions settled before any implementation starts.
 | 1 | [Suspension Measurement / Turns](#1-suspension-measurement--turns) | Complete: both PRs merged, production testing passed |
 | 2 | [Maintenance Inspection & Replacement Tracking](#2-maintenance-inspection--replacement-tracking) | Complete: PR 1 (Migration 13), PR 2 (interface) and Migration 14 merged and live; all production testing passed |
 | 3 | [Universal touchscreen keyboard (Garage Mode)](#3-universal-touchscreen-keyboard-garage-mode) | Complete: merged (#29) and live; 12 of 12 production tests passed |
-| 4 | [Suspension setup management](#4-suspension-setup-management) | In progress: Migration 15 and the interface (#33) merged and deployed; live acceptance testing next |
-| 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | Not started |
+| 4 | [Suspension setup management](#4-suspension-setup-management) | Complete: Migration 15 (#31) and the interface (#33) merged and live; live acceptance testing passed (16 of 17 run, permissions deferred) |
+| 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | Planning started (plan under review; nothing built yet) |
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Not started |
 | 7 | [Sharing screens](#7-sharing-screens) | Not started |
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
@@ -456,7 +456,21 @@ behaviour.
 - **Interface PR** (#33; Migration 15's functions only, no migration):
   approved, squash-merged at the approved head (`57f92fd`) and deployed
   2026-11-30; main CI, the Vercel production deployment and production
-  smoke tests passed. Live acceptance testing is next.
+  smoke tests passed.
+  - Live acceptance testing (2026-11-30): 16 of 17 tests run, all passed:
+    initial setup states, Save Progress, skis and carbides and photos on the
+    draft, no Trail before finalizing (map, snowmobile page, Garage Board),
+    two devices with the stale-save refusal, Finalize with confirmation,
+    Turns only settings, deleting a non-active and the active Trail (with
+    the replacement and equipment check), the only-Trail case, numbering
+    gaps, restoring a Trail without changing the active one, deleting the
+    whole setup (settings, units, input methods and skis and carbides kept),
+    starting over at Trail 1 with the old setup's restore refused and then
+    allowed, discarding and restoring a draft, and Garage Mode touchscreen
+    operation. The mechanic and viewer permissions test is deferred until
+    garage sharing exists.
+  - Cleanup deletion and retention stay off.
+- **Feature complete** (2026-11-30).
   - Initial setup panel at the top of the Suspension page while there are no
     Trails; Quick Tune saves into the draft with **Save Progress**;
     **Finalize Initial Setup…** asks for confirmation and makes Trail 1;
@@ -483,7 +497,8 @@ behaviour.
 ## 5. Snowmobile card photo positioning
 
 Added 2026-11-30 from production testing. Positioning, zooming and resizing
-the snowmobile photo on its cards. Not started; to be planned after item 4.
+the snowmobile photo on its cards. Planning started 2026-11-30 (plan under
+review; nothing built yet).
 
 ## 6. Card typography and readability
 

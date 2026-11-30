@@ -161,7 +161,8 @@ export function SuspensionSummary({
             View
           </Button>
         ) : null}
-        {summary && hasSettings && can.canAdjust ? (
+        {/* Migration 15: Trail 1 comes from finalizing the initial setup on the Suspension page. */}
+        {summary && hasSettings && can.canAdjust && active ? (
           <Button
             type="button"
             variant="secondary"
@@ -194,7 +195,11 @@ export function SuspensionSummary({
           className={button}
           aria-label={`Open suspension tuning for ${sledName}`}
         >
-          {variant === "page" ? "Open Quick Tune" : "Suspension page"}
+          {!active && summary && hasSettings && can.canAdjust
+            ? "Start initial setup"
+            : variant === "page"
+              ? "Open Quick Tune"
+              : "Suspension page"}
         </ButtonLink>
       </div>
 

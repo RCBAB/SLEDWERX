@@ -48,15 +48,35 @@ async function sledWithTemplate(page: Page, email: string, nickname = "Blue") {
   return sledId;
 }
 
-/** Type values into Quick Tune ({ "<section>|<name>": "value" }) and save them as the next configuration. */
+/**
+ * Type values into Quick Tune ({ "<section>|<name>": "value" }) and save them
+ * as the next configuration. With no Trails yet (Migration 15) that's the
+ * initial setup: Save Progress, then Finalize Initial Setup (Trail 1).
+ */
 async function tune(page: Page, values: Record<string, string>, note?: string) {
   for (const [key, value] of Object.entries(values)) {
     const [sectionId, name] = key.split("|");
     await tuneInput(page, sectionId, name).fill(value);
   }
   if (note) await bar(page).getByRole("textbox", { name: "Notes (optional)" }).fill(note);
+  if (await suspensionPage(page).getByTestId("initial-setup").isVisible()) {
+    await bar(page).getByRole("button", { name: "Save Progress" }).click();
+    await expect(bar(page)).toBeHidden({ timeout: 15_000 });
+    await finalizeInitialSetup(page);
+    return;
+  }
   await bar(page).getByRole("button", { name: "Save Adjustments" }).click();
   await expect(bar(page)).toBeHidden({ timeout: 15_000 });
+}
+
+/** Finalize Initial Setup (confirmed): the draft becomes Trail 1. */
+async function finalizeInitialSetup(page: Page) {
+  await expect(suspensionPage(page).getByTestId("initial-setup")).toHaveAttribute("data-draft", "true", { timeout: 15_000 });
+  await suspensionPage(page).getByRole("button", { name: "Finalize Initial Setup…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Finalize Initial Setup" });
+  await dialog.getByRole("button", { name: "Finalize as Trail 1" }).click();
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+  await expect(activeName(page)).toHaveText("Trail 1");
 }
 
 async function changeEquipment(page: Page, scope: Locator, buttonName: string, ski: "C&A Pro XPT" | "C&A Pro XCS", carbide: string) {
@@ -163,14 +183,15 @@ test("Quick Tune: several changes save together as Trail 1, Trail 2, ...; saved 
   const email = uniqueEmail("qt-batch");
   const sledId = await sledWithTemplate(page, email);
 
-  // Trail 1: several values at once (the pair sets both ski shocks).
+  // Trail 1: several values at once (the pair sets both ski shocks), as the initial setup (Migration 15).
   await tuneInput(page, FRONT, BOTH).fill("10");
   await tuneInput(page, "springs-limiter", "Limiter strap").fill("3");
   await expect(bar(page).getByTestId("change-count")).toHaveText("3 changes");
-  await bar(page).getByRole("button", { name: "Save Adjustments" }).click();
+  await bar(page).getByRole("button", { name: "Save Progress" }).click();
   await expect(bar(page)).toBeHidden({ timeout: 15_000 });
-  await expect(notice(page)).toContainText("Saved as Trail 1. It's the active configuration now.");
-  await expect(activeName(page)).toHaveText("Trail 1");
+  await expect(notice(page)).toContainText("Progress saved.");
+  await finalizeInitialSetup(page);
+  await expect(notice(page)).toContainText("Initial setup saved as Trail 1. It's the active configuration now.");
 
   // Large + / −: the saved value and the difference show next to the change.
   const increase = section(page, FRONT).getByRole("button", { name: `Increase ${BOTH}` });
@@ -229,6 +250,7 @@ test("Quick Tune: several changes save together as Trail 1, Trail 2, ...; saved 
 test("typing right after Save Adjustments keeps every keystroke; making another Trail active starts fresh", async ({ page }) => {
   const email = uniqueEmail("qt-race");
   const sledId = await sledWithTemplate(page, email);
+  await tune(page, { [`${FRONT}|${BOTH}`]: "8" }); // Trail 1 (initial setup)
   // Save, then type at once: the page refreshes a moment later and must not drop these edits.
   await tuneInput(page, FRONT, BOTH).fill("10");
   await bar(page).getByRole("button", { name: "Save Adjustments" }).click();
@@ -237,31 +259,31 @@ test("typing right after Save Adjustments keeps every keystroke; making another 
   await expect(tuneInput(page, FRONT, BOTH)).toHaveValue("10");
   await tuneInput(page, FRONT, BOTH).fill("12");
   await tuneInput(page, "springs-limiter", "Limiter strap").fill("3");
-  await expect(activeName(page)).toHaveText("Trail 1"); // the refresh has arrived
+  await expect(activeName(page)).toHaveText("Trail 2"); // the refresh has arrived
   await expect(tuneInput(page, FRONT, BOTH)).toHaveValue("12");
   await expect(tuneInput(page, "springs-limiter", "Limiter strap")).toHaveValue("3");
   await expect(bar(page).getByTestId("change-count")).toHaveText("3 changes");
   await expect(section(page, FRONT).getByTestId("qt-change").first()).toHaveText("Was 10 clicks · +2");
   await bar(page).getByRole("button", { name: "Save Adjustments" }).click();
   await expect(bar(page)).toBeHidden({ timeout: 15_000 });
-  await expect(activeName(page)).toHaveText("Trail 2");
-  expect(await configCount(email, sledId)).toBe(2);
+  await expect(activeName(page)).toHaveText("Trail 3");
+  expect(await configCount(email, sledId)).toBe(3);
 
   // The same right after changing skis and carbides (a new Trail arrives from the server).
   await changeEquipment(page, suspensionPage(page), "Change skis or carbides", "C&A Pro XPT", '6"');
   await tuneInput(page, "springs-limiter", "Limiter strap").fill("4");
-  await expect(activeName(page)).toHaveText("Trail 3");
+  await expect(activeName(page)).toHaveText("Trail 4");
   await expect(tuneInput(page, "springs-limiter", "Limiter strap")).toHaveValue("4");
   await expect(bar(page).getByTestId("change-count")).toHaveText("1 change");
   await bar(page).getByRole("button", { name: "Discard Changes" }).click();
 
   // Unsaved edits don't carry over to a different configuration made active.
   await tuneInput(page, FRONT, BOTH).fill("14");
-  await config(page, 1).getByRole("button", { name: "Make Trail 1 active" }).click();
+  await config(page, 2).getByRole("button", { name: "Make Trail 2 active" }).click();
   const dialog = page.getByRole("dialog", { name: "Make active" });
-  await dialog.getByRole("button", { name: "Activate Trail 1" }).click();
+  await dialog.getByRole("button", { name: "Activate Trail 2" }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
-  await expect(activeName(page)).toHaveText("Trail 1");
+  await expect(activeName(page)).toHaveText("Trail 2");
   await expect(bar(page)).toBeHidden();
   await expect(tuneInput(page, FRONT, BOTH)).toHaveValue("10");
 });
@@ -578,9 +600,14 @@ test("snowmobile page: active Trail, quick adjust and ride evaluation; nothing e
   await suspensionPage(page).getByRole("button", { name: "Use suggested settings" }).click();
   await expect(tuneInput(page, FRONT, BOTH)).toBeVisible({ timeout: 15_000 });
   await page.goto(`/garage/${sledId}`);
+  // Migration 15: no quick adjust before Trail 1; the initial setup is on the Suspension page.
+  await expect(summaryIn(section).getByRole("button", { name: "Adjust suspension on Blue" })).toHaveCount(0);
+  await summaryIn(section).getByRole("link", { name: "Open suspension tuning for Blue" }).click();
+  await tune(page, { [`${FRONT}|${BOTH}`]: "10" });
+  await page.goto(`/garage/${sledId}`);
   await quickAdjust(page, summaryIn(section), "Blue", { "Left ski shock: Compression": "12" });
-  await expect(summaryIn(section)).toContainText("Saved as Trail 1.");
-  await expect(summaryIn(section).getByTestId("suspension-active")).toHaveText("Trail 1 · Active");
+  await expect(summaryIn(section)).toContainText("Saved as Trail 2.");
+  await expect(summaryIn(section).getByTestId("suspension-active")).toHaveText("Trail 2 · Active");
   await quickEvaluation(page, summaryIn(section), "Blue", "Liked", ["Hard Pack"]);
   await expect(summaryIn(section).getByTestId("suspension-feedback").getByTestId("feedback-rating")).toHaveText("Liked");
   await expect(summaryIn(section).getByTestId("suspension-feedback").getByTestId("conditions")).toHaveText("Hard Pack");
@@ -596,7 +623,7 @@ test("snowmobile page: active Trail, quick adjust and ride evaluation; nothing e
   await expect(visible(page.locator("#sled-name").locator("xpath=..").getByTestId("sled-status"))).toHaveAttribute("data-status", "ready");
   await summaryIn(section).getByRole("link", { name: "Open suspension tuning for Blue" }).click();
   await expect(page).toHaveURL(new RegExp(`/garage/${sledId}/suspension$`));
-  await expect(activeName(page)).toHaveText("Trail 1");
+  await expect(activeName(page)).toHaveText("Trail 2");
 });
 
 test("Garage Board: Cards, Compact and Wall Display show the active Trail and skis; actions follow the role", async ({ page, browser }) => {
@@ -642,8 +669,8 @@ test("Garage Board: Cards, Compact and Wall Display show the active Trail and sk
 });
 
 test("Wall Display keyboard: ± only on suspension values; only valid numbers; mileage pads unchanged", async ({ page }) => {
-  const sledId = await sledWithTemplate(page, uniqueEmail("qt-kb"), "Rave");
-  void sledId;
+  await sledWithTemplate(page, uniqueEmail("qt-kb"), "Rave");
+  await tune(page, { [`${FRONT}|${BOTH}`]: "10" }); // Trail 1 (initial setup)
   await page.goto("/garage/board");
   await visible(page.getByRole("button", { name: "Wall display" })).click();
   await expect(garage(page)).toHaveAttribute("data-wall", "on");
@@ -674,7 +701,7 @@ test("Wall Display keyboard: ± only on suspension values; only valid numbers; m
   await preload.fill("-1.5");
   await dialog.getByRole("button", { name: "Save adjustment" }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
-  await expect(summaryIn(garageSled(page, "Rave")).getByTestId("suspension-active")).toHaveText("Trail 1 · Active");
+  await expect(summaryIn(garageSled(page, "Rave")).getByTestId("suspension-active")).toHaveText("Trail 2 · Active");
   await summaryIn(garageSled(page, "Rave")).getByRole("button", { name: "View suspension setup on Rave" }).click();
   await expect(
     page.getByRole("dialog", { name: "Suspension setup" }).getByTestId("active-value").filter({ hasText: "Preload" }).first(),

@@ -23,7 +23,7 @@ import {
 import { randomUuid } from "@/lib/uuid";
 import { dislikeWarning, matchingConfigurations } from "@/lib/suspension/warnings";
 
-function Choice<T extends string>({
+export function Choice<T extends string>({
   legend,
   name,
   options,

@@ -75,6 +75,7 @@ const config = (
   setupId: "setup",
   number: configNumber,
   configNumber,
+  version: 1,
   equipment,
   basedOnId: null,
   values,

@@ -44,6 +44,24 @@ const SUSPENSION_MESSAGES = [
   "Enter the turns for ",
   "Make this Trail active before recording a measurement on it.",
   "There are no turns to document for ",
+  // Migration 15 (setup management)
+  "Choose another Trail of this snowmobile to make active.",
+  "Choose which Trail becomes active.",
+  "Finalize the initial setup before adding ride evaluations.",
+  "Finish or discard the initial setup first.",
+  "Make another Trail active before deleting this one.",
+  "Only the owner or an editor can delete Trails.",
+  "Only the owner or an editor can delete the suspension setup.",
+  "Restore the suspension setup to bring this Trail back.",
+  "The initial setup was changed elsewhere. Reload it and try again.",
+  "There is no suspension setup to delete.",
+  "This Trail is already in Recently Deleted.",
+  "This Trail was changed elsewhere. Reload it and try again.",
+  "This initial setup was already finalized or discarded. Reload it.",
+  "This is the only Trail. Delete the suspension setup instead.",
+  "This snowmobile already has Trails. Save adjustments instead.",
+  "This snowmobile already has its setup. The draft can't be restored.",
+  "This snowmobile has a newer suspension setup. Delete it before restoring this one.",
 ];
 
 /** Migration 12 messages that start with a setting's name, or name it mid-sentence. */

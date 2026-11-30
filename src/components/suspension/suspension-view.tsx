@@ -1,6 +1,16 @@
 "use client";
 
-import { ChevronDown, Eye, ListChecks, Map as MapIcon, MessageSquarePlus, Settings2, SlidersHorizontal, Wrench } from "lucide-react";
+import {
+  ChevronDown,
+  Eye,
+  ListChecks,
+  Map as MapIcon,
+  MessageSquarePlus,
+  Settings2,
+  SlidersHorizontal,
+  Trash2,
+  Wrench,
+} from "lucide-react";
 import { useCallback, useLayoutEffect, useState } from "react";
 
 import { applySuggestedSettings, type SuspensionActionState } from "@/app/garage/suspension-actions";
@@ -18,6 +28,8 @@ import {
   SUSPENSION_ZONES,
   ZONE_LABEL,
   configName,
+  trailLabel,
+  type MeasurementPhoto,
   type SuspensionData,
   type SuspensionFeedback,
   type SuspensionRevision,
@@ -35,6 +47,14 @@ import { EvaluationForm } from "./evaluation-form";
 import { MeasurementPhotoManager } from "./measurement-photos";
 import { PhotoManager } from "./photos";
 import { QuickTune } from "./quick-tune";
+import {
+  DeleteSetupForm,
+  DeleteTrailForm,
+  DiscardDraftForm,
+  DraftEquipmentForm,
+  FinalizeForm,
+  InitialSetupPanel,
+} from "./setup-management";
 import { ReminderList } from "./reminders";
 import { SettingForm, SettingsEditor } from "./settings-editor";
 import { ActiveBadge, ConditionChips, EquipmentText, LocalDate, Panel, RatingBadge, SectionTitle, useRun } from "./shared";
@@ -63,6 +83,12 @@ type OpenSheet =
   | { kind: "equipment" }
   | { kind: "photos"; parent: "setting" | "revision"; id: string }
   | { kind: "measurement"; revisionId: string; settingId: string; name: string }
+  // Migration 15: setup management.
+  | { kind: "finalize" }
+  | { kind: "draft-equipment" }
+  | { kind: "discard-draft" }
+  | { kind: "delete-trail"; revision: SuspensionRevision }
+  | { kind: "delete-setup" }
   | null;
 
 /**
@@ -111,7 +137,9 @@ export function SuspensionView({
   };
   const close = () => setSheet(null);
 
-  const { settings, revisions, deleted, activeRevisionId, installed } = data;
+  const { settings, revisions, deleted, activeRevisionId, installed, draft } = data;
+  // Migration 15: until the first Trail exists, Quick Tune fills in the initial setup draft.
+  const initialSetup = revisions.length === 0;
   const active = revisions.find((r) => r.id === activeRevisionId);
   const ordered = byNumberDesc(revisions);
   const counts = Object.fromEntries(SUSPENSION_ZONES.map((z) => [z, settings.filter((s) => s.zone === z).length])) as Record<
@@ -138,9 +166,11 @@ export function SuspensionView({
 
   // The photos sheet reads the current data, so it updates after each upload or removal.
   // Measurement photos (Migration 10): never part of an adjustment, so they never mark Quick Tune as unsaved.
-  const openMeasurement = (revision: SuspensionRevision) => (setting: SuspensionSetting, name: string) =>
+  // They can be on the initial setup draft too (configNumber null).
+  type PhotoTarget = { id: string; configNumber: number | null; measurementPhotos: MeasurementPhoto[] };
+  const openMeasurement = (revision: PhotoTarget) => (setting: SuspensionSetting, name: string) =>
     show({ kind: "measurement", revisionId: revision.id, settingId: setting.id, name });
-  const measurementFor = (revision: SuspensionRevision | undefined) =>
+  const measurementFor = (revision: PhotoTarget | undefined | null) =>
     data.measurementPhotos && revision
       ? {
           configNumber: revision.configNumber,
@@ -151,7 +181,8 @@ export function SuspensionView({
       : null;
   const measurementTarget = (() => {
     if (sheet?.kind !== "measurement") return undefined;
-    const revision = revisions.find((r) => r.id === sheet.revisionId);
+    const revision: PhotoTarget | undefined =
+      revisions.find((r) => r.id === sheet.revisionId) ?? (draft?.id === sheet.revisionId ? { ...draft, configNumber: null } : undefined);
     return revision ? { revision, photos: revision.measurementPhotos.filter((m) => m.settingId === sheet.settingId) } : undefined;
   })();
   const viewed = sheet?.kind === "view" ? (revisions.find((r) => r.id === sheet.revision.id) ?? sheet.revision) : undefined;
@@ -196,16 +227,30 @@ export function SuspensionView({
         ) : null}
       </header>
 
-      <ActiveConfiguration
-        active={active}
-        installed={installed}
-        canAdjust={can.canAdjust}
-        canAddFeedback={can.canAddFeedback}
-        dirty={dirty}
-        onEquipment={() => show({ kind: "equipment" })}
-        onEvaluate={(revision) => show({ kind: "evaluation", revision })}
-        onView={(revision) => show({ kind: "view", revision })}
-      />
+      {initialSetup && (settings.length || draft) ? (
+        <InitialSetupPanel
+          draft={draft}
+          settings={settings}
+          installed={installed}
+          canAdjust={can.canAdjust}
+          canDiscard={can.canRemove}
+          dirty={dirty}
+          onEquipment={() => show({ kind: "draft-equipment" })}
+          onFinalize={() => show({ kind: "finalize" })}
+          onDiscard={() => show({ kind: "discard-draft" })}
+        />
+      ) : (
+        <ActiveConfiguration
+          active={active}
+          installed={installed}
+          canAdjust={can.canAdjust}
+          canAddFeedback={can.canAddFeedback}
+          dirty={dirty}
+          onEquipment={() => show({ kind: "equipment" })}
+          onEvaluate={(revision) => show({ kind: "evaluation", revision })}
+          onView={(revision) => show({ kind: "view", revision })}
+        />
+      )}
 
       {active ? (
         <ReminderList reminders={trailReminders(active.turns, settings, photoUploads)} configName={configName(active.configNumber)} />
@@ -269,16 +314,27 @@ export function SuspensionView({
             canManage={can.canManage}
             odometer={sled.odometer}
             engineHours={sled.engineHours}
-            onSaved={(result) => saved(result)}
+            onSaved={(result) =>
+              initialSetup
+                ? setNotice({ tone: "success", text: "Progress saved. The initial setup isn't a Trail until you finalize it." })
+                : saved(result)
+            }
             onRecorded={(text) => setNotice({ tone: "success", text })}
             photoUploads={photoUploads}
             onDirtyChange={onDirtyChange}
             onAddSetting={(z) => show({ kind: "add-setting", zone: z })}
             onPhotos={(setting) => show({ kind: "photos", parent: "setting", id: setting.id })}
-            measurement={measurementFor(active)}
+            measurement={initialSetup ? measurementFor(draft ? { ...draft, configNumber: null } : null) : measurementFor(active)}
+            initialSetup={initialSetup}
+            draft={draft}
           />
         ) : (
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]" data-testid="suspension-map">
+            {initialSetup && can.canAdjust && settings.length ? (
+              <p className="text-base text-muted lg:col-span-2" data-testid="map-initial-setup">
+                Enter the initial setup in Quick Tune. The map shows it once it&apos;s Trail 1.
+              </p>
+            ) : null}
             <Panel className="space-y-4 bg-[#0e1114] p-4 sm:p-5 lg:sticky lg:top-20">
               <div className="flex items-center justify-between text-[0.65rem] font-semibold uppercase tracking-[0.25em] text-muted">
                 <span>Top view · front ↑</span>
@@ -293,7 +349,7 @@ export function SuspensionView({
                   settings={settings}
                   values={active?.display ?? {}}
                   hasSetup={settings.length > 0}
-                  canAdjust={can.canAdjust}
+                  canAdjust={can.canAdjust && !initialSetup}
                   canManage={can.canManage}
                   canAddPhotos={can.canAddReferencePhotos}
                   onAdjust={() => {
@@ -328,6 +384,7 @@ export function SuspensionView({
             onAddEvaluation={(revision) => show({ kind: "evaluation", revision })}
             onEditEvaluation={(revision, feedback) => show({ kind: "evaluation", revision, feedback })}
             onPhotos={(revision) => show({ kind: "photos", parent: "revision", id: revision.id })}
+            onDelete={(revision) => show({ kind: "delete-trail", revision })}
           />
         </section>
       ) : null}
@@ -383,6 +440,22 @@ export function SuspensionView({
               />
             </div>
           </details>
+        </section>
+      ) : null}
+
+      {can.canRemove && revisions.length ? (
+        <section aria-labelledby="start-over-heading" className="space-y-4" id="start-over">
+          <SectionTitle id="start-over-heading">Start over</SectionTitle>
+          <Panel className="flex flex-wrap items-center justify-between gap-4">
+            <p className="min-w-0 flex-1 basis-72 text-base text-muted">
+              Delete every Trail and start a new initial setup at Trail 1. The settings list and the installed skis and carbides stay.
+              Restorable from Recently Deleted for 30 days.
+            </p>
+            <Button type="button" variant="secondary" size="lg" onClick={() => show({ kind: "delete-setup" })} disabled={dirty}>
+              <Trash2 aria-hidden className="size-4" />
+              Delete suspension setup…
+            </Button>
+          </Panel>
         </section>
       ) : null}
 
@@ -495,7 +568,7 @@ export function SuspensionView({
         title="Measurement photos"
         description={
           sheet?.kind === "measurement" && measurementTarget
-            ? `${sheet.name} · ${configName(measurementTarget.revision.configNumber)} · ${sled.name}`
+            ? `${sheet.name} · ${trailLabel(measurementTarget.revision.configNumber)} · ${sled.name}`
             : undefined
         }
       >
@@ -544,6 +617,102 @@ export function SuspensionView({
             photos={photoTarget.photos}
             canAdd={sheet.parent === "setting" ? can.canAddReferencePhotos : can.canAddAdjustmentPhotos}
             canRemove={can.canRemove}
+          />
+        ) : null}
+      </Sheet>
+
+      <Sheet open={sheet?.kind === "finalize" && Boolean(draft)} onClose={close} title="Finalize Initial Setup" description={sled.name}>
+        {sheet?.kind === "finalize" && draft ? (
+          <FinalizeForm
+            key={session}
+            draft={draft}
+            settings={settings}
+            installed={installed}
+            onCancel={close}
+            onDone={(result) => {
+              close();
+              setTuneKey((k) => k + 1);
+              setNotice({
+                tone: "success",
+                text: `Initial setup saved as ${configName(result.configNumber ?? 1)}. It's the active configuration now.`,
+              });
+            }}
+          />
+        ) : null}
+      </Sheet>
+
+      <Sheet open={sheet?.kind === "draft-equipment"} onClose={close} title="Skis & carbides" description={`${sled.name} · Initial setup`}>
+        {sheet?.kind === "draft-equipment" ? (
+          <DraftEquipmentForm
+            key={session}
+            sledId={sled.id}
+            draft={draft}
+            installed={installed}
+            onDone={() => {
+              close();
+              setNotice({ tone: "success", text: "Skis and carbides saved with the initial setup." });
+            }}
+          />
+        ) : null}
+      </Sheet>
+
+      <Sheet open={sheet?.kind === "discard-draft" && Boolean(draft)} onClose={close} title="Discard initial setup" description={sled.name}>
+        {sheet?.kind === "discard-draft" && draft ? (
+          <DiscardDraftForm
+            key={session}
+            draft={draft}
+            onCancel={close}
+            onDone={() => {
+              close();
+              setTuneKey((k) => k + 1);
+              setNotice({ tone: "success", text: "The initial setup moved to Recently Deleted." });
+            }}
+          />
+        ) : null}
+      </Sheet>
+
+      <Sheet
+        open={sheet?.kind === "delete-trail"}
+        onClose={close}
+        title={sheet?.kind === "delete-trail" ? `Delete ${configName(sheet.revision.configNumber)}` : "Delete Trail"}
+        description={sled.name}
+      >
+        {sheet?.kind === "delete-trail" ? (
+          <DeleteTrailForm
+            key={session}
+            revision={revisions.find((r) => r.id === sheet.revision.id) ?? sheet.revision}
+            revisions={revisions}
+            activeId={activeRevisionId}
+            installed={installed}
+            onCancel={close}
+            onDone={() => {
+              const deletedName = configName(sheet.revision.configNumber);
+              const wasActive = sheet.revision.id === activeRevisionId;
+              close();
+              if (wasActive) setTuneKey((k) => k + 1);
+              setNotice({ tone: "success", text: `${deletedName} moved to Recently Deleted.` });
+            }}
+          />
+        ) : null}
+      </Sheet>
+
+      <Sheet open={sheet?.kind === "delete-setup"} onClose={close} title="Delete suspension setup" description={sled.name}>
+        {sheet?.kind === "delete-setup" ? (
+          <DeleteSetupForm
+            key={session}
+            sledId={sled.id}
+            revisions={revisions}
+            settings={settings}
+            installed={installed}
+            onCancel={close}
+            onDone={() => {
+              close();
+              setTuneKey((k) => k + 1);
+              setNotice({
+                tone: "success",
+                text: "The suspension setup moved to Recently Deleted. Start a new initial setup whenever you're ready.",
+              });
+            }}
           />
         ) : null}
       </Sheet>
@@ -603,7 +772,7 @@ function ActiveConfiguration({
                 Saved <LocalDate value={active.createdAt} withTime /> · {active.createdByName}
               </>
             ) : (
-              "Make adjustments below and Save Adjustments to create Trail 1."
+              "Set up the settings list, then enter the initial setup in Quick Tune."
             )}
           </p>
         </div>

@@ -5,11 +5,13 @@ import { formatDate } from "@/lib/sleds/format";
 import { createClient } from "@/lib/supabase/server";
 
 import { latestFeedback } from "./diff";
+import { setupDetail, setupName } from "./setup-management";
 import { currentValues, displayValues, type TrailTurnsMap } from "./turns";
 import {
   FEEDBACK_SHORT,
   NO_EQUIPMENT,
   configName,
+  trailLabel,
   isCarbideLength,
   isSkiModel,
   isTrailCondition,
@@ -24,10 +26,12 @@ import {
   type ActiveSuspension,
   type DeletedSuspensionItem,
   type FeedbackRating,
+  type MeasurementPhoto,
   type SettingValueType,
   type Snapshot,
   type SnapshotEntry,
   type SuspensionData,
+  type SuspensionDraft,
   type SuspensionFeedback,
   type SuspensionPhoto,
   type SuspensionRevision,
@@ -49,7 +53,7 @@ const SETTING_COLUMNS = "id, sled_id, name, zone, value_type, unit, position, no
 /** With Migration 12's input methods (falls back to SETTING_COLUMNS before it is applied). */
 const SETTING_COLUMNS_12 = `${SETTING_COLUMNS}, input_methods`;
 const REVISION_COLUMNS =
-  "id, setup_id, revision_number, config_number, ski_model, carbide_length, based_on_revision_id, setting_values, note, odometer_mi, engine_hours, restored_from_revision_id, created_at, created_by";
+  "id, setup_id, revision_number, config_number, ski_model, carbide_length, based_on_revision_id, setting_values, note, odometer_mi, engine_hours, restored_from_revision_id, created_at, created_by, version";
 const FEEDBACK_COLUMNS = "id, revision_id, ridden_on, rating, conditions, high_temp_f, note, created_by, created_at, version";
 
 /**
@@ -251,50 +255,78 @@ export async function getSuspensionData(sledId: string, userId: string, includeD
   const supabase = await createClient();
   const cutoff = new Date(Date.now() - RECOVERY_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
-  const [settingsBySled, setups, revisions, deletedSetups, deletedSettings, deletedFeedback, state] = await Promise.all([
-    loadSettings(supabase, [sledId]),
-    supabase
-      .from("suspension_setups")
-      .select("id, name, notes, is_active, version, created_at")
-      .eq("sled_id", sledId)
-      .is("deleted_at", null)
-      .order("created_at", { ascending: true }),
-    supabase
-      .from("suspension_revisions")
-      .select(REVISION_COLUMNS)
-      .eq("sled_id", sledId)
-      .is("deleted_at", null)
-      .order("created_at", { ascending: false })
-      .order("revision_number", { ascending: false })
-      .limit(REVISION_LIMIT),
-    includeDeleted
-      ? supabase
-          .from("suspension_setups")
-          .select("id, name, deleted_at, version")
-          .eq("sled_id", sledId)
-          .not("deleted_at", "is", null)
-          .gt("deleted_at", cutoff)
-      : Promise.resolve({ data: [], error: null }),
-    includeDeleted
-      ? supabase
-          .from("suspension_settings")
-          .select("id, name, zone, deleted_at, version")
-          .eq("sled_id", sledId)
-          .not("deleted_at", "is", null)
-          .gt("deleted_at", cutoff)
-      : Promise.resolve({ data: [], error: null }),
-    includeDeleted
-      ? supabase
-          .from("suspension_feedback")
-          .select("id, revision_id, rating, ridden_on, note, created_by, deleted_at, version")
-          .eq("sled_id", sledId)
-          .not("deleted_at", "is", null)
-          .gt("deleted_at", cutoff)
-      : Promise.resolve({ data: [], error: null }),
-    supabase.from("sled_suspension_state").select("active_revision_id, ski_model, carbide_length").eq("sled_id", sledId).maybeSingle(),
-  ]);
+  const [settingsBySled, setups, revisions, deletedSetups, deletedSettings, deletedFeedback, state, draftRow, deletedRevisions] =
+    await Promise.all([
+      loadSettings(supabase, [sledId]),
+      supabase
+        .from("suspension_setups")
+        .select("id, name, notes, is_active, version, created_at")
+        .eq("sled_id", sledId)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("suspension_revisions")
+        .select(REVISION_COLUMNS)
+        .eq("sled_id", sledId)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false })
+        .order("revision_number", { ascending: false })
+        .limit(REVISION_LIMIT),
+      includeDeleted
+        ? supabase
+            .from("suspension_setups")
+            .select("id, name, deleted_at, version")
+            .eq("sled_id", sledId)
+            .not("deleted_at", "is", null)
+            .gt("deleted_at", cutoff)
+        : Promise.resolve({ data: [], error: null }),
+      includeDeleted
+        ? supabase
+            .from("suspension_settings")
+            .select("id, name, zone, deleted_at, version")
+            .eq("sled_id", sledId)
+            .not("deleted_at", "is", null)
+            .gt("deleted_at", cutoff)
+        : Promise.resolve({ data: [], error: null }),
+      includeDeleted
+        ? supabase
+            .from("suspension_feedback")
+            .select("id, revision_id, rating, ridden_on, note, created_by, deleted_at, version")
+            .eq("sled_id", sledId)
+            .not("deleted_at", "is", null)
+            .gt("deleted_at", cutoff)
+        : Promise.resolve({ data: [], error: null }),
+      supabase.from("sled_suspension_state").select("active_revision_id, ski_model, carbide_length").eq("sled_id", sledId).maybeSingle(),
+      // Migration 15: the initial setup draft, and Trails or drafts deleted on their own.
+      supabase
+        .from("suspension_revisions")
+        .select(
+          "id, version, setting_values, ski_model, carbide_length, note, odometer_mi, engine_hours, created_by, updated_at, updated_by",
+        )
+        .eq("sled_id", sledId)
+        .eq("is_draft", true)
+        .is("deleted_at", null)
+        .maybeSingle(),
+      includeDeleted
+        ? supabase
+            .from("suspension_revisions")
+            .select("id, setup_id, config_number, is_draft, deleted_at, version")
+            .eq("sled_id", sledId)
+            .not("deleted_at", "is", null)
+            .gt("deleted_at", cutoff)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
   if (isSchemaMissing(revisions.error) || isSchemaMissing(state.error)) throw new QuickTuneSchemaMissing();
-  if (setups.error || revisions.error || deletedSetups.error || deletedSettings.error || deletedFeedback.error || state.error) {
+  if (
+    setups.error ||
+    revisions.error ||
+    deletedSetups.error ||
+    deletedSettings.error ||
+    deletedFeedback.error ||
+    state.error ||
+    draftRow.error ||
+    deletedRevisions.error
+  ) {
     throw new Error("Could not load suspension setups.");
   }
 
@@ -302,6 +334,9 @@ export async function getSuspensionData(sledId: string, userId: string, includeD
   const revisionRows = (revisions.data ?? []).filter(isTrail);
   const revisionIds = revisionRows.map((r) => r.id);
   const settingIds = settings.map((s) => s.id);
+  const draftData = draftRow.data;
+  // Measurement photos can be on the draft too.
+  const photoRevisionIds = draftData ? [...revisionIds, draftData.id] : revisionIds;
 
   const [feedback, photos] = await Promise.all([
     revisionIds.length
@@ -320,7 +355,7 @@ export async function getSuspensionData(sledId: string, userId: string, includeD
   if (feedback.error || photos.error) throw new Error("Could not load suspension history.");
 
   // Measurement photos (Migration 10); without the table, the feature is simply off.
-  const measurement = revisionIds.length
+  const measurement = photoRevisionIds.length
     ? await supabase
         .from("sled_measurement_photos")
         .select("id, revision_id, setting_id, slot, path, version, created_by, created_at")
@@ -349,6 +384,7 @@ export async function getSuspensionData(sledId: string, userId: string, includeD
         ...feedbackRows.map((f) => f.created_by),
         ...(deletedFeedback.data ?? []).map((f) => f.created_by),
         ...turnsRows.records.map((r) => r.created_by),
+        ...(draftData ? [draftData.created_by, draftData.updated_by] : []),
       ],
       userId,
     ),
@@ -364,6 +400,23 @@ export async function getSuspensionData(sledId: string, userId: string, includeD
   for (const setting of settings) setting.photos = photoRows.filter((p) => p.setting_id === setting.id).map(photo);
 
   const numberById = new Map(revisionRows.map((r) => [r.id, r.revision_number]));
+  const measurementPhotosOf = (revisionId: string): MeasurementPhoto[] =>
+    measurementRows
+      .filter((m) => m.revision_id === revisionId)
+      .map((m) => ({
+        id: m.id,
+        revisionId: m.revision_id,
+        settingId: m.setting_id,
+        slot: (m.slot === 2 ? 2 : 1) as 1 | 2,
+        path: m.path,
+        url: urls.get(m.path) ?? null,
+        version: m.version,
+        createdBy: m.created_by,
+        createdAt: m.created_at,
+        inherited: Boolean(labelOf.get(m.id)?.carried_from_id),
+        outdated: Boolean(labelOf.get(m.id)?.outdated),
+      }))
+      .sort((a, b) => a.slot - b.slot);
   const feedbackByRevision = new Map<string, SuspensionFeedback[]>();
   for (const f of feedbackRows) {
     const list = feedbackByRevision.get(f.revision_id) ?? [];
@@ -391,6 +444,7 @@ export async function getSuspensionData(sledId: string, userId: string, includeD
       setupId: r.setup_id,
       number: r.revision_number,
       configNumber: r.config_number,
+      version: r.version,
       equipment: toEquipment(r.ski_model, r.carbide_length),
       basedOnId: r.based_on_revision_id,
       values: currentValues(saved, turns, settings),
@@ -409,24 +463,26 @@ export async function getSuspensionData(sledId: string, userId: string, includeD
         (a, b) => b.riddenOn.localeCompare(a.riddenOn) || b.createdAt.localeCompare(a.createdAt),
       ),
       photos: photoRows.filter((p) => p.revision_id === r.id).map(photo),
-      measurementPhotos: measurementRows
-        .filter((m) => m.revision_id === r.id)
-        .map((m) => ({
-          id: m.id,
-          revisionId: m.revision_id,
-          settingId: m.setting_id,
-          slot: (m.slot === 2 ? 2 : 1) as 1 | 2,
-          path: m.path,
-          url: urls.get(m.path) ?? null,
-          version: m.version,
-          createdBy: m.created_by,
-          createdAt: m.created_at,
-          inherited: Boolean(labelOf.get(m.id)?.carried_from_id),
-          outdated: Boolean(labelOf.get(m.id)?.outdated),
-        }))
-        .sort((a, b) => a.slot - b.slot),
+      measurementPhotos: measurementPhotosOf(r.id),
     };
   });
+
+  const draft: SuspensionDraft | null = draftData
+    ? {
+        id: draftData.id,
+        version: draftData.version,
+        values: parseSnapshot(draftData.setting_values),
+        equipment: toEquipment(draftData.ski_model, draftData.carbide_length),
+        note: draftData.note,
+        odometer: draftData.odometer_mi == null ? null : Number(draftData.odometer_mi),
+        engineHours: draftData.engine_hours == null ? null : Number(draftData.engine_hours),
+        createdBy: draftData.created_by,
+        createdByName: nameOf(draftData.created_by),
+        updatedAt: draftData.updated_at,
+        updatedByName: nameOf(draftData.updated_by),
+        measurementPhotos: measurementPhotosOf(draftData.id),
+      }
+    : null;
 
   const setupList: SuspensionSetup[] = (setups.data ?? []).map((s) => ({
     id: s.id,
@@ -437,16 +493,30 @@ export async function getSuspensionData(sledId: string, userId: string, includeD
     createdAt: s.created_at,
   }));
 
+  // Migration 15: a Trail or draft deleted on its own has a live setup (or another deletion time than its setup).
+  const liveSetupIds = new Set((setups.data ?? []).map((s) => s.id));
+  const deletedRevisionRows = deletedRevisions.data ?? [];
   const deleted: DeletedSuspensionItem[] = [
     ...(deletedSetups.data ?? []).map((s) => ({
       kind: "setup" as const,
       id: s.id,
-      name: s.name,
-      detail: "Setup, with its history",
+      name: setupName(s.name),
+      detail: setupDetail(deletedRevisionRows.filter((r) => r.setup_id === s.id && r.deleted_at === s.deleted_at)),
       deletedAt: s.deleted_at!,
       daysLeft: daysLeftToRestore(s.deleted_at!),
       version: s.version,
     })),
+    ...deletedRevisionRows
+      .filter((r) => liveSetupIds.has(r.setup_id))
+      .map((r) => ({
+        kind: r.is_draft ? ("draft" as const) : ("trail" as const),
+        id: r.id,
+        name: trailLabel(r.is_draft ? null : r.config_number),
+        detail: r.is_draft ? "Unfinished initial setup, with its photos" : "Trail, with its ride evaluations and photos",
+        deletedAt: r.deleted_at!,
+        daysLeft: daysLeftToRestore(r.deleted_at!),
+        version: r.version,
+      })),
     ...(deletedSettings.data ?? []).map((s) => ({
       kind: "setting" as const,
       id: s.id,
@@ -489,6 +559,7 @@ export async function getSuspensionData(sledId: string, userId: string, includeD
     activeRevisionId,
     installed: state.data ? toEquipment(state.data.ski_model, state.data.carbide_length) : NO_EQUIPMENT,
     measurementPhotos,
+    draft,
   };
 }
 

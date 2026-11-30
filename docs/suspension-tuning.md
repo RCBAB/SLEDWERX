@@ -61,6 +61,44 @@ adjust starts from the active configuration.
 - The **Suspension Map** keeps working as before: pick a zone, see its values,
   **Record adjustment** (saves the next configuration the same way).
 
+## Initial setup (Migration 15)
+
+- A snowmobile with no Trails starts with the **initial setup**, shown at the
+  top of the Suspension page. Values are entered in Quick Tune as usual, but
+  the bar's button is **Save Progress**: it keeps the work as a draft on the
+  server (values, notes, mileage and hours, skis and carbides, measurement
+  photos), so it continues on any device and after signing out. Settings may
+  stay blank. Turns only settings take no value yet; they start counting
+  turns from Trail 1.
+- Nothing is numbered until **Finalize Initial Setup…**, which asks for
+  confirmation (with how many settings are filled in and what's blank). The
+  draft then becomes **Trail 1** and the active configuration, and can't be
+  edited afterwards.
+- Two devices: a save from an out-of-date copy is refused ("The initial setup
+  was changed elsewhere. Reload it and try again."), never overwritten.
+- Until Trail 1 exists, the Suspension Map, the snowmobile page and the
+  Garage Board don't offer Record adjustment / Adjust (the snowmobile page
+  links to **Start initial setup** instead).
+- Owners and editors can **Discard initial setup…** (to Recently Deleted).
+
+## Deleting Trails and starting over (Migration 15)
+
+- Owners and editors can **Delete** any Trail from Trail configurations. It
+  moves to Recently Deleted for 30 days with its ride evaluations and photos.
+  Other Trails never change (values, turns, measurements, inherited photos),
+  and the number is never used again (Trail 4 after Trails 1–3, even if
+  Trail 3 was deleted).
+- Deleting the **active** Trail asks which Trail becomes active instead (the
+  newest is preselected), with the usual skis and carbides check.
+- The **only** Trail can't be deleted on its own: **Start over → Delete
+  suspension setup…** removes every Trail with its ride evaluations, photos
+  and turns history (to Recently Deleted), and keeps the settings list and
+  the installed skis and carbides. The next initial setup starts again at
+  Trail 1.
+- Restoring a Trail never changes the active Trail. A deleted setup can be
+  restored only while the snowmobile has no newer Trails or draft (delete or
+  finish those first; the message says so).
+
 ## Numbered Trail configurations
 
 - There are no setup categories (Trail / Powder / Racing) any more: each
@@ -302,6 +340,8 @@ maintenance board's interval line ("Every 500 mi") uses the full muted gray
 | Add ride evaluations and adjustment photos | ✅ | ✅ | ❌ | ❌ |
 | Edit ride evaluations | any | own | ❌ | ❌ |
 | Remove evaluations and photos | ✅ | ❌ | ❌ | ❌ |
+| Initial setup: Save Progress, Finalize | ✅ | own draft | ❌ | ❌ |
+| Delete Trails, delete the setup, discard the initial setup | ✅ | ❌ | ❌ | ❌ |
 | Recently Deleted (restore) | ✅ | ❌ | ❌ | ❌ |
 
 The interface only hides what a role can't do; Row Level Security, the
@@ -313,8 +353,9 @@ permission on the sled) and storage policies enforce it.
 Owners and editors see, for 30 days, deleted **settings** (with their
 reference photos), **ride evaluations** removed on their own (restored
 exactly as they were: author, ride date, rating, conditions, temperature,
-notes, configuration), and any **setup** deleted before Quick Tune (restored
-with its history). Nothing is permanently
+notes, configuration), **Trails** deleted on their own, a discarded **initial
+setup**, and whole **suspension setups** (restored with their history; the
+newest Trail becomes active if none is). Nothing is permanently
 deleted by the app; see Migration 8 below.
 
 ## Photo uploads feature flag
@@ -378,6 +419,12 @@ deleted by the app; see Migration 8 below.
 - Database: `supabase/tests/database/010_suspension.test.sql` and
   `014_suspension_quick_tune.test.sql` (pgTAP); Migration 9 rollback:
   `scripts/test-migration-9-rollback.sh`.
+- Setup management: `src/lib/suspension/setup-management.test.ts` (unit),
+  `021_suspension_setup_management.test.sql` and
+  `scripts/test-suspension-concurrency.sh` (database), and
+  `e2e/suspension-setup.spec.ts` (browser: the draft across two devices,
+  finalize, deleting and restoring Trails and drafts, deleting the setup,
+  roles, Garage Mode keyboard).
 - Browser: `e2e/suspension.spec.ts` (desktop and phone, real local Supabase
   stack in CI): first visit and template, Quick Tune batch saves, discard and
   left/right, skis and carbides from either screen with history snapshots,

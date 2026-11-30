@@ -2,12 +2,13 @@
 
 import { Check, ClipboardList, Keyboard, LayoutGrid, OctagonAlert, Maximize, Minimize, Monitor, Package, Plus, Rows3, Settings2, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useLayoutEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState, useTransition } from "react";
 
-import { saveGarageLayout, saveWallKeyboard } from "@/app/garage/board/actions";
+import { saveGarageLayout } from "@/app/garage/board/actions";
 import { CheckForm } from "@/components/board/check-form";
 import { CompleteForm, PackageForm, TONE_BAR, TONE_TEXT, type TaskRef } from "@/components/board/complete-form";
 import { Sheet } from "@/components/board/sheet";
+import { useGarageMode } from "@/components/keyboard/garage-mode";
 import { TrackingButtons, TrackingChips, TrackingLines } from "@/components/board/tracking-card";
 import { useRefreshOnReturn } from "@/components/board/use-refresh-on-return";
 import { SledPhoto } from "@/components/sleds/sled-photo";
@@ -29,7 +30,6 @@ import { formatHours, formatMiles, sledDescription, sledName } from "@/lib/sleds
 import { ROLE_LABELS } from "@/lib/sleds/permissions";
 
 import { useWallDisplay, WallClock } from "./wall";
-import { WallKeyboard } from "./wall-keyboard";
 
 type OpenSheet =
   | { kind: "done"; sledId: string; tasks: TaskRef[]; replaced?: boolean }
@@ -59,12 +59,19 @@ const TONE_BORDER: Record<SledTone, string> = {
  */
 export function GarageBoard({ data, initialWall }: { data: GarageBoardData; initialWall: boolean }) {
   const [layout, setLayout] = useState<GarageLayout>(data.layout);
-  const [keyboard, setKeyboard] = useState(data.keyboard);
   const [, startSaving] = useTransition();
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const [session, setSession] = useState(0);
   const close = useCallback(() => setSheet(null), []);
   const wall = useWallDisplay(initialWall, data.loadedAt);
+  // The wall display switches on Garage Mode for this device (the on-screen
+  // keyboard on every page); it stays on until switched off on this device.
+  const garageMode = useGarageMode();
+  const { setOn: setGarageModeOn } = garageMode;
+  // Only when the wall display opens: switching Garage Mode off afterwards is respected.
+  useEffect(() => {
+    if (wall.active) setGarageModeOn(true);
+  }, [wall.active, setGarageModeOn]);
 
   // Next.js keeps a page hidden (not unmounted) after navigating away; close
   // any open sheet then, so it isn't still open on return.
@@ -85,13 +92,7 @@ export function GarageBoard({ data, initialWall }: { data: GarageBoardData; init
     });
   };
 
-  const toggleKeyboard = () => {
-    const next = !keyboard;
-    setKeyboard(next);
-    startSaving(async () => {
-      await saveWallKeyboard(next);
-    });
-  };
+  const toggleKeyboard = () => garageMode.setKeyboard(!garageMode.keyboard);
 
   const big = wall.active;
   const sections = [
@@ -124,9 +125,9 @@ export function GarageBoard({ data, initialWall }: { data: GarageBoardData; init
           </div>
           {wall.active ? (
             <>
-              <Button type="button" variant="secondary" size="lg" className="h-14" aria-pressed={keyboard} onClick={toggleKeyboard}>
+              <Button type="button" variant="secondary" size="lg" className="h-14" aria-pressed={garageMode.keyboard} onClick={toggleKeyboard}>
                 <Keyboard aria-hidden className="size-5" />
-                Keyboard: {keyboard ? "On" : "Off"}
+                Keyboard: {garageMode.keyboard ? "On" : "Off"}
               </Button>
               {wall.canFullscreen ? (
                 <Button type="button" variant="secondary" size="lg" className="h-14" onClick={wall.toggleFullscreen}>
@@ -190,8 +191,6 @@ export function GarageBoard({ data, initialWall }: { data: GarageBoardData; init
         ))
       )}
 
-      {/* The on-screen keyboard exists only in Wall Display, when switched on. */}
-      {wall.active && keyboard ? <WallKeyboard /> : null}
 
       <Sheet
         open={sheet?.kind === "done"}

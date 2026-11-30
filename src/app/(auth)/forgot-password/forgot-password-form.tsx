@@ -19,7 +19,10 @@ export function ForgotPasswordForm() {
       <Field
         label="Email"
         name="email"
-        type="email"
+        // Text with the email keyboard: browsers allow no cursor or selection in type="email".
+        type="text"
+        spellCheck={false}
+        autoCapitalize="none"
         autoComplete="email"
         inputMode="email"
         required

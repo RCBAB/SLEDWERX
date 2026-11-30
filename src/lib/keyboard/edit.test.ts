@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { afterChar, allowedChar, allowsNegative, applyKey, keyboardModeFor, nextShift, type EditState } from "./edit";
+import { afterChar, allowedChar, allowsNegative, applyKey, isNumberPad, keyboardModeFor, nextShift, type EditState } from "./edit";
 
 const s = (value: string, start = value.length, end = start): EditState => ({ value, start, end });
 const char = (c: string) => ({ kind: "char" as const, char: c });
@@ -173,5 +173,49 @@ describe("number pad sequences (Checkpoint 7)", () => {
     expect(applyKey({ value: "12", start: 0, end: 0 }, char("3"), "decimal")).toEqual({ value: "312", start: 1, end: 1 });
     expect(applyKey({ value: "1,200", start: 5, end: 5 }, char("5"), "decimal").value).toBe("1,2005");
     expect(applyKey({ value: "12", start: 2, end: 2 }, char("-"), "decimal").value).toBe("12");
+  });
+});
+
+describe("Garage Mode keyboard additions", () => {
+  it("gives passwords and email fields their own full keyboards", () => {
+    expect(keyboardModeFor({ tagName: "INPUT", type: "password" })).toBe("password");
+    expect(keyboardModeFor({ tagName: "INPUT", type: "text", inputMode: "email" })).toBe("email");
+    expect(keyboardModeFor({ tagName: "INPUT", type: "email" })).toBe("email");
+    // While the keyboard shows, the original inputmode still decides.
+    expect(keyboardModeFor({ tagName: "INPUT", type: "text", inputMode: "none", dataset: { wallKeyboardInputmode: "email" } })).toBe(
+      "email",
+    );
+    expect(isNumberPad("password")).toBe(false);
+    expect(isNumberPad("decimal")).toBe(true);
+  });
+
+  it("types any character in passwords and email addresses, without number rules", () => {
+    expect(applyKey(s("Sled"), char("#"), "password")).toEqual(s("Sled#"));
+    expect(applyKey(s("a.b"), char("."), "email")).toEqual(s("a.b."));
+    expect(applyKey(s("pw"), { kind: "negate" }, "password")).toEqual(s("pw"));
+  });
+
+  it("selects all, so the next key replaces everything", () => {
+    const all = applyKey(s("1205.5", 2), { kind: "selectAll" }, "decimal");
+    expect(all).toEqual({ value: "1205.5", start: 0, end: 6 });
+    expect(applyKey(all, char("9"), "decimal")).toEqual(s("9"));
+    expect(applyKey(applyKey(s("Grease"), { kind: "selectAll" }, "text"), { kind: "backspace" }, "text")).toEqual(s("", 0));
+  });
+
+  it("moves the cursor left and right, collapsing a selection", () => {
+    expect(applyKey(s("abc", 2), { kind: "left" }, "text")).toEqual(s("abc", 1));
+    expect(applyKey(s("abc", 0), { kind: "left" }, "text")).toEqual(s("abc", 0));
+    expect(applyKey(s("abc", 1), { kind: "right" }, "text")).toEqual(s("abc", 2));
+    expect(applyKey(s("abc", 3), { kind: "right" }, "text")).toEqual(s("abc", 3));
+    expect(applyKey({ value: "abcd", start: 1, end: 3 }, { kind: "left" }, "text")).toEqual(s("abcd", 1));
+    expect(applyKey({ value: "abcd", start: 1, end: 3 }, { kind: "right" }, "text")).toEqual(s("abcd", 3));
+    // Typing then goes in at the new cursor.
+    expect(applyKey(applyKey(s("Greae"), { kind: "left" }, "text"), char("s"), "text")).toEqual(s("Grease", 5));
+  });
+
+  it("offers ± on the whole-number pad for negative temperatures", () => {
+    expect(allowsNegative({ dataset: { allowNegative: "true" } })).toBe(true);
+    expect(applyKey(s("12"), { kind: "negate" }, "numeric")).toEqual(s("-12", 3));
+    expect(applyKey(s("-12"), char("."), "numeric")).toEqual(s("-12"));
   });
 });

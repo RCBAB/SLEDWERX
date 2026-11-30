@@ -1,7 +1,7 @@
 "use server";
 
 import { getSessionUser } from "@/lib/auth/session";
-import { isGarageLayout, withKeyboard, withLayout } from "@/lib/garage/layout";
+import { isGarageLayout, withLayout } from "@/lib/garage/layout";
 import type { Json } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 
@@ -33,10 +33,4 @@ async function updateGarageMode(change: (garageMode: unknown) => Record<string, 
 export async function saveGarageLayout(layout: string): Promise<{ ok: boolean }> {
   if (!isGarageLayout(layout)) return { ok: false };
   return updateGarageMode((mode) => withLayout(mode, layout));
-}
-
-/** Remembers whether the Wall Display on-screen keyboard is on. */
-export async function saveWallKeyboard(on: boolean): Promise<{ ok: boolean }> {
-  if (typeof on !== "boolean") return { ok: false };
-  return updateGarageMode((mode) => withKeyboard(mode, on));
 }

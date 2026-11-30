@@ -41,7 +41,7 @@ body {
 }
 
 /*
- * Wall Display keyboard: while it shows, open dialogs shrink to the space
+ * Garage Mode keyboard: while it shows, open dialogs shrink to the space
  * above it (and scroll), and the page gets room below its last row, so the
  * keyboard never covers a field, a message or the Save row.
  */
@@ -49,6 +49,10 @@ html[data-wall-keyboard] dialog[open] {
   max-height: calc(100dvh - var(--wall-keyboard-height, 0px) - 1rem) !important;
   margin-top: 0.5rem !important;
   margin-bottom: auto !important;
+}
+/* Pages get room below, so a field low on a long page can scroll above the keyboard. */
+html[data-wall-keyboard] body {
+  padding-bottom: var(--wall-keyboard-height, 0px);
 }
 html[data-wall-keyboard] [data-testid="garage-board"] {
   padding-bottom: calc(var(--wall-keyboard-height, 0px) + 1rem);

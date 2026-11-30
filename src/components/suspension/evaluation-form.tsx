@@ -145,6 +145,8 @@ export function EvaluationForm({
           label="Day's high °F (optional)"
           name="highTemp"
           inputMode="numeric"
+          // Sub-zero days are normal: the on-screen number pad offers ±.
+          data-allow-negative="true"
           autoComplete="off"
           defaultValue={v?.highTemp ?? (feedback?.highTempF != null ? String(feedback.highTempF) : "")}
           error={errors.highTemp?.[0]}

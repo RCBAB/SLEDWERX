@@ -731,6 +731,8 @@ function Control({
               <input
                 type="text"
                 inputMode={number ? "decimal" : "text"}
+                // Suspension values can be negative (as in Adjust): the number pad offers ±.
+                data-allow-negative={number ? "true" : undefined}
                 autoComplete="off"
                 value={value}
                 onChange={(e) => onChange(e.target.value)}

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { GarageModeToggle } from "@/components/keyboard/garage-mode";
 import { Logo } from "@/components/ui/logo";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
@@ -14,6 +15,9 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         <span className="w-24 bg-accent-hot" />
         <span className="w-12 bg-foreground" />
       </div>
+
+      {/* Garage Mode can be switched on before signing in, so the wall screen can sign in by touch. */}
+      <GarageModeToggle className="absolute right-3 top-4 z-10" />
 
       <div className="relative w-full max-w-md">
         <div className="mb-8 text-center">

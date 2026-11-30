@@ -217,8 +217,14 @@ select is((select format('%s|%s', revision_number, sled_id = pg_temp.v('sled')::
 select pg_temp.as_user('f1111111-1111-1111-1111-111111111111');
 select throws_ok($$ update public.suspension_revisions set note = 'Edited' where id = pg_temp.v('rev_b2')::uuid $$,
   '42501', 'Suspension revisions cannot be changed. Save a new revision instead.', 'revisions cannot be edited, even by the owner');
-select throws_ok($$ update public.suspension_revisions set deleted_at = now() where id = pg_temp.v('rev_b2')::uuid $$,
-  '42501', 'Revisions are deleted and restored together with their setup.', 'a single revision cannot be deleted');
+-- Migration 15 allows deleting one Trail (tested in 021_suspension_setup_management);
+-- without it (e.g. after its rollback) Migration 7's rule applies.
+select case when exists (select 1 from information_schema.columns
+                         where table_name = 'suspension_revisions' and column_name = 'is_draft')
+  then pass('a single revision can be deleted with Migration 15 (see 021)')
+  else throws_ok($$ update public.suspension_revisions set deleted_at = now() where id = pg_temp.v('rev_b2')::uuid $$,
+    '42501', 'Revisions are deleted and restored together with their setup.', 'a single revision cannot be deleted')
+end;
 select pg_temp.as_user('f4444444-4444-4444-4444-444444444444');
 select throws_ok($$ select public.save_suspension_revision(pg_temp.v('setup_b')::uuid, pg_temp.latest('setup_b'),
     jsonb_build_object(pg_temp.v('set_lc'), '1'), null, null, null, gen_random_uuid()) $$,

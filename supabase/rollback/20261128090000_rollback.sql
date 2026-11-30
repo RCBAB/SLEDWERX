@@ -17,11 +17,15 @@
 -- =============================================================================
 begin;
 
--- 1. Safety check.
+-- 1. Safety checks.
 do $$
 begin
   if current_setting('sledwerx.confirm_rollback', true) is distinct from '20261128090000' then
     raise exception 'Rollback not confirmed. Run  set sledwerx.confirm_rollback = ''20261128090000'';  first, in the same session. See supabase/rollback/README.md.';
+  end if;
+  if exists (select 1 from information_schema.columns where table_schema = 'public'
+             and table_name = 'suspension_revisions' and column_name = 'is_draft') then
+    raise exception 'Rollback aborted: Migration 15 (suspension setup management) is applied. Roll back Migration 15 first.';
   end if;
 end $$;
 

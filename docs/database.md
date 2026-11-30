@@ -868,6 +868,55 @@ Tests: `020_inspection_baseline_time.test.sql`; rollback
 `supabase/rollback/20261128090000_rollback.sql` and
 `scripts/test-migration-14-rollback.sh`.
 
+## Suspension setup management (Migration 15)
+
+`20261130090000_suspension_setup_management.sql`, **not applied yet** (draft
+PR). Development plan item 4. Existing Trails and setups are not changed:
+every existing Trail stays a finalized Trail with its number.
+
+- **Initial setup draft.** `suspension_revisions.is_draft`: while a
+  snowmobile has no Trails, its first configuration can be a draft, with no
+  Trail number (`config_number` is now empty for drafts only). It may be
+  incomplete and is updated in place (values, note, meters, skis and
+  carbides); measurement photos attach to it as to any Trail. It is never
+  active, takes no ride evaluations and creates no Trails. At most one per
+  snowmobile, none once it has Trails, and no Trail can be saved while one
+  exists.
+  - `save_suspension_draft(sled, changes, ski, carbide, note, odometer,
+    hours, version)`: creates the draft (and the hidden setup) or merges into
+    it; stale `version` → `PT409`. Note `''` clears it; empty arguments keep
+    what was there. Also records the installed skis and carbides. Owners,
+    editors and mechanics (a mechanic only on a draft they started).
+  - `finalize_suspension_draft(revision, version, confirm)`: needs
+    `confirm`; gives it the next number (Trail 1 on a new setup) and makes it
+    active.
+- **Deleting one Trail.** `delete_suspension_trail(revision, version,
+  next_active, equipment_installed)` (owners and editors; also discards a
+  draft): the Trail goes to Recently Deleted with its ride evaluations,
+  photos and measurement photos. The active Trail needs `next_active` (hint
+  `choose_next_active`), which is activated first with the usual equipment
+  check. The last Trail can't be deleted on its own (hint `last_trail`).
+  Restoring it brings everything back and never changes the active Trail.
+  Later Trails are untouched; numbers are never reused.
+- **Deleting the setup.** `delete_suspension_setup(sled, confirm)` (owners and
+  editors): every Trail, the draft, evaluations, photos and turns history go
+  to Recently Deleted with the setup; the settings list and the installed
+  skis and carbides stay. Without `confirm` it returns the counts. The next
+  initial setup starts again at Trail 1 (numbers are unique per setup now).
+- **Restoring a setup** is refused (hint `setup_conflict`) while a newer
+  setup has Trails or their numbers would clash, and while a draft exists
+  (`draft_exists`). Then its newest Trail becomes active if none is. Setups
+  deleted before Migration 15 restore as before.
+- **Cleanup.** `restored_from_revision_id` loses its foreign key (like
+  `based_on_revision_id`), so permanently deleting a Trail that a surviving
+  Trail was restored from never fails. Files stay while any row of any Trail
+  refers to them (Migrations 8 and 11, unchanged); a later Trail's inherited
+  measurement photos are its own rows.
+
+Tests: `021_suspension_setup_management.test.sql`; rollback
+`supabase/rollback/20261130090000_rollback.sql` and
+`scripts/test-migration-15-rollback.sh`.
+
 ## Migration 8: cleanup (built; see cleanup.md)
 
 The Recently Deleted & storage cleanup is described in [cleanup.md](cleanup.md)

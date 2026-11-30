@@ -15,7 +15,7 @@ designed and its open decisions settled before any implementation starts.
 | 1 | [Suspension Measurement / Turns](#1-suspension-measurement--turns) | Complete: both PRs merged, production testing passed |
 | 2 | [Maintenance Inspection & Replacement Tracking](#2-maintenance-inspection--replacement-tracking) | Complete: PR 1 (Migration 13), PR 2 (interface) and Migration 14 merged and live; all production testing passed |
 | 3 | [Universal touchscreen keyboard (Garage Mode)](#3-universal-touchscreen-keyboard-garage-mode) | Complete: merged (#29) and live; 12 of 12 production tests passed |
-| 4 | [Suspension setup management](#4-suspension-setup-management) | Not started |
+| 4 | [Suspension setup management](#4-suspension-setup-management) | In progress: Migration 15 draft PR (not applied); interface PR not started |
 | 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | Not started |
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Not started |
 | 7 | [Sharing screens](#7-sharing-screens) | Not started |
@@ -23,7 +23,7 @@ designed and its open decisions settled before any implementation starts.
 
 Production context (as of 2026-11-30):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
-  Production only). Migrations 1–14 are applied.
+  Production only). Migrations 1–14 are applied; Migration 15 is in review.
 - The Migration 8 cleanup runs report-only. Deletion and retention are off and
   are a separate decision; they are not a prerequisite for anything below.
 
@@ -374,8 +374,59 @@ records were cleaned up afterwards. User guide:
 
 Added 2026-11-30 from production testing. An initial draft setup that does
 not create new Trail revisions until it is explicitly finalized, and the
-ability to delete setups and individual Trails. Next: planning started
-2026-11-30 (findings and plan under review; nothing built yet).
+ability to delete setups and individual Trails.
+
+### Design decisions (approved 2026-11-30, final)
+
+| # | Decision |
+|---|---|
+| 1 | **Deleting the active Trail** is allowed in one step: the user chooses which remaining Trail becomes active (the newest is preselected, with the usual "skis and carbides installed" check). The last Trail can't be deleted on its own; **Delete setup** does that. |
+| 2 | **Trail numbers keep their gaps** and are never reused. After the whole setup is deleted, the next initial setup starts again at Trail 1. A deleted setup can be restored only while the snowmobile has no Trails and no draft. |
+| 3 | **Delete setup** removes every Trail, ride evaluation, photo and turns history (to Recently Deleted). It keeps the settings list (names, units, input methods) and the installed skis and carbides. |
+| 4 | **Existing snowmobiles:** no automatic conversion of existing Trails and no conversion tool. Users delete Trails or the setup themselves. |
+
+Additional requirements (approved 2026-11-30):
+
+- The initial setup can be finalized with settings left blank.
+- Draft progress (values, measurements, notes, skis, carbides and photos) is
+  saved on the server, so it continues on any device and after signing out.
+- **Save Progress** is clearly distinct from **Finalize Initial Setup**;
+  finalizing needs an explicit confirmation.
+- Restoring a deleted individual Trail never changes the active Trail.
+- Deleting a Trail never changes the values, cumulative turns, measurements
+  or inherited photos of later Trails.
+- Cleanup protections keep every photo still referenced by a surviving
+  Trail, including after a future permanent deletion of the Trail it came
+  from.
+- Complete touchscreen operation and prominent, readable card titles and
+  controls (permanent acceptance requirements).
+
+### Implementation plan
+
+- **Migration 15** (`20261130090000_suspension_setup_management.sql`, its own
+  draft PR; applied with the usual five-step SQL Editor process before the
+  interface PR): the draft (`suspension_revisions.is_draft`, no Trail number
+  until finalized), `save_suspension_draft`, `finalize_suspension_draft`,
+  `delete_suspension_trail`, `delete_suspension_setup`, the restore rules and
+  numbering above. No existing data changes; existing Trails stay finalized.
+  Details: [database.md](database.md#suspension-setup-management-migration-15).
+- **Interface PR** (not started): the initial setup screen (Save Progress /
+  Finalize Initial Setup), Delete Trail with the next-active choice, Delete
+  setup, and the Recently Deleted entries.
+
+Technical note (found while building Migration 15): restoring a deleted
+setup is refused while a **newer** setup (created after it was deleted) has
+Trails, while their Trail numbers would clash, or while a draft exists. This
+is Decision 2 applied to setups deleted with the new Delete setup. Older
+snowmobiles that already have several setups from before Migration 15 (the
+earlier "new setup" option) keep restoring their older deleted setups as
+today; a strict "no Trails at all" rule would have broken that existing
+behaviour.
+
+### Status
+
+- **Migration 15**: draft PR open; not applied to production. Next: Step 1
+  read-only preflight.
 
 ## 5. Snowmobile card photo positioning
 

@@ -15,7 +15,7 @@ designed and its open decisions settled before any implementation starts.
 | 1 | [Suspension Measurement / Turns](#1-suspension-measurement--turns) | Complete: both PRs merged, production testing passed |
 | 2 | [Maintenance Inspection & Replacement Tracking](#2-maintenance-inspection--replacement-tracking) | Complete: PR 1 (Migration 13), PR 2 (interface) and Migration 14 merged and live; all production testing passed |
 | 3 | [Universal touchscreen keyboard (Garage Mode)](#3-universal-touchscreen-keyboard-garage-mode) | Complete: merged (#29) and live; 12 of 12 production tests passed |
-| 4 | [Suspension setup management](#4-suspension-setup-management) | In progress: Migration 15 draft PR (not applied); interface PR not started |
+| 4 | [Suspension setup management](#4-suspension-setup-management) | In progress: Migration 15 applied, merged (#31) and live-tested; interface PR in development |
 | 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | Not started |
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Not started |
 | 7 | [Sharing screens](#7-sharing-screens) | Not started |
@@ -23,7 +23,7 @@ designed and its open decisions settled before any implementation starts.
 
 Production context (as of 2026-11-30):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
-  Production only). Migrations 1–14 are applied; Migration 15 is in review.
+  Production only). Migrations 1–15 are applied.
 - The Migration 8 cleanup runs report-only. Deletion and retention are off and
   are a separate decision; they are not a prerequisite for anything below.
 
@@ -403,14 +403,14 @@ Additional requirements (approved 2026-11-30):
 
 ### Implementation plan
 
-- **Migration 15** (`20261130090000_suspension_setup_management.sql`, its own
-  draft PR; applied with the usual five-step SQL Editor process before the
+- **Migration 15** (`20261130090000_suspension_setup_management.sql`, PR
+  #31; applied with the usual five-step SQL Editor process before the
   interface PR): the draft (`suspension_revisions.is_draft`, no Trail number
   until finalized), `save_suspension_draft`, `finalize_suspension_draft`,
   `delete_suspension_trail`, `delete_suspension_setup`, the restore rules and
   numbering above. No existing data changes; existing Trails stay finalized.
   Details: [database.md](database.md#suspension-setup-management-migration-15).
-- **Interface PR** (not started): the initial setup screen (Save Progress /
+- **Interface PR** (in development): the initial setup screen (Save Progress /
   Finalize Initial Setup), Delete Trail with the next-active choice, Delete
   setup, and the Recently Deleted entries.
 
@@ -425,9 +425,26 @@ behaviour.
 
 ### Status
 
-- **Migration 15** (draft PR #31): not applied to production. Step 1
-  preflight passed (30 of 30). Step 2 trial under independent review; the
-  review found two issues, both fixed before any production step:
+- **Migration 15** (#31): applied to production with the five-step process,
+  then merged (`0003cb0`) and deployed 2026-11-30:
+  - Step 1 preflight: 30 of 30 checks passed, baseline recorded.
+  - Step 2 rollback trial (PR head `4d4ad92`): passed; all 20 values,
+    including the 14 baseline values and 3 data fingerprints, matched.
+  - Step 3 apply: all checks passed; registered once; counter 3 setups /
+    total 16; fingerprints unchanged.
+  - Step 4 independent verification: 55 of 55 checks passed; each setup's
+    counter equals its highest Trail number (6, 6, 4).
+  - Step 5: merged at the approved head; main CI and the Vercel production
+    deployment passed; production smoke tests passed.
+  - Live regression tests: 9 of 9 passed (existing data, Trail history, new
+    Trail numbering, switching Trails, turns and measurements, measurement
+    photos, ride evaluations with delete and restore, Garage Board and wall
+    display, Garage Mode keyboard). The viewer permissions test is deferred
+    until garage sharing exists.
+  - Cleanup deletion and retention stay off.
+
+  Before any production step, an independent review of the Step 2 trial
+  found two issues, both fixed:
   - a number could be given again after its Trail was permanently removed
     by the cleanup: each setup now keeps its highest number given;
   - three functions read the Trail before taking the snowmobile's lock, so a
@@ -436,6 +453,7 @@ behaviour.
     again under the lock, and deleting or restoring a Trail or a setup takes
     the same lock. Regression tests: `021` and
     `scripts/test-suspension-concurrency.sh` (two real sessions).
+- **Interface PR**: in development (next).
 
 ## 5. Snowmobile card photo positioning
 

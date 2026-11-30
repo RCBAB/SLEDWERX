@@ -870,8 +870,8 @@ Tests: `020_inspection_baseline_time.test.sql`; rollback
 
 ## Suspension setup management (Migration 15)
 
-`20261130090000_suspension_setup_management.sql`, **not applied yet** (draft
-PR). Development plan item 4. Existing Trails and setups are not changed:
+`20261130090000_suspension_setup_management.sql`, **applied to production**
+(PR #31). Development plan item 4. Existing Trails and setups are not changed:
 every existing Trail stays a finalized Trail with its number.
 
 - **Initial setup draft.** `suspension_revisions.is_draft`: while a

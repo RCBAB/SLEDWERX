@@ -61,6 +61,18 @@ async function stored(email: string, sledId: string) {
   };
 }
 
+/** One Trail as stored: its values, equipment, note and number. */
+async function trailRow(email: string, sledId: string, n: number) {
+  const api = await apiAs(email);
+  const { data } = await api
+    .from("suspension_revisions")
+    .select("id, setting_values, ski_model, carbide_length, note, config_number, deleted_at")
+    .eq("sled_id", sledId)
+    .eq("config_number", n)
+    .single();
+  return data;
+}
+
 async function newSled(page: Page, email: string, nickname = "Blue") {
   await signUp(page, email);
   const sledId = await addSled(page, { make: "Polaris", model: "RMK", year: "2022", odometer: "2000", hours: "150", nickname });
@@ -157,6 +169,7 @@ test("initial setup: Save Progress keeps an unfinished draft across devices; not
   // Session 2, another device: the same draft, continued.
   const context = await browser.newContext();
   const other = await context.newPage();
+  await other.goto("/login");
   await signIn(other, email);
   await other.goto(`/garage/${sledId}/suspension?view=quick`);
   await expect(tuneInput(other, FRONT, BOTH)).toHaveValue("10");
@@ -205,8 +218,8 @@ test("delete Trails: later Trails unchanged, the active Trail is replaced first,
   const email = uniqueEmail("setup-trail");
   const sledId = await sledWithTrails(page, email, 3);
 
-  // Trail 2 (not active): to Recently Deleted; Trail 3 is unchanged.
-  const before = await config(page, 3).getByTestId("configuration-changes").innerText();
+  // Trail 2 (not active): to Recently Deleted; Trail 3 is unchanged (as stored).
+  const before = await trailRow(email, sledId, 3);
   await config(page, 2).getByRole("button", { name: "Delete Trail 2" }).click();
   let dialog = page.getByRole("dialog", { name: "Delete Trail 2" });
   await expect(dialog).toContainText("Other Trails don't change");
@@ -214,7 +227,7 @@ test("delete Trails: later Trails unchanged, the active Trail is replaced first,
   await expect(dialog).toBeHidden({ timeout: 15_000 });
   await expect(notice(page)).toContainText("Trail 2 moved to Recently Deleted.");
   expect(await numbers(page)).toEqual(["3", "1"]);
-  await expect(config(page, 3).getByTestId("configuration-changes")).toHaveText(before);
+  expect(await trailRow(email, sledId, 3)).toEqual(before);
   await expect(activeName(page)).toHaveText("Trail 3");
 
   // Trail 3 (active): choose which Trail becomes active (the newest remaining is preselected).
@@ -318,10 +331,10 @@ test("discard and restore the initial setup draft; mechanics can't delete; Garag
   await finalize(page);
 
   // A mechanic adjusts but can't delete Trails or the setup, or discard.
-  await shareSled(ownerEmail, sledId, mechanicEmail, "mechanic");
   const context = await browser.newContext();
   const mechanic = await context.newPage();
   await signUp(mechanic, mechanicEmail);
+  await shareSled(ownerEmail, sledId, mechanicEmail, "mechanic");
   await mechanic.goto(`/garage/${sledId}/suspension?view=quick`);
   await expect(activeName(mechanic)).toHaveText("Trail 1");
   await expect(config(mechanic, 1).getByRole("button", { name: "Delete Trail 1" })).toHaveCount(0);

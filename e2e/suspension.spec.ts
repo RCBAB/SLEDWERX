@@ -473,8 +473,8 @@ test("unsaved adjustments are protected when leaving the page or switching views
   page.once("dialog", (d) => void d.dismiss());
   await suspensionPage(page).getByRole("button", { name: "Suspension Map" }).click();
   await expect(suspensionPage(page).getByTestId("quick-tune")).toBeVisible();
-  // Equipment can't change underneath unsaved edits.
-  await expect(suspensionPage(page).getByRole("button", { name: "Change skis or carbides" })).toBeDisabled();
+  // Equipment can't change underneath unsaved edits (here, the initial setup's).
+  await expect(suspensionPage(page).getByRole("button", { name: "Set skis and carbides for the initial setup" })).toBeDisabled();
 
   // Leaving anyway discards them.
   page.once("dialog", (d) => void d.accept());

@@ -265,7 +265,9 @@ export function TouchKeyboard() {
   // can disappear without a blur (its dialog closes after Save): then there
   // is nothing to show.
   const container = target?.isConnected ? (target.closest("dialog") ?? document.body) : null;
-  const live = Boolean(target && container);
+  const restingContainer = !container && resting?.isConnected ? (resting.closest("dialog") ?? document.body) : null;
+  // The keyboard, or the "Show keyboard" bar: either one reserves its space at the bottom.
+  const live = Boolean((target && container) || restingContainer);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -278,7 +280,8 @@ export function TouchKeyboard() {
     const update = () => {
       root.style.setProperty("--wall-keyboard-height", `${el.offsetHeight}px`);
       root.dataset.wallKeyboard = "open";
-      if (targetRef.current) reveal(targetRef.current, el.getBoundingClientRect().top);
+      const field = targetRef.current ?? resting;
+      if (field?.isConnected) reveal(field, el.getBoundingClientRect().top);
     };
     update();
     const observer = new ResizeObserver(update);
@@ -290,7 +293,7 @@ export function TouchKeyboard() {
       delete root.dataset.wallKeyboard;
       root.style.removeProperty("--wall-keyboard-height");
     };
-  }, [target, mode, live]);
+  }, [target, mode, live, resting]);
 
   const press = useCallback(
     (action: KeyAction) => {
@@ -307,26 +310,33 @@ export function TouchKeyboard() {
   );
 
   if (!target || !container) {
-    if (!resting?.isConnected) return null;
-    const restingContainer = resting.closest("dialog") ?? document.body;
+    if (!resting || !restingContainer) return null;
+    // A slim bar across the bottom (its space is reserved, like the keyboard's,
+    // so it never covers a field or a dialog's Save row).
     return createPortal(
-      <button
-        type="button"
-        tabIndex={-1}
-        data-testid="show-keyboard"
-        aria-label="Show keyboard"
+      <div
+        ref={panel}
+        data-testid="keyboard-bar"
         onPointerDown={(event) => event.preventDefault()}
         onMouseDown={(event) => event.preventDefault()}
-        onClick={() => {
-          physical.current = false;
-          const nextMode = modeOf(resting);
-          if (nextMode) show(resting, nextMode);
-        }}
-        className="fixed bottom-4 right-4 z-[100] inline-flex h-14 items-center gap-2 rounded-full bg-primary px-5 text-base font-semibold text-white shadow-[0_8px_24px_rgba(0,0,0,0.5)] active:bg-primary-hover"
+        className="fixed inset-x-0 bottom-0 z-[100] flex select-none justify-end border-t border-white/15 bg-[#14171c] px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2"
       >
-        <Keyboard aria-hidden className="size-6" />
-        Show keyboard
-      </button>,
+        <button
+          type="button"
+          tabIndex={-1}
+          data-testid="show-keyboard"
+          aria-label="Show keyboard"
+          onClick={() => {
+            physical.current = false;
+            const nextMode = modeOf(resting);
+            if (nextMode) show(resting, nextMode);
+          }}
+          className="inline-flex h-12 items-center gap-2 rounded-lg bg-primary px-5 text-base font-semibold text-white active:bg-primary-hover"
+        >
+          <Keyboard aria-hidden className="size-6" />
+          Show keyboard
+        </button>
+      </div>,
       restingContainer,
     );
   }

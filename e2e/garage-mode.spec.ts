@@ -122,6 +122,8 @@ test("Garage Mode from any page: the keyboard on the snowmobile page, its dialog
   await expectAboveKeyboard(page, notes);
   await tapText(page, "torque 20");
   await expect(notes).toHaveValue("torque 20");
+  // Done, then the next field up the page (a person would scroll or tap Done first).
+  await key(page, "Done").click();
   const labor = label(page, "Labor (optional)");
   await labor.click();
   await expect(keyboard(page)).toHaveAttribute("data-mode", "decimal");
@@ -180,7 +182,8 @@ test("keyboard tools: Select all, cursor keys, held Backspace, Hide and Show, ph
   await expect(keyboard(page)).toBeVisible();
   // A physical keyboard types normally; the on-screen one steps aside and can come back.
   await page.keyboard.type("!");
-  await expect(task).toHaveValue("chaixn!");
+  // It types at the cursor, like the on-screen keys.
+  await expect(task).toHaveValue("chaix!n");
   await expect(keyboard(page)).toHaveCount(0);
   await page.getByTestId("show-keyboard").click();
   await key(page, "Done").click();

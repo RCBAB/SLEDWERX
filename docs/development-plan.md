@@ -15,7 +15,7 @@ designed and its open decisions settled before any implementation starts.
 | 1 | [Suspension Measurement / Turns](#1-suspension-measurement--turns) | Complete: both PRs merged, production testing passed |
 | 2 | [Maintenance Inspection & Replacement Tracking](#2-maintenance-inspection--replacement-tracking) | Complete: PR 1 (Migration 13), PR 2 (interface) and Migration 14 merged and live; all production testing passed |
 | 3 | [Universal touchscreen keyboard (Garage Mode)](#3-universal-touchscreen-keyboard-garage-mode) | Complete: merged (#29) and live; 12 of 12 production tests passed |
-| 4 | [Suspension setup management](#4-suspension-setup-management) | In progress: Migration 15 and the interface (#33) merged; live acceptance testing next |
+| 4 | [Suspension setup management](#4-suspension-setup-management) | In progress: Migration 15 and the interface (#33) merged and deployed; live acceptance testing next |
 | 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | Not started |
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Not started |
 | 7 | [Sharing screens](#7-sharing-screens) | Not started |
@@ -454,8 +454,9 @@ behaviour.
     the same lock. Regression tests: `021` and
     `scripts/test-suspension-concurrency.sh` (two real sessions).
 - **Interface PR** (#33; Migration 15's functions only, no migration):
-  approved and squash-merged at the approved head (`57f92fd`) on
-  2026-11-30. Live acceptance testing is next.
+  approved, squash-merged at the approved head (`57f92fd`) and deployed
+  2026-11-30; main CI, the Vercel production deployment and production
+  smoke tests passed. Live acceptance testing is next.
   - Initial setup panel at the top of the Suspension page while there are no
     Trails; Quick Tune saves into the draft with **Save Progress**;
     **Finalize Initial Setup…** asks for confirmation and makes Trail 1;

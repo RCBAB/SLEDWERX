@@ -3,12 +3,25 @@
 Approved features that are planned but not built yet, in order. Each one is
 designed and its open decisions settled before any implementation starts.
 
+**Permanent acceptance requirements** (every future feature, from 2026-11-30):
+
+1. **Complete touchscreen operation**: everything can be done on the garage
+   touchscreen without a physical keyboard or mouse.
+2. **Readable from a distance in Garage Mode**: clear typography, with titles
+   and task names that stand out from secondary text.
+
 | Order | Feature | Status |
 |---|---|---|
 | 1 | [Suspension Measurement / Turns](#1-suspension-measurement--turns) | Complete: both PRs merged, production testing passed |
 | 2 | [Maintenance Inspection & Replacement Tracking](#2-maintenance-inspection--replacement-tracking) | Complete: PR 1 (Migration 13), PR 2 (interface) and Migration 14 merged and live; all production testing passed |
+| 3 | [Universal touchscreen keyboard (Garage Mode)](#3-universal-touchscreen-keyboard-garage-mode) | Approved; implementation PR #29 (merge and deployment approved 2026-11-30); live testing pending |
+| 4 | [Suspension setup management](#4-suspension-setup-management) | Not started |
+| 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | Not started |
+| 6 | [Card typography and readability](#6-card-typography-and-readability) | Not started |
+| 7 | [Sharing screens](#7-sharing-screens) | Not started |
+| 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
 
-Production context (as of 2026-11-25):
+Production context (as of 2026-11-30):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
   Production only). Migrations 1–14 are applied.
 - The Migration 8 cleanup runs report-only. Deletion and retention are off and
@@ -312,3 +325,104 @@ Proposed change (additive):
   edits and re-saves keep the time; existing starting points and history are
   unchanged; completing an inspection resets the requirement. Limited to this
   functionality. PR 2 doesn't depend on it.
+
+---
+
+## 3. Universal touchscreen keyboard (Garage Mode)
+
+Added 2026-11-30 from production testing; ahead of sharing screens. Goal:
+operate the entire application on a wall-mounted touchscreen without a
+physical keyboard or mouse. One centralized, reusable on-screen keyboard
+(text, numbers, decimals, negative numbers and special characters as each
+field needs) throughout Garage Mode, without changing normal desktop or
+mobile use. Before this, the keyboard existed only in the Garage Board's Wall
+Display: 13 of the 15 pages (sign-in, the snowmobile page and its dialogs,
+service records, the suspension page, add / edit snowmobile, the library)
+had none, password fields were skipped, Quick Tune values and the ride
+temperature could not take a minus sign, and there were few special
+characters.
+
+Decisions (approved 2026-11-30, as recommended):
+
+| # | Decision |
+|---|---|
+| 1 | Garage Mode is a setting of the device (this browser), not the account. Turning on Wall display turns it on; it stays on across every page, reloads and sign-out (the sign-in pages included) until turned off on that device. The Keyboard: On / Off switch is per device too. Desktop and phone are unaffected. |
+| 2 | Date fields keep the browser's date picker (touch-friendly); in Garage Mode the system touch keyboard (Windows) is kept from popping up over it. |
+| 3 | Password fields get the on-screen keyboard, so the wall screen can be signed in again without a physical keyboard. The field stays masked. |
+
+Additional requirements (2026-11-30):
+- Garage Mode can be switched on and off from every page, not only the
+  Garage Board.
+- The keyboard has Select All, left / right cursor keys, a Backspace that
+  repeats while held, and is easy to dismiss and to bring back.
+- The field being typed in stays visible when the keyboard opens, in long
+  forms and in dialogs.
+- Keystrokes and field values (passwords included) are never stored or
+  logged by the keyboard.
+
+Implementation: one shared keyboard for the whole app (no keyboard code per
+screen); fields describe what they take (number, decimal, negative, email,
+password, text) and the keyboard picks its layout. No database change.
+
+## 4. Suspension setup management
+
+Added 2026-11-30 from production testing. An initial draft setup that does
+not create new Trail revisions until it is explicitly finalized, and the
+ability to delete setups and individual Trails. Not started; next after
+item 3.
+
+## 5. Snowmobile card photo positioning
+
+Added 2026-11-30 from production testing. Positioning, zooming and resizing
+the snowmobile photo on its cards. Not started; to be planned after item 4.
+
+## 6. Card typography and readability
+
+Added 2026-11-30 from production testing: task names such as "Grease" on
+maintenance cards were too small to read, especially from a distance on the
+garage touchscreen. Not started; to be planned after item 5.
+
+Goal: card titles and task names are noticeably larger and bolder than the
+secondary information and status lines beneath them, everywhere in the app,
+through one set of reusable typography standards rather than screen-by-screen
+styling. Sizes suit desktop, mobile, compact views and Garage Mode, without
+making cards noticeably bigger or causing text to overflow.
+
+Applies to: Maintenance Board items, Garage Board cards and their compact
+table, snowmobile dashboards, suspension cards, issue cards, service history
+records, the task and package library, and other card-style lists. (There
+are no project cards in the app today; the standards would cover them if
+added.)
+
+Found in the current app (for planning):
+- Maintenance Board item names are the default size (16 px, semibold), only
+  slightly larger than the bold, coloured 14 px status line under them, so
+  the status competes with the name.
+- Garage Board task names are 16 px (18 px on the wall display), with
+  status lines at 14-16 px; in the compact table, names and statuses are the
+  same size (14 px).
+- Issue titles and service record titles are 16 px semibold; library task
+  names 16 px medium; task lines in the service form 14 px.
+- Suspension configuration names already use the large display style; the
+  suspension summary on cards uses 14 px text.
+- Sizes are set one by one on each screen (with separate "large" variants
+  for the wall display), so there is no shared standard to change in one
+  place.
+
+## 7. Sharing screens
+
+Invite people to a snowmobile, change their role and remove access. The
+roles, permissions and invitation functions already exist in the database;
+the app has no screens for them yet. Not started; after items 3-6.
+
+## 8. Remaining deferred features
+
+After the sharing screens, each planned and approved separately:
+- **Ride Log** (manual ride logs and test sessions), which also brings the
+  **Every Logged Ride** inspection schedule (Decision C).
+- **Cleanup deletion and retention**: the cleanup still runs report-only;
+  switching them on is a separate operational decision
+  (`docs/cleanup-release-runbook.md`).
+- **Restoring removed suspension photos in the app** (deferred at an
+  earlier checkpoint; they stay in Recently Deleted for 30 days).
+

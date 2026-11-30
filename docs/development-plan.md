@@ -14,7 +14,7 @@ designed and its open decisions settled before any implementation starts.
 |---|---|---|
 | 1 | [Suspension Measurement / Turns](#1-suspension-measurement--turns) | Complete: both PRs merged, production testing passed |
 | 2 | [Maintenance Inspection & Replacement Tracking](#2-maintenance-inspection--replacement-tracking) | Complete: PR 1 (Migration 13), PR 2 (interface) and Migration 14 merged and live; all production testing passed |
-| 3 | [Universal touchscreen keyboard (Garage Mode)](#3-universal-touchscreen-keyboard-garage-mode) | Plan approved; implementation in a draft PR |
+| 3 | [Universal touchscreen keyboard (Garage Mode)](#3-universal-touchscreen-keyboard-garage-mode) | Approved; implementation PR #29 (merge and deployment approved 2026-11-30); live testing pending |
 | 4 | [Suspension setup management](#4-suspension-setup-management) | Not started |
 | 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | Not started |
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Not started |

@@ -10,7 +10,8 @@ designed and its open decisions settled before any implementation starts.
 | 3 | [Universal touchscreen keyboard (Garage Mode)](#3-universal-touchscreen-keyboard-garage-mode) | Planning: findings and plan under review |
 | 4 | [Suspension setup management](#4-suspension-setup-management) | Not started |
 | 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | Not started |
-| 6 | [Sharing screens](#6-sharing-screens) | Not started |
+| 6 | [Card typography and readability](#6-card-typography-and-readability) | Not started |
+| 7 | [Sharing screens](#7-sharing-screens) | Not started |
 
 Production context (as of 2026-11-25):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
@@ -341,9 +342,43 @@ after item 3.
 Added 2026-11-30 from production testing. Positioning, zooming and resizing
 the snowmobile photo on its cards. Not started; to be planned after item 4.
 
-## 6. Sharing screens
+## 6. Card typography and readability
+
+Added 2026-11-30 from production testing: task names such as "Grease" on
+maintenance cards were too small to read, especially from a distance on the
+garage touchscreen. Not started; to be planned with the other usability
+improvements.
+
+Goal: card titles and task names are noticeably larger and bolder than the
+secondary information and status lines beneath them, everywhere in the app,
+through one set of reusable typography standards rather than screen-by-screen
+styling. Sizes suit desktop, mobile, compact views and Garage Mode, without
+making cards noticeably bigger or causing text to overflow.
+
+Applies to: Maintenance Board items, Garage Board cards and their compact
+table, snowmobile dashboards, suspension cards, issue cards, service history
+records, the task and package library, and other card-style lists. (There
+are no project cards in the app today; the standards would cover them if
+added.)
+
+Found in the current app (for planning):
+- Maintenance Board item names are the default size (16 px, semibold), only
+  slightly larger than the bold, coloured 14 px status line under them, so
+  the status competes with the name.
+- Garage Board task names are 16 px (18 px on the wall display), with
+  status lines at 14-16 px; in the compact table, names and statuses are the
+  same size (14 px).
+- Issue titles and service record titles are 16 px semibold; library task
+  names 16 px medium; task lines in the service form 14 px.
+- Suspension configuration names already use the large display style; the
+  suspension summary on cards uses 14 px text.
+- Sizes are set one by one on each screen (with separate "large" variants
+  for the wall display), so there is no shared standard to change in one
+  place.
+
+## 7. Sharing screens
 
 Invite people to a snowmobile, change their role and remove access. The
 roles, permissions and invitation functions already exist in the database;
-the app has no screens for them yet. Not started; after items 3-5.
+the app has no screens for them yet. Not started; after items 3-6.
 

@@ -171,6 +171,7 @@ test("initial setup: Save Progress keeps an unfinished draft across devices; not
   const other = await context.newPage();
   await other.goto("/login");
   await signIn(other, email);
+  await expect(other).toHaveURL(/\/garage$/);
   await other.goto(`/garage/${sledId}/suspension?view=quick`);
   await expect(tuneInput(other, FRONT, BOTH)).toHaveValue("10");
   await expect(initialSetup(other).getByTestId("initial-setup-status")).toHaveText("In progress");

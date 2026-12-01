@@ -18,9 +18,26 @@ below call for it, and preferably after talking it through.
 
 ## Order matters
 
-Roll back the newest migration first: Migration 16, then 15, then 14, then 13, then 12, then 11, then 10, then 9, then 8, then 7, then 6, then 5, then 4, then 3, then 2, then 1. Each
+Roll back the newest migration first: Migration 17, then 16, then 15, then 14, then 13, then 12, then 11, then 10, then 9, then 8, then 7, then 6, then 5, then 4, then 3, then 2, then 1. Each
 older rollback fails safely (changing nothing) while a newer migration that
 depends on it is still applied.
+
+---
+
+## `20261202090000_rollback.sql` (Migration 17)
+
+Undoes `supabase/migrations/20261202090000_sled_photo_zoom_range.sql`: puts
+back Migration 16's zoom check (1-3). It **refuses** (fix forward instead)
+while any snowmobile's saved framing uses a zoom below 1.0x; nothing is
+clamped or changed. Roll back the app version that allows zooming out first.
+Migration 16's rollback refuses while Migration 17 is applied.
+
+```sql
+set sledwerx.confirm_rollback = '20261202090000';
+-- then run the whole file in the same session.
+```
+
+Tested by `scripts/test-migration-17-rollback.sh` (CI, local stack only).
 
 ---
 

@@ -17,6 +17,9 @@ insert into auth.users (id, email, email_confirmed_at) values
 
 create temporary table t (k text primary key, v text) on commit drop;
 grant select, insert, update on t to authenticated, anon;
+-- Just below the lowest zoom: 1 with Migration 16 alone, 0.25 since Migration 17.
+insert into t select 'below_min_zoom',
+  case when exists (select 1 from supabase_migrations.schema_migrations where version = '20261202090000') then '0.24' else '0.99' end;
 create function pg_temp.v(p_k text) returns text language sql stable as $$ select v from t where k = p_k $$;
 grant execute on function pg_temp.v(text) to authenticated, anon;
 create function pg_temp.as_user(p_id text) returns void language sql as $$
@@ -93,8 +96,12 @@ select throws_ok($$ update public.sleds set photo_focus_x = 100.01, version = pg
   '23514', null, 'focal point at most 100 %');
 select throws_ok($$ update public.sleds set photo_focus_y = -1, version = pg_temp.ver('sled') where id = pg_temp.v('sled')::uuid $$,
   '23514', null, 'focal point at least 0 %');
-select throws_ok($$ update public.sleds set photo_zoom = 0.99, version = pg_temp.ver('sled') where id = pg_temp.v('sled')::uuid $$,
-  '23514', null, 'zoom at least 1 (Fill never shows empty space)');
+-- The lowest zoom: 1 with Migration 16 alone; 0.25 since Migration 17 (zooming out). Below it is refused.
+select throws_ok(
+  format('update public.sleds set photo_zoom = %s, version = %s where id = %L',
+         pg_temp.v('below_min_zoom'),
+         pg_temp.ver('sled'), pg_temp.v('sled')),
+  '23514', null, 'zoom below the lowest allowed is refused');
 select throws_ok($$ update public.sleds set photo_zoom = 3.01, version = pg_temp.ver('sled') where id = pg_temp.v('sled')::uuid $$,
   '23514', null, 'zoom at most 3');
 select lives_ok($$ update public.sleds set photo_focus_x = 0, photo_focus_y = 100, photo_zoom = 3, version = pg_temp.ver('sled')

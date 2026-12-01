@@ -16,14 +16,14 @@ designed and its open decisions settled before any implementation starts.
 | 2 | [Maintenance Inspection & Replacement Tracking](#2-maintenance-inspection--replacement-tracking) | Complete: PR 1 (Migration 13), PR 2 (interface) and Migration 14 merged and live; all production testing passed |
 | 3 | [Universal touchscreen keyboard (Garage Mode)](#3-universal-touchscreen-keyboard-garage-mode) | Complete: merged (#29) and live; 12 of 12 production tests passed |
 | 4 | [Suspension setup management](#4-suspension-setup-management) | Complete: Migration 15 (#31) and the interface (#33) merged and live; live acceptance testing passed (16 of 17 run, permissions deferred) |
-| 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | In progress: plan approved; Migration 16 draft PR (not applied) |
+| 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | In progress: Migration 16 applied, verified and merged (#35); interface PR next |
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Not started |
 | 7 | [Sharing screens](#7-sharing-screens) | Not started |
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
 
 Production context (as of 2026-11-30):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
-  Production only). Migrations 1–15 are applied.
+  Production only). Migrations 1–16 are applied.
 - The Migration 8 cleanup runs report-only. Deletion and retention are off and
   are a separate decision; they are not a prerequisite for anything below.
 
@@ -544,6 +544,23 @@ header (16:10) and the photo preview in Add / Edit snowmobile (16:10).
   pinch or wheel and − / + / slider to zoom, nudge buttons, Fill / Fit,
   Reset, Save / Cancel, with live previews of the three card shapes; every
   photo location applies the framing.
+
+### Status
+
+- **Migration 16** (#35): applied to production with the five-step process,
+  then merged (`e05b0dc`) and deployed 2026-12-01:
+  - Step 1 preflight: 31 of 31 checks passed; baseline recorded (6
+    snowmobiles, 3 with photos, 3 photo files, 9 snowmobile audit entries,
+    19 live Trails, Trail counter 5 / 22).
+  - Step 2 rollback trial (PR head `e73f92f`): passed; all 16 values matched
+    the baseline.
+  - Step 3 apply: all checks passed; registered once; 6 of 6 snowmobiles with
+    the default framing; snowmobile and suspension fingerprints unchanged.
+  - Step 4 independent verification: 56 of 56 checks passed.
+  - Step 5: merged at the approved head; main CI, the Vercel production
+    deployment and production smoke tests passed.
+  - Cleanup deletion and retention stay off.
+- **Interface PR**: next (not started).
 
 ## 6. Card typography and readability
 

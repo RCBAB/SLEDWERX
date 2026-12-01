@@ -935,7 +935,7 @@ Tests: `021_suspension_setup_management.test.sql`,
 
 ## Snowmobile photo framing (Migration 16)
 
-`20261201090000_sled_photo_framing.sql`, **not applied yet** (draft PR).
+`20261201090000_sled_photo_framing.sql`, **applied to production** (PR #35).
 Development plan item 5. Additive: every existing snowmobile gets the
 defaults, which are exactly how photos look today.
 

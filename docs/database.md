@@ -958,6 +958,21 @@ Tests: `022_sled_photo_framing.test.sql`; rollback
 `supabase/rollback/20261201090000_rollback.sql` and
 `scripts/test-migration-16-rollback.sh`.
 
+## Snowmobile photo zoom range (Migration 17)
+
+`20261202090000_sled_photo_zoom_range.sql`, **not applied yet** (draft PR).
+After live acceptance testing showed 1.0x (the photo covering the card) was
+too tight for real photos, the zoom range becomes **0.25–3** (was 1–3), so a
+photo can be zoomed out in Custom (stored as `photo_fit` `fill`); the
+uncovered part of the card shows the card's own dark background. Only
+`sleds_photo_zoom_check` changes. Every existing value stays valid and
+nothing is updated, so unadjusted photos keep their appearance; the focal
+point stays 0–100 %, so a zoomed-out photo stays within its card.
+
+Tests: `023_sled_photo_zoom_range.test.sql` (`022` checks whichever lowest
+zoom applies); rollback `supabase/rollback/20261202090000_rollback.sql` and
+`scripts/test-migration-17-rollback.sh`.
+
 ## Migration 8: cleanup (built; see cleanup.md)
 
 The Recently Deleted & storage cleanup is described in [cleanup.md](cleanup.md)

@@ -16,7 +16,7 @@ designed and its open decisions settled before any implementation starts.
 | 2 | [Maintenance Inspection & Replacement Tracking](#2-maintenance-inspection--replacement-tracking) | Complete: PR 1 (Migration 13), PR 2 (interface) and Migration 14 merged and live; all production testing passed |
 | 3 | [Universal touchscreen keyboard (Garage Mode)](#3-universal-touchscreen-keyboard-garage-mode) | Complete: merged (#29) and live; 12 of 12 production tests passed |
 | 4 | [Suspension setup management](#4-suspension-setup-management) | Complete: Migration 15 (#31) and the interface (#33) merged and live; live acceptance testing passed (16 of 17 run, permissions deferred) |
-| 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | In progress: Migration 16 applied, verified and merged (#35); interface PR in review (draft) |
+| 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | In progress: Migration 16 and the interface (#37) live; live acceptance found 1.0x too tight: Migration 17 (zoom out to 0.25x) draft PR |
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Not started |
 | 7 | [Sharing screens](#7-sharing-screens) | Not started |
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
@@ -529,6 +529,24 @@ header (16:10) and the photo preview in Add / Edit snowmobile (16:10).
 | 3 | **A new photo resets the framing**: replacing or removing the photo returns it to the default (enforced by the database). |
 | 4 | **Owners and editors** adjust the framing, as for the snowmobile's details and photo. |
 | 5 | **Fit** shows the whole photo on the existing dark placeholder background (no blurred copy). |
+
+Revision after live acceptance Test 2 (approved 2026-12-01): the minimum
+1.0x (the photo covering the card) was too tight for real photos. The
+requirement that Fill never shows empty space is replaced by:
+
+| # | Decision |
+|---|---|
+| 6 | **Migration 17**: the zoom range becomes **0.25–3.0** (was 1–3). Nothing else in the table changes; every existing value stays valid. |
+| 7 | **Custom and Fit**: Fill is renamed **Custom** in the interface (position and zoom in or out); the stored value stays `fill`, so no data changes. Fit still shows the whole photo. |
+| 8 | **Rollback** of Migration 17 refuses while any saved framing uses a zoom below 1.0x (fix forward instead). |
+| 9 | **Two PRs**: Migration 17 first (five-step process), then the interface. |
+
+Additional requirements: smooth zoom across the whole range; repositioning
+below 1.0x; uncovered areas use the existing dark card background; the photo
+can't be dragged entirely out of view (below 1.0x it stays within the card);
+unadjusted photos keep their appearance; Reset returns to centred 1.0x;
+the three previews stay accurate; a save refused by the database shows the
+right message (not always "Add a photo before adjusting it").
 
 ### Implementation plan (approved)
 

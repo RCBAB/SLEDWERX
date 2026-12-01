@@ -18,11 +18,16 @@
 -- =============================================================================
 begin;
 
--- 1. Safety check.
+-- 1. Safety checks.
 do $$
 begin
   if current_setting('sledwerx.confirm_rollback', true) is distinct from '20261201090000' then
     raise exception 'Rollback not confirmed. Run  set sledwerx.confirm_rollback = ''20261201090000'';  first, in the same session. See supabase/rollback/README.md.';
+  end if;
+  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261202090000')
+     or (select pg_get_constraintdef(oid) from pg_constraint
+         where conrelid = 'public.sleds'::regclass and conname = 'sleds_photo_zoom_check') like '%0.25%' then
+    raise exception 'Rollback aborted: Migration 17 (photo zoom range) is applied. Roll back Migration 17 first.';
   end if;
 end $$;
 

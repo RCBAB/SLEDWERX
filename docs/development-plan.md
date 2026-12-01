@@ -612,6 +612,17 @@ right message (not always "Add a photo before adjusting it").
     deployment and production smoke tests passed.
   - The app still saves 1.0x and above until the zoom-out interface PR.
     Cleanup deletion and retention stay off.
+- **Zoom-out interface PR** (draft, in review; Migration 17's range, no
+  migration): Fill is renamed **Custom** (stored value `fill`); zoom 0.25x–3x
+  by slider (1× marked; it snaps to 1.0x), − / +, mouse wheel and pinch.
+  Below 1.0x the photo is drawn at its real shape, smaller than at 1.0x by
+  the zoom, on the card's dark background, and can be dragged to the card's
+  edges but never out of view (the focal point stays 0–100 %). 1.0x and above
+  are drawn exactly as before. One shared component draws the photo
+  everywhere (the editor's frame and previews, My Snowmobiles, the Garage
+  Board, the Wall Display, the snowmobile page and Add / Edit). A save the
+  database refuses for an out-of-range framing now says so (not "Add a
+  photo").
 
 ## 6. Card typography and readability
 

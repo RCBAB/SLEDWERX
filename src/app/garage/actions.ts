@@ -8,7 +8,7 @@ import { PHOTO_BUCKET } from "@/lib/sleds/constants";
 import { sledErrorMessage } from "@/lib/sleds/errors";
 import { planMeterUpdate } from "@/lib/sleds/meters";
 import { canFixReading, sledCapabilities } from "@/lib/sleds/permissions";
-import { clampFraming, type PhotoFraming } from "@/lib/sleds/framing";
+import { clampFraming, framingSaveErrorMessage, type PhotoFraming } from "@/lib/sleds/framing";
 import { getSled, latestReading } from "@/lib/sleds/queries";
 import {
   addReadingSchema,
@@ -128,7 +128,7 @@ export async function attachNewSledPhoto(sledId: string, photoPath: string): Pro
 // ---------------------------------------------------------------------------
 
 /**
- * Saves how the snowmobile's photo is framed on its cards (Fill / Fit, focal
+ * Saves how the snowmobile's photo is framed on its cards (Custom / Fit, focal
  * point, zoom). Owners and editors (the existing update policy); the version
  * check refuses a save from an out-of-date copy, and the change is kept in the
  * audit history like any other. The photo file itself is never touched. A new
@@ -149,7 +149,7 @@ export async function saveSledPhotoFraming(sledId: string, version: number, fram
     .select("id, version")
     .maybeSingle();
   if (error || !data) {
-    if (error?.code === "23514") return { error: "Add a photo before adjusting it." };
+    if (error?.code === "23514") return { error: framingSaveErrorMessage(error) };
     return { error: sledErrorMessage(error ?? { code: "42501" }) };
   }
   refresh();

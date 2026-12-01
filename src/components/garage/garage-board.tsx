@@ -552,7 +552,12 @@ function SledCard(props: SledProps) {
       aria-label={sledName(sled)}
       className="flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-surface/70"
     >
-      <SledPhoto url={sled.photoUrl} alt={sledName(sled)} className={cn("w-full", big ? "aspect-[21/9]" : "aspect-[16/7]")} />
+      <SledPhoto
+        url={sled.photoUrl}
+        alt={sledName(sled)}
+        framing={sled.photoFraming}
+        className={cn("w-full", big ? "aspect-[21/9]" : "aspect-[16/7]")}
+      />
       <div className="flex flex-1 flex-col gap-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <SledHeading entry={entry} big={big} />

@@ -6,6 +6,7 @@ import type { RangeReading } from "@/lib/service/meter-range";
 import { createClient } from "@/lib/supabase/server";
 
 import { PHOTO_BUCKET, PHOTO_URL_TTL, type SledRole, type SledStatus } from "./constants";
+import { framingFromRow, type PhotoFraming } from "./framing";
 import { sledIdSchema } from "./validation";
 
 // Every query runs as the signed-in user, so Row Level Security decides what
@@ -40,6 +41,8 @@ export type SledListItem = {
   nickname: string | null;
   status: SledStatus;
   photoUrl: string | null;
+  /** How the photo is framed on its cards (Migration 16). */
+  photoFraming: PhotoFraming;
   meters: MeterSummary;
 };
 
@@ -72,6 +75,8 @@ export type SledDetail = {
   notes: string | null;
   photoPath: string | null;
   photoUrl: string | null;
+  /** How the photo is framed on its cards (Migration 16). */
+  photoFraming: PhotoFraming;
   version: number;
   meters: MeterSummary;
   readings: Reading[];
@@ -124,7 +129,7 @@ async function loadSleds(): Promise<GarageSled[]> {
   const supabase = await createClient();
   const { data: sleds, error } = await supabase
     .from("sleds")
-    .select("id, owner_id, model_year, make, model, nickname, status, photo_path")
+    .select("id, owner_id, model_year, make, model, nickname, status, photo_path, photo_fit, photo_focus_x, photo_focus_y, photo_zoom")
     .is("deleted_at", null)
     .order("created_at", { ascending: true });
   if (error) throw new Error("Could not load your snowmobiles.");
@@ -162,6 +167,7 @@ async function loadSleds(): Promise<GarageSled[]> {
       nickname: s.nickname,
       status: s.status,
       photoUrl: s.photo_path ? (photos.get(s.photo_path) ?? null) : null,
+      photoFraming: framingFromRow(s),
       meters: summarizeMeters(rows),
       readings: rows
         .slice(0, 200)
@@ -190,7 +196,7 @@ export const getSled = cache(async (sledId: string, userId: string): Promise<Sle
   const { data: sled, error } = await supabase
     .from("sleds")
     .select(
-      "id, owner_id, model_year, make, model, nickname, vin, status, purchase_date, engine_description, engine_displacement_cc, notes, photo_path, version",
+      "id, owner_id, model_year, make, model, nickname, vin, status, purchase_date, engine_description, engine_displacement_cc, notes, photo_path, photo_fit, photo_focus_x, photo_focus_y, photo_zoom, version",
     )
     .eq("id", sledId)
     .is("deleted_at", null)
@@ -228,6 +234,7 @@ export const getSled = cache(async (sledId: string, userId: string): Promise<Sle
     notes: sled.notes,
     photoPath: sled.photo_path,
     photoUrl: sled.photo_path ? (photos.get(sled.photo_path) ?? null) : null,
+    photoFraming: framingFromRow(sled),
     version: sled.version,
     meters: summarizeMeters(rows),
     readings: rows.map((r) => ({

@@ -1,18 +1,21 @@
 "use client";
 
-import { ImagePlus, X } from "lucide-react";
+import { Crop, ImagePlus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 
-import { attachNewSledPhoto, createSled, updateSled, type SledActionState } from "@/app/garage/actions";
+import { attachNewSledPhoto, createSled, saveSledPhotoFraming, updateSled, type SledActionState } from "@/app/garage/actions";
+import { Sheet } from "@/components/board/sheet";
 import { Alert } from "@/components/ui/alert";
-import { ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { CheckboxField, Field, SelectField, TextareaField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { MAKE_SUGGESTIONS, SLED_STATUSES, STATUS_LABELS, type SledStatus } from "@/lib/sleds/constants";
+import { DEFAULT_FRAMING, isDefaultFraming, sameFraming, type PhotoFraming } from "@/lib/sleds/framing";
 import { discardUploadedPhoto, PhotoError, resizePhoto, uploadSledPhoto } from "@/lib/sleds/photo-upload";
 import { useLocalToday, useTimeZone } from "@/lib/sleds/use-local-today";
 
+import { PhotoFramingEditor } from "./photo-framing-editor";
 import { SledPhoto } from "./sled-photo";
 
 export type SledFormSled = {
@@ -28,6 +31,8 @@ export type SledFormSled = {
   displacementCc: number | null;
   notes: string | null;
   photoUrl: string | null;
+  /** How the photo is framed on its cards (Migration 16). */
+  photoFraming: PhotoFraming;
   version: number;
 };
 
@@ -43,6 +48,14 @@ export function SledForm(props: Props) {
   const timeZone = useTimeZone();
   const sled = props.mode === "edit" ? props.sled : null;
   const [photoError, setPhotoError] = useState<string | null>(null);
+  // The photo's framing (Migration 16): chosen here, saved right after the snowmobile and its photo.
+  const savedFraming = sled?.photoFraming ?? DEFAULT_FRAMING;
+  const [framing, setFraming] = useState<PhotoFraming>(savedFraming);
+  const framingRef = useRef(framing);
+  const chooseFraming = (next: PhotoFraming) => {
+    framingRef.current = next;
+    setFraming(next);
+  };
 
   const [state, formAction] = useActionState<SledActionState, FormData>(async (prev, formData) => {
     const photo = formData.get("photo");
@@ -54,18 +67,24 @@ export function SledForm(props: Props) {
       if (!result.ok || !result.sledId) return result;
 
       let photoFailed = false;
+      let framingFailed = false;
       if (file) {
         let path: string | null = null;
         try {
           path = await uploadSledPhoto(result.sledId, file);
           const attached = await attachNewSledPhoto(result.sledId, path);
           if (!attached.ok) throw new Error(attached.error);
+          // The photo is attached first (with the default framing); then its framing, if adjusted.
+          if (!isDefaultFraming(framingRef.current) && attached.version) {
+            const framed = await saveSledPhotoFraming(result.sledId, attached.version, framingRef.current).catch(() => null);
+            if (!framed?.ok) framingFailed = true;
+          }
         } catch {
           photoFailed = true;
           if (path) await discardUploadedPhoto(path);
         }
       }
-      router.push(`/garage/${result.sledId}?${photoFailed ? "photo=failed" : "added=1"}`);
+      router.push(`/garage/${result.sledId}?${photoFailed ? "photo=failed" : framingFailed ? "photo=framing" : "added=1"}`);
       return result;
     }
 
@@ -81,12 +100,22 @@ export function SledForm(props: Props) {
       }
       formData.set("photoPath", uploaded);
     }
+    const removed = formData.get("removePhoto") === "on";
     const result = await updateSled(prev, formData);
     if (!result.ok) {
       if (uploaded) await discardUploadedPhoto(uploaded);
       return result;
     }
-    router.push(`/garage/${props.sled.id}?saved=1`);
+    // A new photo starts at the default framing (the database resets it); then the chosen framing is saved.
+    const wanted = framingRef.current;
+    const hasPhoto = Boolean(uploaded) || (Boolean(props.sled.photoUrl) && !removed);
+    const changed = uploaded ? !isDefaultFraming(wanted) : !sameFraming(wanted, props.sled.photoFraming);
+    let framingFailed = false;
+    if (hasPhoto && changed && result.version) {
+      const framed = await saveSledPhotoFraming(props.sled.id, result.version, wanted).catch(() => null);
+      if (!framed?.ok) framingFailed = true;
+    }
+    router.push(`/garage/${props.sled.id}?${framingFailed ? "photo=framing" : "saved=1"}`);
     return result;
   }, {});
 
@@ -202,7 +231,15 @@ export function SledForm(props: Props) {
         </fieldset>
       ) : null}
 
-      <PhotoField currentUrl={sled?.photoUrl ?? null} error={photoError} onError={setPhotoError} canRemove={Boolean(sled)} />
+      <PhotoField
+        currentUrl={sled?.photoUrl ?? null}
+        error={photoError}
+        onError={setPhotoError}
+        canRemove={Boolean(sled)}
+        framing={framing}
+        onFraming={chooseFraming}
+        savedFraming={savedFraming}
+      />
 
       {sled ? (
         <details
@@ -280,13 +317,22 @@ function PhotoField({
   error,
   onError,
   canRemove,
+  framing,
+  onFraming,
+  savedFraming,
 }: {
   currentUrl: string | null;
   error: string | null;
   onError: (message: string | null) => void;
   canRemove: boolean;
+  framing: PhotoFraming;
+  onFraming: (framing: PhotoFraming) => void;
+  /** The current photo's saved framing (a new photo starts at the default). */
+  savedFraming: PhotoFraming;
 }) {
   const [preview, setPreview] = useState<string | null>(null);
+  const [adjusting, setAdjusting] = useState(false);
+  const [session, setSession] = useState(0);
   const [removed, setRemoved] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const inputId = `photo-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -305,6 +351,7 @@ function PhotoField({
       const blob = await resizePhoto(file);
       setPreview(URL.createObjectURL(blob));
       setRemoved(false);
+      onFraming(DEFAULT_FRAMING); // a new photo starts centred
     } catch (problem) {
       event.target.value = "";
       onError(problem instanceof PhotoError ? problem.message : "This photo couldn't be read.");
@@ -316,7 +363,7 @@ function PhotoField({
     <fieldset>
       <legend className="mb-4 text-sm font-semibold uppercase tracking-[0.2em] text-muted">Photo (optional)</legend>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <SledPhoto url={shown} alt="Snowmobile photo" className="aspect-[16/10] w-full rounded-xl sm:w-56" />
+        <SledPhoto url={shown} alt="Snowmobile photo" framing={framing} className="aspect-[16/10] w-full rounded-xl sm:w-56" />
         <div className="space-y-3">
           <label
 
@@ -343,6 +390,19 @@ function PhotoField({
               Resized before upload. Only you and people you share this snowmobile with can see it.
             </p>
           )}
+          {shown ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setSession((n) => n + 1);
+                setAdjusting(true);
+              }}
+            >
+              <Crop aria-hidden className="size-4" />
+              Adjust photo
+            </Button>
+          ) : null}
           {canRemove && currentUrl && !preview ? (
             <CheckboxField
               label="Remove photo"
@@ -357,6 +417,7 @@ function PhotoField({
               className="inline-flex items-center gap-1 text-sm text-muted hover:text-foreground"
               onClick={() => {
                 setPreview(null);
+                onFraming(savedFraming); // back to the current photo and its framing
                 if (inputRef.current) inputRef.current.value = "";
               }}
             >
@@ -365,6 +426,25 @@ function PhotoField({
           ) : null}
         </div>
       </div>
+      {shown ? (
+        <Sheet open={adjusting} onClose={() => setAdjusting(false)} title="Adjust photo" description="Saved with the snowmobile">
+          {adjusting ? (
+            <PhotoFramingEditor
+              key={session}
+              url={shown}
+              alt="Snowmobile photo"
+              initial={framing}
+              saveLabel="Use this framing"
+              onCancel={() => setAdjusting(false)}
+              onSave={(next) => {
+                onFraming(next);
+                setAdjusting(false);
+                return null;
+              }}
+            />
+          ) : null}
+        </Sheet>
+      ) : null}
     </fieldset>
   );
 }

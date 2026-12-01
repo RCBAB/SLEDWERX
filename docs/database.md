@@ -960,7 +960,8 @@ Tests: `022_sled_photo_framing.test.sql`; rollback
 
 ## Snowmobile photo zoom range (Migration 17)
 
-`20261202090000_sled_photo_zoom_range.sql`, **not applied yet** (draft PR).
+`20261202090000_sled_photo_zoom_range.sql`, **applied to production**
+2026-12-01 (five-step process; verification 47/47; #38).
 After live acceptance testing showed 1.0x (the photo covering the card) was
 too tight for real photos, the zoom range becomes **0.25–3** (was 1–3), so a
 photo can be zoomed out in Custom (stored as `photo_fit` `fill`); the

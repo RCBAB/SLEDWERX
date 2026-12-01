@@ -16,14 +16,14 @@ designed and its open decisions settled before any implementation starts.
 | 2 | [Maintenance Inspection & Replacement Tracking](#2-maintenance-inspection--replacement-tracking) | Complete: PR 1 (Migration 13), PR 2 (interface) and Migration 14 merged and live; all production testing passed |
 | 3 | [Universal touchscreen keyboard (Garage Mode)](#3-universal-touchscreen-keyboard-garage-mode) | Complete: merged (#29) and live; 12 of 12 production tests passed |
 | 4 | [Suspension setup management](#4-suspension-setup-management) | Complete: Migration 15 (#31) and the interface (#33) merged and live; live acceptance testing passed (16 of 17 run, permissions deferred) |
-| 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | In progress: Migration 16 and the interface (#37) live; live acceptance found 1.0x too tight: Migration 17 (zoom out to 0.25x) draft PR |
+| 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | In progress: Migrations 16 and 17 and the interface (#37) live; live acceptance found 1.0x too tight: zoom-out interface PR next (Custom, 0.25x) |
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Not started |
 | 7 | [Sharing screens](#7-sharing-screens) | Not started |
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
 
-Production context (as of 2026-11-30):
+Production context (as of 2026-12-01):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
-  Production only). Migrations 1–16 are applied.
+  Production only). Migrations 1–17 are applied.
 - The Migration 8 cleanup runs report-only. Deletion and retention are off and
   are a separate decision; they are not a prerequisite for anything below.
 
@@ -578,8 +578,8 @@ right message (not always "Add a photo before adjusting it").
   - Step 5: merged at the approved head; main CI, the Vercel production
     deployment and production smoke tests passed.
   - Cleanup deletion and retention stay off.
-- **Interface PR** (draft, in review; Migration 16's columns only, no
-  migration):
+- **Interface PR** (#37, merged `25629f6` and deployed; live acceptance
+  testing in progress; Migration 16's columns only, no migration):
   - One shared photo component (`SledPhoto`) applies the framing on My
     Snowmobiles, the Garage Board (cards and Wall Display), the snowmobile
     page and the Add / Edit preview; unadjusted photos look exactly as
@@ -595,6 +595,23 @@ right message (not always "Add a photo before adjusting it").
   - Tests: `src/lib/sleds/framing.test.ts` (including a geometric check that
     Fill never shows empty space in any card shape) and
     `e2e/photo-framing.spec.ts`.
+- **Migration 17** (#38): applied to production with the five-step process,
+  then merged (`9cd2dcb`) and deployed 2026-12-01:
+  - Step 1 preflight: 30 of 30 checks passed; fresh baseline recorded (6
+    snowmobiles, 3 with photos, 3 photo files; framing 4 default / 1 adjusted
+    Fill / 1 Fit, zoom 1.00 to 1.00; 11 snowmobile audit entries; 19 live
+    Trails, Trail counter 5 / 22; 16 migrations).
+  - Step 2 rollback trial (PR head `e63389f`): passed; zooms 0.25, 0.50,
+    0.99, 1.00 and 3.00 accepted, 0.24 and 3.01 refused; no-photo rule,
+    photo-replacement reset, permissions and stale-save protection intact;
+    all 19 values matched after the rollback.
+  - Step 3 apply: all checks passed; zoom check 0.25–3 validated; registered
+    once; every saved framing and fingerprint unchanged (17 migrations).
+  - Step 4 independent verification: 47 of 47 checks passed.
+  - Step 5: merged at the approved head; main CI, the Vercel production
+    deployment and production smoke tests passed.
+  - The app still saves 1.0x and above until the zoom-out interface PR.
+    Cleanup deletion and retention stay off.
 
 ## 6. Card typography and readability
 

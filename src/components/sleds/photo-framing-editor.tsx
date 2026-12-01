@@ -8,19 +8,21 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import {
   CARD_SHAPES,
+  COVER_ZOOM,
+  COVER_ZOOM_POSITION,
   DEFAULT_FRAMING,
   MAX_ZOOM,
   MIN_ZOOM,
   ZOOM_STEP,
-  framingStyle,
   isDefaultFraming,
   panFraming,
   sameFraming,
+  sliderZoom,
   zoomFraming,
   type PhotoFraming,
 } from "@/lib/sleds/framing";
 
-import { SledPhoto } from "./sled-photo";
+import { FramedPhotoImage, SledPhoto } from "./sled-photo";
 
 /** A square 48 px control, like the Quick Tune − / + buttons. */
 const SQUARE =
@@ -29,8 +31,10 @@ const SQUARE =
 
 /**
  * Adjust photo (development plan item 5): drag the photo (mouse or finger) to
- * position it, zoom with a pinch, the mouse wheel, the slider or − / +, and
- * choose Fill or Fit. Previews show it in all three card shapes. Nothing is
+ * position it, zoom (0.25x to 3x; 1.0x covers the card, as originally) with a
+ * pinch, the mouse wheel, the slider or − / +, and choose Custom or Fit
+ * (switching keeps the Custom framing). Previews show it in all three card
+ * shapes, with the same framing calculations as every card. Nothing is
  * saved until Save; Cancel leaves the saved framing as it was. Every control
  * is a large touch target, so it works on the garage touchscreen.
  */
@@ -54,7 +58,6 @@ export function PhotoFramingEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const frame = useRef<HTMLDivElement>(null);
-  const image = useRef<HTMLImageElement>(null);
   const natural = useRef({ width: 0, height: 0 });
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ distance: number; zoom: number } | null>(null);
@@ -68,20 +71,20 @@ export function PhotoFramingEditor({
   };
   const pan = (dx: number, dy: number) => {
     const box = frame.current?.getBoundingClientRect();
-    const img = image.current;
-    if (!natural.current.width && img?.naturalWidth) natural.current = { width: img.naturalWidth, height: img.naturalHeight };
     if (box) update(panFraming(current.current, dx, dy, box, natural.current));
   };
   const zoomBy = (delta: number) => update(zoomFraming(current.current, current.current.zoom + delta));
 
-  // Mouse wheel zooms the photo (not the page) in Fill.
+  // Mouse wheel (or trackpad) zooms the photo, not the page, in Custom: in
+  // proportion to the scroll, so it is smooth across the whole range.
   useEffect(() => {
     const el = frame.current;
     if (!el) return;
     const onWheel = (event: WheelEvent) => {
       if (current.current.fit !== "fill") return;
       event.preventDefault();
-      update(zoomFraming(current.current, current.current.zoom + (event.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP)));
+      const delta = Math.max(-100, Math.min(100, event.deltaY));
+      update(zoomFraming(current.current, current.current.zoom * Math.exp(-delta * 0.0015)));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
@@ -162,16 +165,12 @@ export function PhotoFramingEditor({
         style={{ maxWidth: "calc(27dvh * 1.6)" }}
         data-testid="framing-frame"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          ref={image}
-          src={url}
+        <FramedPhotoImage
+          url={url}
           alt=""
-          draggable={false}
-          className="pointer-events-none absolute inset-0 size-full"
-          style={framingStyle(framing)}
-          onLoad={(event) => {
-            natural.current = { width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight };
+          framing={framing}
+          onNaturalSize={(size) => {
+            natural.current = size;
           }}
         />
         {fill ? (
@@ -182,10 +181,10 @@ export function PhotoFramingEditor({
         ) : null}
       </div>
 
-      <div className="grid grid-cols-2 gap-2 rounded-xl bg-white/5 p-1 ring-1 ring-white/10" role="group" aria-label="Fill or Fit">
+      <div className="grid grid-cols-2 gap-2 rounded-xl bg-white/5 p-1 ring-1 ring-white/10" role="group" aria-label="Custom or Fit">
         {(
           [
-            ["fill", "Fill", "Covers the card"],
+            ["fill", "Custom", "Position and zoom"],
             ["fit", "Fit", "Whole photo"],
           ] as const
         ).map(([fit, label, hint]) => (
@@ -205,7 +204,7 @@ export function PhotoFramingEditor({
         ))}
       </div>
 
-      {/* Zoom belongs to Fill only: in Fit the whole photo is shown, so the controls are hidden. */}
+      {/* Zoom belongs to Custom only: in Fit the whole photo is shown, so the controls are hidden. */}
       {fill ? (
         <div className="flex items-center gap-3" data-testid="framing-zoom-controls">
           <button
@@ -217,17 +216,30 @@ export function PhotoFramingEditor({
           >
             <Minus aria-hidden className="size-5" />
           </button>
-          <input
-            type="range"
-            min={MIN_ZOOM}
-            max={MAX_ZOOM}
-            step={0.05}
-            value={framing.zoom}
-            onChange={(event) => update(zoomFraming(framing, Number(event.target.value)))}
-            aria-label="Zoom"
-            aria-valuetext={`${framing.zoom.toFixed(2)} times`}
-            className="h-12 min-w-0 flex-1 cursor-pointer accent-[var(--color-primary)]"
-          />
+          <div className="min-w-0 flex-1">
+            <input
+              type="range"
+              min={MIN_ZOOM}
+              max={MAX_ZOOM}
+              step={0.01}
+              value={framing.zoom}
+              onChange={(event) => update(zoomFraming(framing, sliderZoom(Number(event.target.value))))}
+              aria-label="Zoom"
+              aria-valuetext={`${framing.zoom.toFixed(2)} times${framing.zoom === COVER_ZOOM ? ", covers the card" : ""}`}
+              className="block h-10 w-full cursor-pointer accent-[var(--color-primary)]"
+            />
+            {/* 1.0x, the original look (the photo exactly covers the card), marked under the slider. */}
+            <div className="relative h-7" aria-hidden>
+              <span
+                className="absolute top-0 flex -translate-x-1/2 flex-col items-center text-base font-bold leading-none text-foreground"
+                style={{ left: `calc(${COVER_ZOOM_POSITION} * (100% - 16px) + 8px)` }}
+                data-testid="framing-cover-mark"
+              >
+                <span className="h-2 w-0.5 rounded bg-current" />
+                <span className="mt-0.5">1×</span>
+              </span>
+            </div>
+          </div>
           <button
             type="button"
             className={SQUARE}
@@ -237,13 +249,13 @@ export function PhotoFramingEditor({
           >
             <Plus aria-hidden className="size-5" />
           </button>
-          <span className="w-14 shrink-0 text-right text-base font-semibold tabular-nums" data-testid="framing-zoom">
-            {framing.zoom.toFixed(1)}×
+          <span className="w-16 shrink-0 text-right text-base font-semibold tabular-nums" data-testid="framing-zoom">
+            {framing.zoom.toFixed(2)}×
           </span>
         </div>
       ) : (
         <p className="text-sm text-muted" data-testid="framing-fit-note">
-          Fit shows the whole photo. Choose Fill to position and zoom it.
+          Fit shows the whole photo. Choose Custom to position and zoom it.
         </p>
       )}
 

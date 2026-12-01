@@ -154,10 +154,12 @@ export function PhotoFramingEditor({
         onPointerCancel={onPointerEnd}
         onKeyDown={onKeyDown}
         className={cn(
-          "relative aspect-[16/10] w-full touch-none select-none overflow-hidden rounded-xl bg-gradient-to-br from-white/[0.06] to-white/[0.02] ring-1 ring-white/15",
+          "relative mx-auto aspect-[16/10] w-full touch-none select-none overflow-hidden rounded-xl bg-gradient-to-br from-white/[0.06] to-white/[0.02] ring-1 ring-white/15",
           "focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent",
           fill ? "cursor-grab active:cursor-grabbing" : "cursor-default",
         )}
+        // On a short screen (the garage touchscreen) the frame is narrower, so the whole editor fits.
+        style={{ maxWidth: "calc(27dvh * 1.6)" }}
         data-testid="framing-frame"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -203,42 +205,47 @@ export function PhotoFramingEditor({
         ))}
       </div>
 
-      <div className={cn("flex items-center gap-3", !fill && "opacity-50")}>
-        <button
-          type="button"
-          className={SQUARE}
-          onClick={() => zoomBy(-ZOOM_STEP)}
-          disabled={!fill || framing.zoom <= MIN_ZOOM}
-          aria-label="Zoom out"
-        >
-          <Minus aria-hidden className="size-5" />
-        </button>
-        <input
-          type="range"
-          min={MIN_ZOOM}
-          max={MAX_ZOOM}
-          step={0.05}
-          value={framing.zoom}
-          disabled={!fill}
-          onChange={(event) => update(zoomFraming(framing, Number(event.target.value)))}
-          aria-label="Zoom"
-          aria-valuetext={`${framing.zoom.toFixed(2)} times`}
-          className="h-12 min-w-0 flex-1 cursor-pointer accent-[var(--color-primary)]"
-        />
-        <button
-          type="button"
-          className={SQUARE}
-          onClick={() => zoomBy(ZOOM_STEP)}
-          disabled={!fill || framing.zoom >= MAX_ZOOM}
-          aria-label="Zoom in"
-        >
-          <Plus aria-hidden className="size-5" />
-        </button>
-        <span className="w-14 shrink-0 text-right text-base font-semibold tabular-nums" data-testid="framing-zoom">
-          {framing.zoom.toFixed(1)}×
-        </span>
-      </div>
-      {!fill ? <p className="-mt-2 text-sm text-muted">Fit shows the whole photo, so there is nothing to position or zoom.</p> : null}
+      {/* Zoom belongs to Fill only: in Fit the whole photo is shown, so the controls are hidden. */}
+      {fill ? (
+        <div className="flex items-center gap-3" data-testid="framing-zoom-controls">
+          <button
+            type="button"
+            className={SQUARE}
+            onClick={() => zoomBy(-ZOOM_STEP)}
+            disabled={framing.zoom <= MIN_ZOOM}
+            aria-label="Zoom out"
+          >
+            <Minus aria-hidden className="size-5" />
+          </button>
+          <input
+            type="range"
+            min={MIN_ZOOM}
+            max={MAX_ZOOM}
+            step={0.05}
+            value={framing.zoom}
+            onChange={(event) => update(zoomFraming(framing, Number(event.target.value)))}
+            aria-label="Zoom"
+            aria-valuetext={`${framing.zoom.toFixed(2)} times`}
+            className="h-12 min-w-0 flex-1 cursor-pointer accent-[var(--color-primary)]"
+          />
+          <button
+            type="button"
+            className={SQUARE}
+            onClick={() => zoomBy(ZOOM_STEP)}
+            disabled={framing.zoom >= MAX_ZOOM}
+            aria-label="Zoom in"
+          >
+            <Plus aria-hidden className="size-5" />
+          </button>
+          <span className="w-14 shrink-0 text-right text-base font-semibold tabular-nums" data-testid="framing-zoom">
+            {framing.zoom.toFixed(1)}×
+          </span>
+        </div>
+      ) : (
+        <p className="text-sm text-muted" data-testid="framing-fit-note">
+          Fit shows the whole photo. Choose Fill to position and zoom it.
+        </p>
+      )}
 
       <div className="space-y-2">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted">How it looks on cards</p>
@@ -258,8 +265,8 @@ export function PhotoFramingEditor({
       </div>
 
       {error ? <Alert tone="error">{error}</Alert> : null}
-      {/* Kept in view at the bottom of the dialog, so Save and Cancel are always reachable on a short touchscreen. */}
-      <div className="sticky bottom-0 z-10 -mx-5 flex items-center gap-3 border-t border-white/10 bg-surface px-5 py-4 sm:-mx-6 sm:px-6">
+      {/* In the normal flow (never over the previews); the frame is sized so it stays on screen. */}
+      <div className="flex items-center gap-3 border-t border-white/10 pt-4">
         <Button
           type="button"
           variant="ghost"

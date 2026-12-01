@@ -130,6 +130,9 @@ test("Add snowmobile: frame the photo before saving; the snowmobile page and eve
   expect(await drawn(visible(page.getByTestId("sled-card")).getByRole("img", { name: "Framed" }))).toBe(preview);
   await page.goto("/garage/board");
   expect(await drawn(visible(page.getByTestId("garage-sled")).getByRole("img", { name: "Framed" }))).toBe(preview);
+  await visible(page.getByRole("button", { name: "Wall display" })).click();
+  await expect(visible(page.getByTestId("garage-board"))).toHaveAttribute("data-wall", "on");
+  expect(await drawn(visible(page.getByTestId("garage-sled")).getByRole("img", { name: "Framed" }))).toBe(preview);
 });
 
 test("snowmobile page: Adjust photo, Fit, Cancel leaves it unchanged, Reset returns to the original framing", async ({ page }) => {
@@ -144,7 +147,13 @@ test("snowmobile page: Adjust photo, Fit, Cancel leaves it unchanged, Reset retu
   // Fit: the whole photo, saved and shown at once.
   await page.getByRole("button", { name: "Adjust photo of Summit" }).click();
   await dialog(page).getByRole("button", { name: /^Fit/ }).click();
-  await expect(dialog(page).getByRole("button", { name: "Zoom in" })).toBeDisabled();
+  // Fit: no zoom controls or zoom value at all; they come back with Fill.
+  await expect(dialog(page).getByTestId("framing-zoom-controls")).toHaveCount(0);
+  await expect(dialog(page).getByTestId("framing-zoom")).toHaveCount(0);
+  await dialog(page).getByRole("button", { name: /^Fill/ }).click();
+  await expect(dialog(page).getByRole("button", { name: "Zoom in" })).toBeVisible();
+  await dialog(page).getByRole("button", { name: /^Fit/ }).click();
+  await expect(dialog(page).getByRole("button", { name: "Zoom in" })).toHaveCount(0);
   await dialog(page).getByRole("button", { name: "Save" }).click();
   await expect(dialog(page)).toBeHidden({ timeout: 15_000 });
   await expect.poll(() => drawn(photo)).toBe("contain|50% 50%|none");

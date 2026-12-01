@@ -1,15 +1,15 @@
-import { Bike, Plus, Trash2 } from "lucide-react";
+import { Bike, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { RestoreSled } from "@/components/sleds/delete-sled";
+import { DeletedSleds } from "@/components/sleds/deleted-sleds";
 import { SledCard } from "@/components/sleds/sled-card";
 import { Alert } from "@/components/ui/alert";
 import { ButtonLink } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/session";
 import { sledsWithCriticalIssues } from "@/lib/issues/queries";
-import { sledName } from "@/lib/sleds/format";
-import { listDeletedSleds, listSleds, type DeletedSled, type SledListItem } from "@/lib/sleds/queries";
+import { sledDescription, sledIdentity } from "@/lib/sleds/format";
+import { listDeletedSleds, listSleds, type SledListItem } from "@/lib/sleds/queries";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "My Snowmobiles" };
@@ -59,13 +59,17 @@ async function SledList({ searchParams }: Pick<PageProps<"/garage">, "searchPara
       {justDeleted ? (
         <div className="mt-4">
           <Alert tone="success">
-            {justDeleted.name} moved to Recently Deleted, with all its history. You can restore it below for 30 days.
+            The {sledIdentity(justDeleted.description, justDeleted.nickname)} moved to Recently Deleted, with all its history. You can restore
+            it below for 30 days.
           </Alert>
         </div>
       ) : null}
       {justRestored ? (
         <div className="mt-4">
-          <Alert tone="success">{sledName(justRestored)} is back, with all its history.</Alert>
+          <Alert tone="success">
+            The {sledIdentity(sledDescription({ model_year: justRestored.modelYear, make: justRestored.make, model: justRestored.model }), justRestored.nickname)}{" "}
+            is back, with all its history.
+          </Alert>
         </div>
       ) : null}
 
@@ -99,7 +103,7 @@ async function SledList({ searchParams }: Pick<PageProps<"/garage">, "searchPara
       )}
 
       {shared.length > 0 ? <SledGrid title="Shared with you" sleds={shared} critical={critical} /> : null}
-      {deleted.length > 0 ? <DeletedSleds sleds={deleted} /> : null}
+      {deleted.length > 0 ? <DeletedSleds sleds={deleted} open={Boolean(justDeleted)} /> : null}
     </>
   );
 }
@@ -115,35 +119,6 @@ function SledGrid({ title, sleds, critical }: { title: string; sleds: SledListIt
         {sleds.map((sled) => (
           <li key={sled.id}>
             <SledCard sled={sled} criticalIssue={critical.has(sled.id)} />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** The owner's snowmobiles in Recently Deleted, with Restore while the 30-day recovery period lasts. */
-function DeletedSleds({ sleds }: { sleds: DeletedSled[] }) {
-  return (
-    <section className="mt-10" aria-labelledby="recently-deleted" data-testid="recently-deleted">
-      <h2 id="recently-deleted" className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.2em] text-muted">
-        <Trash2 aria-hidden className="size-4" />
-        Recently deleted
-      </h2>
-      <p className="mt-1 text-sm text-muted">Only you can see these. Restoring brings back everything they had.</p>
-      <ul className="mt-3 divide-y divide-white/10 rounded-2xl border border-white/10 bg-surface/60">
-        {sleds.map((sled) => (
-          <li key={sled.id} className="flex flex-wrap items-center justify-between gap-3 p-4" data-testid="deleted-sled">
-            <div className="min-w-0">
-              <p className="text-lg font-semibold">{sled.name}</p>
-              <p className="text-sm text-muted">
-                {sled.description} ·{" "}
-                {sled.daysLeft > 0
-                  ? `${sled.daysLeft} ${sled.daysLeft === 1 ? "day" : "days"} left to restore`
-                  : "The 30-day recovery period has ended."}
-              </p>
-            </div>
-            {sled.daysLeft > 0 ? <RestoreSled sledId={sled.id} version={sled.version} name={sled.name} /> : null}
           </li>
         ))}
       </ul>

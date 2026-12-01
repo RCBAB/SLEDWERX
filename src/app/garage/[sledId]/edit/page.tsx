@@ -41,7 +41,9 @@ async function EditSled({ params }: Pick<PageProps<"/garage/[sledId]/edit">, "pa
         <SledForm mode="edit" sled={sled} />
       </div>
       {/* Only the owner can delete the whole snowmobile (the database refuses anyone else). */}
-      {sled.role === "owner" ? <DeleteSled sledId={sled.id} version={sled.version} name={sledName(sled)} /> : null}
+      {sled.role === "owner" ? (
+        <DeleteSled sledId={sled.id} version={sled.version} description={`${sled.modelYear} ${sled.make} ${sled.model}`} nickname={sled.nickname} />
+      ) : null}
     </>
   );
 }

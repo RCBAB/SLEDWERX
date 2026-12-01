@@ -180,12 +180,19 @@ export async function deleteSled(sledId: string, version: number): Promise<SledA
     .is("deleted_at", null)
     .select("id")
     .maybeSingle();
-  if (error || !data) return { error: sledErrorMessage(error ?? { code: "42501" }) };
+  if (error) return { error: sledErrorMessage(error) };
+  // No row: it was already deleted (or isn't the user's), e.g. from another device.
+  if (!data) return { error: "This snowmobile was changed somewhere else. Reload the page and try again." };
   refresh();
   return { ok: true, sledId };
 }
 
-/** Brings a snowmobile back from Recently Deleted (owner only, within 30 days), with everything it had. */
+/**
+ * Brings a snowmobile back from Recently Deleted (owner only, within 30 days;
+ * the database refuses it after that), with everything it had. Records deleted
+ * on their own before stay deleted, and shared access stays suspended (the
+ * database never reactivates it automatically).
+ */
 export async function restoreSled(sledId: string, version: number): Promise<SledActionState> {
   await signedInUser("/garage");
   if (!sledIdSchema.safeParse(sledId).success || !Number.isInteger(version) || version < 1) {
@@ -199,7 +206,9 @@ export async function restoreSled(sledId: string, version: number): Promise<Sled
     .not("deleted_at", "is", null)
     .select("id")
     .maybeSingle();
-  if (error || !data) return { error: sledErrorMessage(error ?? { code: "42501" }) };
+  if (error) return { error: sledErrorMessage(error) };
+  // No row: it was already restored, e.g. from another device.
+  if (!data) return { error: "This snowmobile was changed somewhere else. Reload the page and try again." };
   refresh();
   return { ok: true, sledId };
 }

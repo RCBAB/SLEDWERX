@@ -5,6 +5,12 @@ export function sledName(sled: SledName): string {
   return sled.nickname?.trim() || `${sled.make} ${sled.model}`;
 }
 
+/** "2024 Polaris RMK “Blue”": the year, manufacturer, model and nickname (if any), so there's no doubt which snowmobile. */
+export function sledIdentity(description: string, nickname: string | null | undefined): string {
+  const name = nickname?.trim();
+  return name ? `${description} “${name}”` : description;
+}
+
 /** "2024 Polaris RMK Khaos" */
 export function sledDescription(sled: Required<Pick<SledName, "make" | "model" | "model_year">>): string {
   return `${sled.model_year} ${sled.make} ${sled.model}`;

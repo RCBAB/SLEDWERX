@@ -12,7 +12,7 @@ import { ServiceHistory } from "@/components/service/service-history";
 import { BackLink } from "@/components/sleds/back-link";
 import { FixLastReadingForm } from "@/components/sleds/reading-forms";
 import { SledSkeleton } from "@/components/sleds/skeletons";
-import { SledPhoto } from "@/components/sleds/sled-photo";
+import { SledPhotoPanel } from "@/components/sleds/sled-photo-panel";
 import { StatusBadge } from "@/components/sleds/status-badge";
 import { UpdateMetersButton } from "@/components/sleds/update-meters";
 import { Alert } from "@/components/ui/alert";
@@ -40,6 +40,10 @@ const NOTICES: Record<string, { tone: "success" | "error"; text: string }> = {
     tone: "error",
     text: "The snowmobile was added, but its photo couldn't be uploaded. Try again from Edit details.",
   },
+  framing: {
+    tone: "error",
+    text: "Saved, but the photo's position couldn't be saved. Use Adjust photo to try again.",
+  },
 };
 
 export default function SledPage({ params, searchParams }: PageProps<"/garage/[sledId]">) {
@@ -65,7 +69,9 @@ async function SledDashboard({ params, searchParams }: Pick<PageProps<"/garage/[
   const notice =
     query.photo === "failed"
       ? NOTICES.photo
-      : query.saved === "1"
+      : query.photo === "framing"
+        ? NOTICES.framing
+        : query.saved === "1"
         ? NOTICES.saved
         : query.added === "1"
           ? NOTICES.added
@@ -101,7 +107,14 @@ async function SledDashboard({ params, searchParams }: Pick<PageProps<"/garage/[
       ) : null}
 
       <section className="mt-4 grid gap-6 lg:grid-cols-2" aria-labelledby="sled-name">
-        <SledPhoto url={sled.photoUrl} alt={name} className="aspect-[16/10] w-full rounded-2xl border border-white/10" />
+        <SledPhotoPanel
+          sledId={sled.id}
+          version={sled.version}
+          url={sled.photoUrl}
+          alt={name}
+          framing={sled.photoFraming}
+          canEdit={can.canEdit}
+        />
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={sled.status} criticalIssue={hasCriticalIssue(issues)} />

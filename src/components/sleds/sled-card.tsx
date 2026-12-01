@@ -14,7 +14,7 @@ export function SledCard({ sled, criticalIssue = false }: { sled: SledListItem; 
       data-testid="sled-card"
       className="group block overflow-hidden rounded-2xl border border-white/10 bg-surface/70 transition-colors hover:border-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
-      <SledPhoto url={sled.photoUrl} alt={name} className="aspect-[16/10] w-full" />
+      <SledPhoto url={sled.photoUrl} alt={name} framing={sled.photoFraming} className="aspect-[16/10] w-full" />
       <div className="p-5">
         <div className="flex items-start justify-between gap-3">
           <p className="font-display text-2xl font-bold uppercase italic leading-tight group-hover:text-accent-hot">

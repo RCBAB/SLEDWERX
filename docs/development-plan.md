@@ -16,7 +16,7 @@ designed and its open decisions settled before any implementation starts.
 | 2 | [Maintenance Inspection & Replacement Tracking](#2-maintenance-inspection--replacement-tracking) | Complete: PR 1 (Migration 13), PR 2 (interface) and Migration 14 merged and live; all production testing passed |
 | 3 | [Universal touchscreen keyboard (Garage Mode)](#3-universal-touchscreen-keyboard-garage-mode) | Complete: merged (#29) and live; 12 of 12 production tests passed |
 | 4 | [Suspension setup management](#4-suspension-setup-management) | Complete: Migration 15 (#31) and the interface (#33) merged and live; live acceptance testing passed (16 of 17 run, permissions deferred) |
-| 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | In progress: Migration 16 applied, verified and merged (#35); interface PR next |
+| 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | In progress: Migration 16 applied, verified and merged (#35); interface PR in review (draft) |
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Not started |
 | 7 | [Sharing screens](#7-sharing-screens) | Not started |
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
@@ -560,7 +560,23 @@ header (16:10) and the photo preview in Add / Edit snowmobile (16:10).
   - Step 5: merged at the approved head; main CI, the Vercel production
     deployment and production smoke tests passed.
   - Cleanup deletion and retention stay off.
-- **Interface PR**: next (not started).
+- **Interface PR** (draft, in review; Migration 16's columns only, no
+  migration):
+  - One shared photo component (`SledPhoto`) applies the framing on My
+    Snowmobiles, the Garage Board (cards and Wall Display), the snowmobile
+    page and the Add / Edit preview; unadjusted photos look exactly as
+    before.
+  - **Adjust photo** (owners and editors) on the snowmobile page (saved at
+    once), in Edit snowmobile and while adding a snowmobile (saved with the
+    form: the photo is attached first, then its framing). Drag (mouse or
+    finger), pinch, mouse wheel, slider and − / + to zoom, Fill / Fit, Reset,
+    Save / Cancel, and live previews in the three card shapes. Save and
+    Cancel stay in view at the bottom of the dialog.
+  - Choosing a different photo starts it at the original framing (as the
+    database does); stale saves are refused by the existing version check.
+  - Tests: `src/lib/sleds/framing.test.ts` (including a geometric check that
+    Fill never shows empty space in any card shape) and
+    `e2e/photo-framing.spec.ts`.
 
 ## 6. Card typography and readability
 

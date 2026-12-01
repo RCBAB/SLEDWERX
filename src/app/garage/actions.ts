@@ -8,6 +8,7 @@ import { PHOTO_BUCKET } from "@/lib/sleds/constants";
 import { sledErrorMessage } from "@/lib/sleds/errors";
 import { planMeterUpdate } from "@/lib/sleds/meters";
 import { canFixReading, sledCapabilities } from "@/lib/sleds/permissions";
+import { clampFraming, type PhotoFraming } from "@/lib/sleds/framing";
 import { getSled, latestReading } from "@/lib/sleds/queries";
 import {
   addReadingSchema,
@@ -36,6 +37,8 @@ export type SledActionState = {
   savedAt?: number;
   /** After a mileage update: inspections now due (Quick Check is offered). */
   inspectionsDue?: number;
+  /** The snowmobile's version after the save (a photo's framing is saved next with it). */
+  version?: number;
 };
 
 async function signedInUser(next: string) {
@@ -114,10 +117,43 @@ export async function attachNewSledPhoto(sledId: string, photoPath: string): Pro
     .from("sleds")
     .update({ photo_path: photoPath, version: 1 })
     .eq("id", sledId)
-    .select("id")
+    .select("id, version")
     .maybeSingle();
   if (error || !data) return { error: sledErrorMessage(error ?? { code: "42501" }) };
-  return { ok: true, sledId };
+  return { ok: true, sledId, version: data.version };
+}
+
+// ---------------------------------------------------------------------------
+// Photo framing (Migration 16)
+// ---------------------------------------------------------------------------
+
+/**
+ * Saves how the snowmobile's photo is framed on its cards (Fill / Fit, focal
+ * point, zoom). Owners and editors (the existing update policy); the version
+ * check refuses a save from an out-of-date copy, and the change is kept in the
+ * audit history like any other. The photo file itself is never touched. A new
+ * photo's framing is saved with this right after the photo is attached
+ * (attaching or replacing a photo resets the framing in the database).
+ */
+export async function saveSledPhotoFraming(sledId: string, version: number, framing: PhotoFraming): Promise<SledActionState> {
+  await signedInUser(`/garage/${sledId}`);
+  if (!sledIdSchema.safeParse(sledId).success || !Number.isInteger(version) || version < 1) {
+    return { error: "Snowmobile not found. Reload the page and try again." };
+  }
+  const f = clampFraming(framing);
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("sleds")
+    .update({ photo_fit: f.fit, photo_focus_x: f.x, photo_focus_y: f.y, photo_zoom: f.zoom, version })
+    .eq("id", sledId)
+    .select("id, version")
+    .maybeSingle();
+  if (error || !data) {
+    if (error?.code === "23514") return { error: "Add a photo before adjusting it." };
+    return { error: sledErrorMessage(error ?? { code: "42501" }) };
+  }
+  refresh();
+  return { ok: true, sledId, version: data.version, savedAt: Date.now() };
 }
 
 // ---------------------------------------------------------------------------
@@ -180,7 +216,7 @@ export async function updateSled(_prev: SledActionState, formData: FormData): Pr
       version: input.version,
     })
     .eq("id", sledId)
-    .select("id")
+    .select("id, version")
     .maybeSingle();
   if (error || !data) {
     return { error: sledErrorMessage(error ?? { code: "42501" }), values: raw };
@@ -189,7 +225,7 @@ export async function updateSled(_prev: SledActionState, formData: FormData): Pr
   if (photoPath !== undefined && current.photoPath && current.photoPath !== photoPath) {
     await removePhotoObject(current.photoPath);
   }
-  return { ok: true, sledId };
+  return { ok: true, sledId, version: data.version };
 }
 
 // ---------------------------------------------------------------------------

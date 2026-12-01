@@ -157,6 +157,63 @@ export async function saveSledPhotoFraming(sledId: string, version: number, fram
 }
 
 // ---------------------------------------------------------------------------
+// Delete and restore a whole snowmobile (Recently Deleted, Migration 1)
+// ---------------------------------------------------------------------------
+
+/**
+ * Moves the snowmobile to Recently Deleted. Owner only (the database refuses
+ * anyone else). Nothing else is changed or removed: its history stays with it,
+ * read-only, and comes back on restore; shared access is suspended. It can be
+ * restored from My Snowmobiles for 30 days.
+ */
+export async function deleteSled(sledId: string, version: number): Promise<SledActionState> {
+  await signedInUser("/garage");
+  if (!sledIdSchema.safeParse(sledId).success || !Number.isInteger(version) || version < 1) {
+    return { error: "Snowmobile not found. Reload the page and try again." };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("sleds")
+    // The database sets the time and who deleted it.
+    .update({ deleted_at: new Date().toISOString(), version })
+    .eq("id", sledId)
+    .is("deleted_at", null)
+    .select("id")
+    .maybeSingle();
+  if (error) return { error: sledErrorMessage(error) };
+  // No row: it was already deleted (or isn't the user's), e.g. from another device.
+  if (!data) return { error: "This snowmobile was changed somewhere else. Reload the page and try again." };
+  refresh();
+  return { ok: true, sledId };
+}
+
+/**
+ * Brings a snowmobile back from Recently Deleted (owner only, within 30 days;
+ * the database refuses it after that), with everything it had. Records deleted
+ * on their own before stay deleted, and shared access stays suspended (the
+ * database never reactivates it automatically).
+ */
+export async function restoreSled(sledId: string, version: number): Promise<SledActionState> {
+  await signedInUser("/garage");
+  if (!sledIdSchema.safeParse(sledId).success || !Number.isInteger(version) || version < 1) {
+    return { error: "Snowmobile not found. Reload the page and try again." };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("sleds")
+    .update({ deleted_at: null, version })
+    .eq("id", sledId)
+    .not("deleted_at", "is", null)
+    .select("id")
+    .maybeSingle();
+  if (error) return { error: sledErrorMessage(error) };
+  // No row: it was already restored, e.g. from another device.
+  if (!data) return { error: "This snowmobile was changed somewhere else. Reload the page and try again." };
+  refresh();
+  return { ok: true, sledId };
+}
+
+// ---------------------------------------------------------------------------
 // Edit details
 // ---------------------------------------------------------------------------
 const UPDATE_FIELDS = [

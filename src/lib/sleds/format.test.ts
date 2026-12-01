@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDate, formatHours, formatMiles, isoDate, sledDescription, sledName } from "./format";
+import { formatDate, formatHours, formatMiles, isoDate, sledDescription, sledIdentity, sledName } from "./format";
 import { canFixReading, sledCapabilities } from "./permissions";
 import { sledErrorMessage } from "./errors";
 
 describe("sled names and numbers", () => {
+  it("identifies a snowmobile by year, manufacturer, model and nickname (for Delete and Recently Deleted)", () => {
+    expect(sledIdentity("2024 Polaris RMK", "Blue")).toBe("2024 Polaris RMK “Blue”");
+    expect(sledIdentity("2024 Polaris RMK", null)).toBe("2024 Polaris RMK");
+    expect(sledIdentity("2024 Polaris RMK", "  ")).toBe("2024 Polaris RMK");
+  });
+
   it("uses the nickname when there is one", () => {
     expect(sledName({ nickname: "Blue", make: "Polaris", model: "RMK" })).toBe("Blue");
     expect(sledName({ nickname: " ", make: "Polaris", model: "RMK" })).toBe("Polaris RMK");

@@ -4,8 +4,10 @@ import { cache } from "react";
 
 import type { RangeReading } from "@/lib/service/meter-range";
 import { createClient } from "@/lib/supabase/server";
+import { RECOVERY_DAYS, daysLeftToRestore, isRestorable } from "@/lib/suspension/types";
 
 import { PHOTO_BUCKET, PHOTO_URL_TTL, type SledRole, type SledStatus } from "./constants";
+import { sledDescription, sledName } from "./format";
 import { framingFromRow, type PhotoFraming } from "./framing";
 import { sledIdSchema } from "./validation";
 
@@ -112,6 +114,51 @@ export async function listSleds(): Promise<SledListItem[]> {
     const { readings, ...item } = sled;
     void readings;
     return item;
+  });
+}
+
+export type DeletedSled = {
+  id: string;
+  name: string;
+  /** "2024 Polaris RMK" */
+  description: string;
+  /** The nickname, if it has one. */
+  nickname: string | null;
+  version: number;
+  photoUrl: string | null;
+  photoFraming: PhotoFraming;
+  deletedAt: string;
+  /** When the 30-day recovery period ends (restores are refused after it). */
+  restoreUntil: string;
+  /** Whole days left to restore it (0: the recovery period has ended). */
+  daysLeft: number;
+};
+
+/** The user's own snowmobiles in Recently Deleted, most recently deleted first (only the owner sees them). */
+export async function listDeletedSleds(userId: string): Promise<DeletedSled[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("sleds")
+    .select("id, model_year, make, model, nickname, version, deleted_at, photo_path, photo_fit, photo_focus_x, photo_focus_y, photo_zoom")
+    .eq("owner_id", userId)
+    .not("deleted_at", "is", null)
+    .order("deleted_at", { ascending: false });
+  const rows = data ?? [];
+  const urls = await signedPhotoUrls(rows.flatMap((s) => (s.photo_path ? [s.photo_path] : [])));
+  return rows.map((s) => {
+    const deletedAt = s.deleted_at!;
+    return {
+      id: s.id,
+      name: sledName(s),
+      description: sledDescription(s),
+      nickname: s.nickname?.trim() || null,
+      version: s.version,
+      photoUrl: s.photo_path ? (urls.get(s.photo_path) ?? null) : null,
+      photoFraming: framingFromRow(s),
+      deletedAt,
+      restoreUntil: new Date(new Date(deletedAt).getTime() + RECOVERY_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+      daysLeft: isRestorable(deletedAt) ? Math.max(1, daysLeftToRestore(deletedAt)) : 0,
+    };
   });
 }
 

@@ -2,16 +2,19 @@ import { Bike, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { DeletedSleds } from "@/components/sleds/deleted-sleds";
 import { SledCard } from "@/components/sleds/sled-card";
+import { Alert } from "@/components/ui/alert";
 import { ButtonLink } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/session";
 import { sledsWithCriticalIssues } from "@/lib/issues/queries";
-import { listSleds, type SledListItem } from "@/lib/sleds/queries";
+import { sledDescription, sledIdentity } from "@/lib/sleds/format";
+import { listDeletedSleds, listSleds, type SledListItem } from "@/lib/sleds/queries";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "My Snowmobiles" };
 
-export default function GaragePage() {
+export default function GaragePage({ searchParams }: PageProps<"/garage">) {
   return (
     <div className="mx-auto max-w-5xl">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -24,20 +27,25 @@ export default function GaragePage() {
         </ButtonLink>
       </div>
       <Suspense fallback={<GarageSkeleton />}>
-        <SledList />
+        <SledList searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function SledList() {
+async function SledList({ searchParams }: Pick<PageProps<"/garage">, "searchParams">) {
   const user = await requireUser("/garage");
   const supabase = await createClient();
 
-  const [{ data: profile }, sleds] = await Promise.all([
+  const [{ data: profile }, sleds, deleted, query] = await Promise.all([
     supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
     listSleds(),
+    listDeletedSleds(user.id),
+    searchParams,
   ]);
+  // After Delete snowmobile or Restore: say what happened, by name.
+  const justDeleted = deleted.find((sled) => sled.id === query.deleted);
+  const justRestored = sleds.find((sled) => sled.id === query.restored);
 
   // Sleds with an open Critical issue show "Not ready" instead of "Ready".
   const critical = await sledsWithCriticalIssues(sleds.map((sled) => sled.id));
@@ -48,6 +56,22 @@ async function SledList() {
   return (
     <>
       <p className="mt-2 text-muted">{greeting}</p>
+      {justDeleted ? (
+        <div className="mt-4">
+          <Alert tone="success">
+            The {sledIdentity(justDeleted.description, justDeleted.nickname)} moved to Recently Deleted, with all its history. You can restore
+            it below for 30 days.
+          </Alert>
+        </div>
+      ) : null}
+      {justRestored ? (
+        <div className="mt-4">
+          <Alert tone="success">
+            The {sledIdentity(sledDescription({ model_year: justRestored.modelYear, make: justRestored.make, model: justRestored.model }), justRestored.nickname)}{" "}
+            is back, with all its history.
+          </Alert>
+        </div>
+      ) : null}
 
       {owned.length === 0 ? (
         <section
@@ -79,6 +103,7 @@ async function SledList() {
       )}
 
       {shared.length > 0 ? <SledGrid title="Shared with you" sleds={shared} critical={critical} /> : null}
+      {deleted.length > 0 ? <DeletedSleds sleds={deleted} open={Boolean(justDeleted)} /> : null}
     </>
   );
 }

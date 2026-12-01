@@ -20,7 +20,7 @@ the helpers created in stage 1.
 | 6 | Issue log (Phase 6.1): `sled_issues` (priority, open/resolved, mileage copy, link to the completed service record that fixed it), `sled_issue_photos`, private `issue-photos` bucket | Applied (manually, SQL Editor, 2026-11-18) |
 | 6b | Repairs; installed parts and modifications with install/removal history (can link to logbook parts); shopping list | Planned |
 | 7 | Suspension setup & tuning (Phase 6.2): a custom settings list per sled (no defaults), named setups with one active setup, append-only revisions with restore, ride feedback, reference and adjustment photos in a private `suspension-photos` bucket | Applied (manually, SQL Editor, 2026-11-18) |
-| 8 | Recently Deleted & storage cleanup ([cleanup.md](cleanup.md)): purge of every table past its 30-day recovery period (issues and suspension included), cascade-aware limits, report-only runs, orphaned-photo detection with file claims; deletion off by default | Built on a branch (Checkpoints 1–4: database, daily job, administrator dashboard, retention; release runbook in [cleanup-release-runbook.md](cleanup-release-runbook.md)); not applied, not deployed |
+| 8 | Recently Deleted & storage cleanup ([cleanup.md](cleanup.md)): purge of every table past its 30-day recovery period (issues and suspension included), cascade-aware limits, report-only runs, orphaned-photo detection with file claims; deletion off by default | Applied to production; the daily job runs report-only (deletion and retention off; release runbook in [cleanup-release-runbook.md](cleanup-release-runbook.md)) |
 | 9 | Attachments: private Storage bucket, file metadata, size/type validation, storage RLS, cleanup with Recently Deleted and account deletion | Planned |
 | 10 | Community library: opt-in rider profiles, published setup copies, reviews, moderation | Planned |
 | 11 | Offline sync: change feed, conflict records and resolution | Planned |
@@ -117,6 +117,11 @@ is stored. The provider is chosen when the sharing interface is built.
   modules cannot add or change their records.
 - A sled cannot be restored into a garage that is itself in Recently Deleted.
   Restore the garage first, or restore the sled into another garage.
+- In the app, the owner deletes a whole snowmobile with **Delete snowmobile**
+  at the bottom of Edit details (after a confirmation), and restores it from
+  the **Recently deleted** section of My Snowmobiles (shown only to the owner,
+  only when there is one), using the rules above. Nothing is permanently
+  deleted from the app.
 - A garage row can never be removed while it still has sleds (no cascade), so
   a mistaken garage delete cannot wipe out sleds and their history.
 - Permanent removal after 30 days (every Recently Deleted table, resolved

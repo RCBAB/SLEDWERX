@@ -4,15 +4,15 @@ import { Snowflake } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/components/ui/cn";
-import { DEFAULT_FRAMING, framingStyle, type PhotoFraming } from "@/lib/sleds/framing";
+import { COVER_ZOOM, DEFAULT_FRAMING, framingStyle, type PhotoFraming } from "@/lib/sleds/framing";
 
 /**
  * The framed photo inside a card: an absolutely positioned layer filling its
  * (relative, overflow-hidden) parent. Every place a snowmobile photo appears,
  * the Adjust photo frame included, draws it with this and the same
- * framingStyle(), so one saved framing looks the same everywhere. The layer
- * is a CSS size container (a zoomed-out photo is sized from the card), and the
- * photo's aspect ratio is read once it has loaded.
+ * framingStyle(), so one saved framing looks the same everywhere. While zoomed
+ * out the layer is a CSS size container (the photo is sized from the card),
+ * and the photo's aspect ratio is read once it has loaded.
  */
 export function FramedPhotoImage({
   url,
@@ -37,9 +37,13 @@ export function FramedPhotoImage({
     if (own.current?.complete) report(own.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url]);
+  const zoomedOut = framing.fit === "fill" && framing.zoom < COVER_ZOOM;
 
   return (
-    <div className="pointer-events-none absolute inset-0" style={{ containerType: "size" }}>
+    // A size container only while zoomed out (its photo is sized from the card). At 1.0x and above the
+    // photo is drawn exactly as before Migration 17, without one: in Chromium, changing a photo's
+    // transform inside a size container could leave it undrawn.
+    <div className="pointer-events-none absolute inset-0" style={zoomedOut ? { containerType: "size" } : undefined}>
       {/* Signed URLs from the private bucket change on every request and are not
           served through the Next.js image optimizer. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}

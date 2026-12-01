@@ -2,7 +2,7 @@
 
 import { RotateCcw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { deleteSled, restoreSled } from "@/app/garage/actions";
 import { Sheet } from "@/components/board/sheet";
@@ -39,7 +39,15 @@ export function DeleteSled({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deleted, setDeleted] = useState(false);
   const identity = sledIdentity(description, nickname);
+
+  // Leave for My Snowmobiles only once the confirmation has closed. Next keeps
+  // this page alive (hidden) after navigating, and a modal dialog left open
+  // there would block every tap and click on the next page.
+  useEffect(() => {
+    if (deleted) router.push(`/garage?deleted=${sledId}`);
+  }, [deleted, router, sledId]);
 
   const confirm = async () => {
     setBusy(true);
@@ -51,8 +59,9 @@ export function DeleteSled({
         setBusy(false);
         return;
       }
-      // Back to My Snowmobiles, which confirms it (busy until the page changes).
-      router.push(`/garage?deleted=${sledId}`);
+      // Close the confirmation, then go back to My Snowmobiles, which confirms it.
+      setOpen(false);
+      setDeleted(true);
     } catch {
       setError(CONNECTION);
       setBusy(false);

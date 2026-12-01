@@ -107,7 +107,11 @@ select is(has_function_privilege('anon', 'public.save_suspension_draft(uuid,json
           or has_function_privilege('anon', 'public.delete_suspension_trail(uuid,integer,uuid,boolean)', 'execute')
           or has_function_privilege('anon', 'public.delete_suspension_setup(uuid,boolean)', 'execute'), false,
   'anonymous users cannot call the new functions');
-select is((select count(*)::int from private.suspension_setup_numbers), 0, 'the number counter starts from the existing Trails (none here)');
+-- (Any database: CI also runs this after other tests have left Trails behind.)
+select is((select count(*)::int from (select setup_id, max(config_number) as m from public.suspension_revisions
+                                      where config_number is not null group by setup_id) x
+           where not exists (select 1 from private.suspension_setup_numbers n where n.setup_id = x.setup_id and n.last_number >= x.m)),
+  0, 'the number counter covers every existing Trail number');
 select is((select cardinality(private.cleanup_registry_problems())), 0, 'the cleanup registry is complete');
 
 -- ---------------------------------------------------------------------------

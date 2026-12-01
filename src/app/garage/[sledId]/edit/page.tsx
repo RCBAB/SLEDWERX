@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { BackLink } from "@/components/sleds/back-link";
+import { DeleteSled } from "@/components/sleds/delete-sled";
 import { FormSkeleton } from "@/components/sleds/skeletons";
 import { SledForm } from "@/components/sleds/sled-form";
 import { requireUser } from "@/lib/auth/session";
@@ -39,6 +40,8 @@ async function EditSled({ params }: Pick<PageProps<"/garage/[sledId]/edit">, "pa
       <div className="mt-8 rounded-2xl border border-white/10 bg-surface/70 p-5 sm:p-8">
         <SledForm mode="edit" sled={sled} />
       </div>
+      {/* Only the owner can delete the whole snowmobile (the database refuses anyone else). */}
+      {sled.role === "owner" ? <DeleteSled sledId={sled.id} version={sled.version} name={sledName(sled)} /> : null}
     </>
   );
 }

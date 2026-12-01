@@ -4,8 +4,10 @@ import { cache } from "react";
 
 import type { RangeReading } from "@/lib/service/meter-range";
 import { createClient } from "@/lib/supabase/server";
+import { daysLeftToRestore, isRestorable } from "@/lib/suspension/types";
 
 import { PHOTO_BUCKET, PHOTO_URL_TTL, type SledRole, type SledStatus } from "./constants";
+import { sledDescription, sledName } from "./format";
 import { framingFromRow, type PhotoFraming } from "./framing";
 import { sledIdSchema } from "./validation";
 
@@ -113,6 +115,35 @@ export async function listSleds(): Promise<SledListItem[]> {
     void readings;
     return item;
   });
+}
+
+export type DeletedSled = {
+  id: string;
+  name: string;
+  description: string;
+  version: number;
+  deletedAt: string;
+  /** Whole days left to restore it (0: the 30-day recovery period has ended). */
+  daysLeft: number;
+};
+
+/** The user's own snowmobiles in Recently Deleted, most recently deleted first (only the owner sees them). */
+export async function listDeletedSleds(userId: string): Promise<DeletedSled[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("sleds")
+    .select("id, model_year, make, model, nickname, version, deleted_at")
+    .eq("owner_id", userId)
+    .not("deleted_at", "is", null)
+    .order("deleted_at", { ascending: false });
+  return (data ?? []).map((s) => ({
+    id: s.id,
+    name: sledName(s),
+    description: sledDescription(s),
+    version: s.version,
+    deletedAt: s.deleted_at!,
+    daysLeft: isRestorable(s.deleted_at!) ? Math.max(1, daysLeftToRestore(s.deleted_at!)) : 0,
+  }));
 }
 
 export type GarageSled = SledListItem & {

@@ -933,6 +933,31 @@ Tests: `021_suspension_setup_management.test.sql`,
 `supabase/rollback/20261130090000_rollback.sql` and
 `scripts/test-migration-15-rollback.sh`.
 
+## Snowmobile photo framing (Migration 16)
+
+`20261201090000_sled_photo_framing.sql`, **not applied yet** (draft PR).
+Development plan item 5. Additive: every existing snowmobile gets the
+defaults, which are exactly how photos look today.
+
+- **`sleds.photo_fit`** (`fill`, the default, or `fit`),
+  **`photo_focus_x` / `photo_focus_y`** (the focal point, 0–100 %, default
+  50) and **`photo_zoom`** (1–3, default 1, around the focal point in Fill).
+  The app applies them with CSS (`object-position` and a scale anchored at
+  the focal point), so the uploaded file is never changed, copied or
+  processed, one framing serves every card shape, and Fill never shows empty
+  space.
+- A snowmobile without a photo has the default framing (check
+  `sleds_photo_framing_needs_photo`), and the `photo_framing` trigger resets
+  the framing whenever the photo is replaced or removed. The framing of a new
+  photo is saved in its own update after the photo is attached (Add
+  snowmobile: create, upload, attach, then framing).
+- Who may change it: owners and editors (the existing update policy on
+  `sleds`); the version check and audit history apply as for any edit.
+
+Tests: `022_sled_photo_framing.test.sql`; rollback
+`supabase/rollback/20261201090000_rollback.sql` and
+`scripts/test-migration-16-rollback.sh`.
+
 ## Migration 8: cleanup (built; see cleanup.md)
 
 The Recently Deleted & storage cleanup is described in [cleanup.md](cleanup.md)

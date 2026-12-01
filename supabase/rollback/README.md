@@ -18,9 +18,27 @@ below call for it, and preferably after talking it through.
 
 ## Order matters
 
-Roll back the newest migration first: Migration 15, then 14, then 13, then 12, then 11, then 10, then 9, then 8, then 7, then 6, then 5, then 4, then 3, then 2, then 1. Each
+Roll back the newest migration first: Migration 16, then 15, then 14, then 13, then 12, then 11, then 10, then 9, then 8, then 7, then 6, then 5, then 4, then 3, then 2, then 1. Each
 older rollback fails safely (changing nothing) while a newer migration that
 depends on it is still applied.
+
+---
+
+## `20261201090000_rollback.sql` (Migration 16)
+
+Undoes `supabase/migrations/20261201090000_sled_photo_framing.sql`: removes
+the snowmobile photo framing (`sleds.photo_fit`, `photo_focus_x`,
+`photo_focus_y`, `photo_zoom` and their checks) and its trigger. Only the
+saved framing is lost: photos are shown centred again. No photo or other
+data is changed. Roll back the app version that frames photos first.
+Migration 15's rollback refuses while Migration 16 is applied.
+
+```sql
+set sledwerx.confirm_rollback = '20261201090000';
+-- then run the whole file in the same session.
+```
+
+Tested by `scripts/test-migration-16-rollback.sh` (CI, local stack only).
 
 ---
 
@@ -36,7 +54,8 @@ Migrations 7 and 9 had: the revision and evaluation checks, numbering,
 snowmobile, and the foreign key on `restored_from_revision_id`; the Trail
 number counter (`private.suspension_setup_numbers`) is dropped. Setups,
 Trails, the active Trail, evaluations and photos are unchanged. Migration
-14's rollback refuses while Migration 15 is applied.
+14's rollback refuses while Migration 15 is applied, and this rollback
+refuses while Migration 16 is applied (roll that back first).
 
 It **refuses** (fix forward instead) while anything exists that Migrations
 1-14 can't hold: an initial setup draft (even one in Recently Deleted), a

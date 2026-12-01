@@ -31,6 +31,10 @@ begin
     raise exception 'Rollback not confirmed. Run  set sledwerx.confirm_rollback = ''20261130090000'';  first, in the same session. See supabase/rollback/README.md.';
   end if;
   if exists (select 1 from information_schema.columns where table_schema = 'public'
+             and table_name = 'sleds' and column_name = 'photo_fit') then
+    raise exception 'Rollback aborted: Migration 16 (snowmobile photo framing) is applied. Roll back Migration 16 first.';
+  end if;
+  if exists (select 1 from information_schema.columns where table_schema = 'public'
              and table_name = 'suspension_revisions' and column_name = 'is_draft') then
     execute 'select count(*) from public.suspension_revisions where is_draft' into v_rows;
     if v_rows > 0 then

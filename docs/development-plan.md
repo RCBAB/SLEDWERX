@@ -16,7 +16,7 @@ designed and its open decisions settled before any implementation starts.
 | 2 | [Maintenance Inspection & Replacement Tracking](#2-maintenance-inspection--replacement-tracking) | Complete: PR 1 (Migration 13), PR 2 (interface) and Migration 14 merged and live; all production testing passed |
 | 3 | [Universal touchscreen keyboard (Garage Mode)](#3-universal-touchscreen-keyboard-garage-mode) | Complete: merged (#29) and live; 12 of 12 production tests passed |
 | 4 | [Suspension setup management](#4-suspension-setup-management) | Complete: Migration 15 (#31) and the interface (#33) merged and live; live acceptance testing passed (16 of 17 run, permissions deferred) |
-| 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | Planning started (plan under review; nothing built yet) |
+| 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | In progress: plan approved; Migration 16 draft PR (not applied) |
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Not started |
 | 7 | [Sharing screens](#7-sharing-screens) | Not started |
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
@@ -497,8 +497,53 @@ behaviour.
 ## 5. Snowmobile card photo positioning
 
 Added 2026-11-30 from production testing. Positioning, zooming and resizing
-the snowmobile photo on its cards. Planning started 2026-11-30 (plan under
-review; nothing built yet).
+the snowmobile photo on its cards.
+
+### Approved requirements (2026-11-30 / 12-01)
+
+- Reposition the snowmobile photo within its cards, zoom in and out, Fit or
+  Fill, and reset to the original framing.
+- The framing is saved with the snowmobile (across devices and sessions).
+- The uploaded image is never changed; no additional image files, no image
+  processing, and no separate framing per card location.
+- Card dimensions stay the same whatever the photo's dimensions.
+- Framing is available while adding a snowmobile, not only afterwards.
+- Existing photos keep their current appearance.
+- Positioning works consistently in all three card shapes (16:10, 16:7 and
+  21:9).
+- Fill never exposes empty space, however far the photo is dragged.
+- Cancelling an adjustment leaves the saved framing unchanged.
+- Desktop, phone and the garage touchscreen (no physical keyboard or mouse
+  needed); permanent acceptance requirements apply.
+
+Where photos appear (all through `SledPhoto`): My Snowmobiles cards
+(16:10), Garage Board cards (16:7; Wall Display 21:9), the snowmobile page
+header (16:10) and the photo preview in Add / Edit snowmobile (16:10).
+
+### Design decisions (approved 2026-12-01, final)
+
+| # | Decision |
+|---|---|
+| 1 | **Migration 16**: the framing is stored on the snowmobile: `photo_fit` (fill / fit, default fill), `photo_focus_x` and `photo_focus_y` (0–100 %, default 50) and `photo_zoom` (1–3, default 1). Additive; every existing snowmobile keeps today's centred Fill at 1×. Saved like any edit of the snowmobile (version check, audit history). |
+| 2 | **One framing for every card shape**: a focal point and zoom, applied with CSS (`object-position` and a scale anchored at the focal point, which never exposes empty space in Fill), previewed in all three shapes while adjusting. |
+| 3 | **A new photo resets the framing**: replacing or removing the photo returns it to the default (enforced by the database). |
+| 4 | **Owners and editors** adjust the framing, as for the snowmobile's details and photo. |
+| 5 | **Fit** shows the whole photo on the existing dark placeholder background (no blurred copy). |
+
+### Implementation plan (approved)
+
+- **Migration 16** (`20261201090000_sled_photo_framing.sql`), its own draft
+  PR, applied with the five-step SQL Editor process: the four columns with
+  their ranges, a check that a snowmobile without a photo has the default
+  framing, and a trigger that resets the framing whenever the photo changes.
+  The framing of a new or replaced photo is saved in its own update right
+  after the photo is attached (Add snowmobile: create, upload, attach, then
+  framing). Rollback script and rollback test.
+- **Interface PR** (after Migration 16): **Adjust photo** on the snowmobile
+  page and in Add / Edit snowmobile: drag (mouse or finger) to reposition,
+  pinch or wheel and − / + / slider to zoom, nudge buttons, Fill / Fit,
+  Reset, Save / Cancel, with live previews of the three card shapes; every
+  photo location applies the framing.
 
 ## 6. Card typography and readability
 

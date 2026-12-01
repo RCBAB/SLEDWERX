@@ -174,6 +174,7 @@ test("Edit details: adjust the current photo; a replaced photo starts with the o
   const sledId = await addSled(page, { make: "Arctic Cat", model: "Riot", year: "2022", odometer: "300", nickname: "Riot" }, true);
 
   await page.goto(`/garage/${sledId}/edit`);
+  await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Adjust photo" }).click();
   await zoomIn(page, 10);
   await dialog(page).getByRole("button", { name: "Use this framing" }).click();
@@ -183,6 +184,8 @@ test("Edit details: adjust the current photo; a replaced photo starts with the o
 
   // A different photo: the framing starts again from the original.
   await page.goto(`/garage/${sledId}/edit`);
+  // Wait until the form is interactive (its photo field reacts to a chosen file only then).
+  await page.waitForLoadState("networkidle");
   await page.locator('input[name="photo"]').setInputFiles({ name: "new.png", mimeType: "image/png", buffer: WIDE_PNG });
   await expect(page.getByRole("button", { name: "Don't use this photo" })).toBeVisible();
   expect(await drawn(page.getByRole("img", { name: "Snowmobile photo" }))).toBe("cover|50% 50%|none");

@@ -18,11 +18,11 @@ designed and its open decisions settled before any implementation starts.
 | 4 | [Suspension setup management](#4-suspension-setup-management) | Complete: Migration 15 (#31) and the interface (#33) merged and live; live acceptance testing passed (16 of 17 run, permissions deferred) |
 | 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | In progress: Migrations 16 and 17, the interface (#37) and zoom-out to 0.25x (#40) live; live acceptance testing in progress |
 | 5a | [Snowmobile deletion and restoration](#5a-snowmobile-deletion-and-restoration) | Complete: merged (#41) and live; live acceptance testing passed (5 of 5) |
-| 6 | [Card typography and readability](#6-card-typography-and-readability) | In progress: first pass on the `claude/readability-pass` branch, in review (not merged); acceptance testing outstanding |
+| 6 | [Card typography and readability](#6-card-typography-and-readability) | In progress: first pass merged (#43) and live; awaiting live user acceptance testing |
 | 7 | [Sharing screens](#7-sharing-screens) | Not started |
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
 
-Production context (as of 2026-12-02):
+Production context (as of 2026-12-02, after #43):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
   Production only). Migrations 1–17 are applied.
 - The Migration 8 cleanup runs report-only. Deletion and retention are off and
@@ -717,8 +717,12 @@ Found in the current app (for planning):
 
 ### Status
 
-In progress. The first pass is on the `claude/readability-pass` branch, in
-review; it is not merged or deployed.
+In progress: awaiting live user acceptance testing. The first pass was
+merged (#43, `f6773e1`) and deployed 2026-12-02: GitHub CI passed (196
+browser tests, 0 failed), main CI and the Vercel production deployment
+passed, and the production smoke tests passed (the brighter secondary text
+and 16 px labels are live). Before merging, the full browser suite passed
+against a freshly reset local Supabase stack.
 
 First pass (2026-12-02):
 
@@ -746,14 +750,19 @@ First pass (2026-12-02):
   sizes, touch targets, no sideways scrolling, no word split across lines,
   one-line Done labels, and (as a table) one-line headers, status and next
   due. `e2e/public.spec.ts` checks the sign-in form on a 320 px phone.
+- Two test-only fixes in the suspension specs (no application change): the
+  "delete Trails" and "activating older configurations" tests now wait for
+  the page to show the updated Trail list or active Trail before the next
+  step. Both had read the page before its refresh landed (the app was
+  correct each time).
 - No database, storage or cleanup changes; snowmobile photo framing is
   unchanged (its tests pass).
 
 Outstanding before this item is complete:
 
-1. Review and merge of the branch.
-2. Live acceptance testing in production on desktop, phone and tablet.
-3. On the physical garage display: reading from a distance, and touch use,
+1. Live user acceptance testing in production on desktop, phone and tablet
+   (by the owner).
+2. On the physical garage display: reading from a distance, and touch use,
    in Garage Mode and on the Wall Display (Cards and Compact).
 
 ## 7. Sharing screens

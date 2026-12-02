@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Manual run (Actions tab > CI > Run workflow) for any branch, in case a
+  # pull request's automatic run doesn't start. Same jobs and checks.
+  workflow_dispatch:
 
 permissions:
   contents: read

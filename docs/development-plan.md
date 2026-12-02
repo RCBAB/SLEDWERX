@@ -16,12 +16,13 @@ designed and its open decisions settled before any implementation starts.
 | 2 | [Maintenance Inspection & Replacement Tracking](#2-maintenance-inspection--replacement-tracking) | Complete: PR 1 (Migration 13), PR 2 (interface) and Migration 14 merged and live; all production testing passed |
 | 3 | [Universal touchscreen keyboard (Garage Mode)](#3-universal-touchscreen-keyboard-garage-mode) | Complete: merged (#29) and live; 12 of 12 production tests passed |
 | 4 | [Suspension setup management](#4-suspension-setup-management) | Complete: Migration 15 (#31) and the interface (#33) merged and live; live acceptance testing passed (16 of 17 run, permissions deferred) |
-| 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | In progress: Migrations 16 and 17 and the interface (#37) live; live acceptance found 1.0x too tight: zoom-out interface PR next (Custom, 0.25x) |
+| 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | In progress: Migrations 16 and 17, the interface (#37) and zoom-out to 0.25x (#40) live; live acceptance testing in progress |
+| 5a | [Snowmobile deletion and restoration](#5a-snowmobile-deletion-and-restoration) | Complete: merged (#41) and live; live acceptance testing passed (5 of 5) |
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Not started |
 | 7 | [Sharing screens](#7-sharing-screens) | Not started |
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
 
-Production context (as of 2026-12-01):
+Production context (as of 2026-12-02):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
   Production only). Migrations 1–17 are applied.
 - The Migration 8 cleanup runs report-only. Deletion and retention are off and
@@ -612,8 +613,9 @@ right message (not always "Add a photo before adjusting it").
     deployment and production smoke tests passed.
   - The app still saves 1.0x and above until the zoom-out interface PR.
     Cleanup deletion and retention stay off.
-- **Zoom-out interface PR** (draft, in review; Migration 17's range, no
-  migration): Fill is renamed **Custom** (stored value `fill`); zoom 0.25x–3x
+- **Zoom-out interface PR** (#40, merged `b49eb58` and deployed 2026-12-01;
+  live acceptance testing in progress; Migration 17's range, no migration):
+  Fill is renamed **Custom** (stored value `fill`); zoom 0.25x–3x
   by slider (1× marked; it snaps to 1.0x), − / +, mouse wheel and pinch.
   Below 1.0x the photo is drawn at its real shape, smaller than at 1.0x by
   the zoom, on the card's dark background, and can be dragged to the card's
@@ -623,6 +625,62 @@ right message (not always "Add a photo before adjusting it").
   Board, the Wall Display, the snowmobile page and Add / Edit). A save the
   database refuses for an out-of-range framing now says so (not "Add a
   photo").
+
+## 5a. Snowmobile deletion and restoration
+
+Added 2026-12-01, when live testing found no way to delete a whole
+snowmobile. The database has supported it since Migration 1 (owner-only
+soft delete and restore, a 30-day recovery period, deleted snowmobiles
+read-only and hidden from every view and from shared users); only the
+interface was missing. No migration, storage or cleanup change.
+
+### Approved requirements
+
+- A red outlined **Delete snowmobile** button in its own section at the
+  bottom of Edit details, separated from Save changes; owner only.
+- A confirmation naming the snowmobile (year, manufacturer, model and
+  nickname) and explaining what happens.
+- After deleting, back to My Snowmobiles with a confirmation.
+- A collapsible **Recently Deleted** section at the bottom of My Snowmobiles,
+  only for the owner and only when there is one: photo, identification,
+  deletion date, days left and **Restore**.
+- Restore brings back the whole history; records deleted on their own stay
+  deleted; shared access stays suspended.
+- The existing 30-day recovery period stays, and the app says clearly that
+  restoring isn't possible after it, even while automated cleanup is off.
+- Existing owner-only permissions and version checks for both.
+- Desktop, mobile and the Garage Mode touchscreen.
+
+### Status
+
+Complete: merged (#41, `9b285a4`) and deployed 2026-12-01; live acceptance
+testing passed 2026-12-02 (5 of 5):
+
+1. The Delete snowmobile button is available.
+2. Deletion and Recently Deleted.
+3. Removal from the Garage Board cards, Compact and the Wall Display.
+4. Restoration and the return to every active garage view.
+5. Deletion and restoration on the Garage Mode touchscreen.
+
+- Delete (`deleteSled`) and Restore (`restoreSled`) update `sleds.deleted_at`
+  with the row version; the database enforces the owner-only rule, the
+  30-day period and the version check. A delete or restore that matches
+  nothing (done on another device) says the snowmobile was changed
+  somewhere else.
+- After 30 days the row says "Can no longer be restored", with no Restore
+  button; the database refuses it too. Nothing is permanently deleted from
+  the app; with cleanup off, an expired snowmobile stays in the database.
+- With `cacheComponents`, the Edit details page stays alive (hidden) after
+  navigating, so the confirmation closes before the app leaves the page; a
+  dialog left open there blocked the next page (caught by the e2e tests).
+- Tests: `e2e/sled-delete.spec.ts` (history fingerprinted before deleting,
+  while deleted and after restoring, across maintenance, mileage,
+  suspension, issues, photo and framing; every active view; suspended
+  sharing; editors, mechanics and viewers; stale pages; an expired period;
+  Garage Mode by touch), `src/lib/sleds/errors.test.ts` and
+  `src/lib/sleds/format.test.ts`.
+- Sharing: restoring never reactivates anyone. A screen to reactivate a
+  suspended share belongs to the sharing screens (item 7).
 
 ## 6. Card typography and readability
 

@@ -215,7 +215,7 @@ unnecessary complexity, reuse what exists.
 |---|---|
 | A | A Check is an ordinary service record (category Inspection) whose items carry an outcome (Good / Needs Replacement). It reuses readings, editing, Recently Deleted, the audit log, permissions and the service history; inspections appear in the history as Inspection records. No new table. |
 | B | Preseason, postseason and every season are the existing "once a season, due by a date" schedule with a label: preseason by Dec 1, postseason by Apr 15, every season by a chosen date (all editable). |
-| C | **Every Mileage Update** is a scheduling option (due once a reading newer than the last check exists). A mileage update is not a ride: **Every Logged Ride** is added separately once a Ride Log exists. |
+| C | **Every Mileage Update** is a scheduling option (due once a reading newer than the last check exists; since Migration 18, once the mileage has gone up since the last check). A mileage update is not a ride: **Every Logged Ride** is added separately once a Ride Log exists. |
 | D | Converting an item to inspection only: its earlier completions count as checks with the outcome not recorded. No history is lost. |
 
 PR 2 interface decisions (approved 2026-11-25):
@@ -329,7 +329,7 @@ Proposed change (additive):
 
 ---
 
-### Every Mileage Update bug fix (Migration 18, in progress)
+### Every Mileage Update bug fix (Migration 18, applied; awaiting live acceptance)
 
 Found in live acceptance testing on 2026-12-02: checking two Every Mileage
 Update items one after the other at the same mileage made the first due
@@ -341,7 +341,34 @@ stay checked; saving or editing a record at an unchanged mileage triggers
 nothing; a check at a higher mileage stays checked while the others become
 due; engine-hours-only updates trigger nothing; other schedules unchanged;
 existing snowmobiles corrected automatically; reading history storage
-unchanged. Draft PR and Step 1 preflight prepared; not applied.
+unchanged.
+
+- **Migration 18** (#46): applied to production with the five-step process,
+  then merged (`4511b7c`) and deployed 2026-12-02:
+  - Step 1 preflight: 20 of 20 checks passed; fresh baseline recorded (17
+    migrations; 9 Every Mileage Update items, 5 wrongly due:
+    Bogey Wheels, Carbide Check, Nut & Bolt, Slides, Hours Inspection Test,
+    each with the same last checked and current mileage).
+  - Step 2 rollback trial (PR head `97cc035`): passed; all 16 baseline values
+    matched after the rollback. Step 2b (explicit evidence, ending with a
+    deliberate error so the SQL Editor shows the result) confirmed all five
+    items due -> good and 5 of 9 -> 0 of 9 due; the preflight afterwards
+    matched exactly.
+  - Step 3 apply: all checks passed; registered once; 0 of 9 due, all nine
+    good; every other baseline value and fingerprint unchanged.
+  - Step 4 independent verification: 27 of 27 checks passed; all 16 baseline
+    values matched the Step 3 confirmation.
+  - Step 5: CI passed against current `main` (six checks), merged, main CI
+    and the Vercel production deployment passed, production smoke tests
+    passed.
+  - No data was changed, reading history storage is unchanged, and cleanup
+    deletion and retention stay off.
+- **Live user acceptance testing: pending.** Repeat the reported steps on a
+  real snowmobile (several Every Mileage Update items checked one after the
+  other at the same mileage stay checked; a higher mileage makes the others
+  due), on desktop, phone and the Garage Mode wall display.
+- CI: a manual "Run workflow" trigger was added to the CI workflow (#47) after
+  automatic runs were slow to start; see "Running CI manually" in the README.
 
 ## 3. Universal touchscreen keyboard (Garage Mode)
 

@@ -340,9 +340,14 @@ test("activating older configurations: viewing never activates; other equipment 
 }) => {
   const email = uniqueEmail("qt-act");
   const sledId = await sledWithTemplate(page, email);
+  // Each step saves a new Trail; wait until the page shows it as active before the next one, so
+  // the next save is based on it (otherwise the app rightly refuses it as an out-of-date save).
   await tune(page, { [`${FRONT}|${BOTH}`]: "10" }); // Trail 1 (no equipment recorded)
+  await expect(activeName(page)).toHaveText("Trail 1");
   await changeEquipment(page, suspensionPage(page), "Change skis or carbides", "C&A Pro XPT", '6"'); // Trail 2
+  await expect(activeName(page)).toHaveText("Trail 2");
   await tune(page, { [`${FRONT}|${BOTH}`]: "12" }); // Trail 3, XPT 6"
+  await expect(activeName(page)).toHaveText("Trail 3");
   await changeEquipment(page, suspensionPage(page), "Change skis or carbides", "C&A Pro XCS", '7.5"'); // Trail 4
   await expect(activeName(page)).toHaveText("Trail 4");
   expect(await configCount(email, sledId)).toBe(4);

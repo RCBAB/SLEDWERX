@@ -982,7 +982,8 @@ zoom applies); rollback `supabase/rollback/20261202090000_rollback.sql` and
 ## Every Mileage Update counts mileage increases (Migration 18)
 
 `20261203090000_every_mileage_update.sql`, **applied to production**
-2026-12-02 (five-step process; verification 27/27; #46).
+2026-12-02 (five-step process; verification 27/27; #46); live acceptance
+testing approved 2026-12-02.
 Fixes a bug found in live acceptance testing (2026-12-02): with two Every
 Mileage Update checks due at 10 mi, checking the first and then the second at
 the same 10 mi made the first due again.

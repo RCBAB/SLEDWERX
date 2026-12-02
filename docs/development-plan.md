@@ -18,7 +18,7 @@ designed and its open decisions settled before any implementation starts.
 | 4 | [Suspension setup management](#4-suspension-setup-management) | Complete: Migration 15 (#31) and the interface (#33) merged and live; live acceptance testing passed (16 of 17 run, permissions deferred) |
 | 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | In progress: Migrations 16 and 17, the interface (#37) and zoom-out to 0.25x (#40) live; live acceptance testing in progress |
 | 5a | [Snowmobile deletion and restoration](#5a-snowmobile-deletion-and-restoration) | Complete: merged (#41) and live; live acceptance testing passed (5 of 5) |
-| 6 | [Card typography and readability](#6-card-typography-and-readability) | In progress: first pass merged (#43) and live; awaiting live user acceptance testing |
+| 6 | [Card typography and readability](#6-card-typography-and-readability) | Complete: merged (#43) and live; live user acceptance testing approved 2026-12-02 |
 | 7 | [Sharing screens](#7-sharing-screens) | Not started |
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
 
@@ -717,8 +717,9 @@ Found in the current app (for planning):
 
 ### Status
 
-In progress: awaiting live user acceptance testing. The first pass was
-merged (#43, `f6773e1`) and deployed 2026-12-02: GitHub CI passed (196
+Complete: live user acceptance testing across all devices approved by the
+owner on 2026-12-02; no further readability changes needed now. The first
+pass was merged (#43, `f6773e1`) and deployed 2026-12-02: GitHub CI passed (196
 browser tests, 0 failed), main CI and the Vercel production deployment
 passed, and the production smoke tests passed (the brighter secondary text
 and 16 px labels are live). Before merging, the full browser suite passed
@@ -757,13 +758,6 @@ First pass (2026-12-02):
   correct each time).
 - No database, storage or cleanup changes; snowmobile photo framing is
   unchanged (its tests pass).
-
-Outstanding before this item is complete:
-
-1. Live user acceptance testing in production on desktop, phone and tablet
-   (by the owner).
-2. On the physical garage display: reading from a distance, and touch use,
-   in Garage Mode and on the Wall Display (Cards and Compact).
 
 ## 7. Sharing screens
 

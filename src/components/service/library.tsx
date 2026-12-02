@@ -104,7 +104,7 @@ export function NamedRow({
 
   return (
     <div className="flex items-center gap-2">
-      <span className="min-w-0 flex-1 break-words font-medium">{name}</span>
+      <span className="min-w-0 flex-1 card-title">{name}</span>
       {canChange ? (
         <>
           <button type="button" className={iconButton} aria-label={`Rename ${name}`} onClick={() => setEditing(true)}>

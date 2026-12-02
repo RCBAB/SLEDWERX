@@ -33,31 +33,29 @@ export function TrackingLines({ row, big, showSchedule }: { row: Tracked; big?: 
   const both = t.tracks === "both";
   const checkTone: Tone = t.inspectStatus ? CHECK_TONE[t.inspectStatus] : "neutral";
   const replaceTone: Tone = t.replaceStatus && t.replaceStatus !== "as_needed" ? STATUS_TONE[t.replaceStatus] : "neutral";
-  const status = big ? "text-base" : "text-sm";
-  const detail = big ? "text-sm" : "text-xs";
   return (
     <div className="space-y-1">
       {t.needsReplacement ? <NeedsReplacementBadge big={big} /> : null}
       <div>
-        <p className={cn("font-semibold", status, TONE_TEXT[checkTone])} data-testid="check-status">
+        <p className={cn("card-detail font-semibold", TONE_TEXT[checkTone])} data-testid="check-status">
           {checkLine(row)}
         </p>
-        <p className={cn("text-muted", detail)} data-testid="check-last">
+        <p className="card-detail text-muted" data-testid="check-last">
           {checkedLine(row)}
         </p>
       </div>
       {both ? (
         <div>
-          <p className={cn("font-semibold", status, TONE_TEXT[replaceTone])} data-testid="replace-status">
+          <p className={cn("card-detail font-semibold", TONE_TEXT[replaceTone])} data-testid="replace-status">
             {replaceLine(row)}
           </p>
-          <p className={cn("text-muted", detail)} data-testid="replace-last">
+          <p className="card-detail text-muted" data-testid="replace-last">
             {replacedLine(row)}
           </p>
         </div>
       ) : null}
       {showSchedule ? (
-        <p className={cn("text-muted", detail)}>
+        <p className="card-detail text-muted">
           {checkScheduleSummary(row)}
           {both ? ` · ${replaceScheduleSummary(row)}` : ""}
         </p>
@@ -130,11 +128,11 @@ export function TrackingButtons({
   const size = big ? "lg" : "md";
   const height = big ? "h-14" : "h-11";
   return (
-    <div className={cn("flex gap-2 [&>button]:flex-1", className)}>
+    <div className={cn("flex flex-wrap gap-2 [&>button]:flex-1", className)}>
       <Button
         type="button"
         size={size}
-        className={cn(height, "px-4")}
+        className={cn(height, "whitespace-nowrap px-4")}
         aria-label={`Checked: ${row.taskName}${on ?? ""}`}
         onClick={onChecked}
       >
@@ -146,7 +144,7 @@ export function TrackingButtons({
           type="button"
           variant="secondary"
           size={size}
-          className={cn(height, "px-4")}
+          className={cn(height, "whitespace-nowrap px-4")}
           aria-label={`Replaced: ${row.taskName}${on ?? ""}`}
           onClick={onReplaced}
         >

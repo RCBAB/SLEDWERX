@@ -227,7 +227,8 @@ test("delete Trails: later Trails unchanged, the active Trail is replaced first,
   await dialog.getByRole("button", { name: "Delete Trail 2" }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
   await expect(notice(page)).toContainText("Trail 2 moved to Recently Deleted.");
-  expect(await numbers(page)).toEqual(["3", "1"]);
+  // The notice shows as soon as the delete is saved; the list follows with the page refresh, so wait for it.
+  await expect.poll(() => numbers(page)).toEqual(["3", "1"]);
   expect(await trailRow(email, sledId, 3)).toEqual(before);
   await expect(activeName(page)).toHaveText("Trail 3");
 

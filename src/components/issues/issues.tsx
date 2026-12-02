@@ -228,11 +228,11 @@ function IssueRow({ issue, big, onOpen }: { issue: Issue; big: boolean; onOpen: 
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
             <PriorityBadge priority={issue.priority} />
-            <span className={cn("min-w-0 break-words font-semibold", big && "text-lg")} data-testid="issue-title">
+            <span className={"min-w-0 card-title"} data-testid="issue-title">
               {issue.title}
             </span>
           </span>
-          <span className={cn("mt-0.5 block text-muted", big ? "text-sm" : "text-xs")}>
+          <span className={"mt-0.5 block card-detail text-muted"}>
             {issue.status === "open"
               ? `Reported ${formatDate(issue.reportedOn)}${issue.odometer != null ? ` · ${formatMiles(issue.odometer)}` : ""}`
               : `Resolved ${formatDate(issue.resolvedOn)}${issue.resolvedEntry ? ` · ${issue.resolvedEntry.title}` : ""}`}

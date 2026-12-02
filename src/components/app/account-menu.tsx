@@ -19,7 +19,7 @@ export async function AccountMenu() {
   const name = profile?.display_name || user.email || "Rider";
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-2 sm:gap-3">
       <div className="hidden text-right sm:block">
         <p className="max-w-48 truncate text-sm font-semibold" data-testid="account-name">
           {name}
@@ -35,7 +35,7 @@ export async function AccountMenu() {
       <form action={signOut}>
         <button
           type="submit"
-          className="inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-muted transition-colors hover:bg-white/5 hover:text-foreground"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold text-muted transition-colors hover:bg-white/5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <LogOut aria-hidden className="size-4" />
           <span className="sr-only sm:not-sr-only">Sign out</span>

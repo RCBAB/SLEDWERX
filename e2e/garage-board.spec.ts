@@ -65,6 +65,89 @@ async function chooseLayout(page: Page, layout: "Cards" | "Compact") {
   await expect(garage(page)).toHaveAttribute("data-layout", layout.toLowerCase());
 }
 
+/** The words of an element's visible text that the browser split across two lines (there should be none). */
+async function brokenWords(locator: Locator) {
+  return locator.evaluate((el) => {
+    const broken: string[] = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (const match of (node.textContent ?? "").matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(node, match.index!);
+        range.setEnd(node, match.index! + match[0].length);
+        const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+        if (tops.size > 1) broken.push(match[0]);
+      }
+    }
+    return broken;
+  });
+}
+
+/** How many lines an element's visible text takes. */
+async function textLines(locator: Locator) {
+  return locator.evaluate((el) => {
+    const tops = new Set<number>();
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const r of range.getClientRects()) if (r.width > 0) tops.add(Math.round(r.top));
+    }
+    return tops.size;
+  });
+}
+
+test("task names stay readable in Cards and Compact across screen sizes", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "This test sets its own viewport sizes.");
+  const task = "Inspect rear suspension and grease every fitting";
+  await signUp(page, uniqueEmail("gb-readability"));
+  await addSled(page, { make: "Polaris", model: "RMK", year: "2022", nickname: "Blue Cat", odometer: "2000" });
+  await addToBoard(page, { newTask: task, miles: "1000", before: "900" });
+  await openGarageBoard(page);
+
+  const board = garage(page);
+  const row = garageTask(page, "Blue Cat", task);
+  for (const wall of [false, true]) {
+    if (wall) {
+      await page.goto("/garage/board?display=wall");
+      await expect(board).toHaveAttribute("data-wall", "on");
+    }
+    for (const layout of ["Cards", "Compact"] as const) {
+      await chooseLayout(page, layout);
+      for (const [width, height] of [[320, 740], [768, 1024], [1024, 768], [1440, 900], [1920, 1080]]) {
+        await page.setViewportSize({ width, height });
+        const name = row.getByText(task, { exact: true });
+        await expect(name).toHaveCSS("font-weight", "700");
+        await expect(name).toHaveCSS("font-size", wall ? "22px" : "18px");
+        await expect(row.getByTestId("board-status")).toHaveCSS("font-size", wall ? "16px" : "14px");
+        if (layout === "Compact" && width === 320) await expect(row).toHaveCSS("display", "grid");
+        if (layout === "Compact" && width === 1440) await expect(row).toHaveCSS("display", "table-row");
+        const done = row.getByRole("button", { name: `Mark ${task} done on Blue Cat` });
+        await expect(done).toBeVisible();
+        expect((await done.boundingBox())?.height).toBeGreaterThanOrEqual(wall ? 56 : 44);
+        const where = `${wall ? "wall" : "normal"} ${layout} ${width}px`;
+        // Long names wrap between words, never inside one; the Done label never wraps.
+        expect(await brokenWords(name), `task name, ${where}`).toEqual([]);
+        expect(await textLines(done), `Done label, ${where}`).toBe(1);
+        // As a table, the columns aren't squeezed: headers, status and next due stay on one line.
+        if ((await row.evaluate((el) => getComputedStyle(el).display)) === "table-row") {
+          const header = garageSled(page, "Blue Cat").locator("thead th").filter({ hasText: "Next due" });
+          expect(await textLines(header), `Next due header, ${where}`).toBe(1);
+          expect(await textLines(row.getByTestId("board-status")), `status, ${where}`).toBe(1);
+          expect(await textLines(row.getByTestId("board-next-due")), `next due, ${where}`).toBe(1);
+          expect(await brokenWords(row), `table row, ${where}`).toEqual([]);
+        }
+        await noSidewaysScroll(page);
+        expect(await board.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+        expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      }
+    }
+  }
+  await board.getByRole("button", { name: "Exit wall display" }).click();
+  await expect(board).toHaveAttribute("data-wall", "off");
+  await expect(row.getByText(task, { exact: true })).toHaveCSS("font-size", "20px");
+});
+
 test("Garage Board is in the navigation and shows every snowmobile, yours first, then shared", async ({ page, browser }) => {
   const ownerEmail = uniqueEmail("gb-owner");
   const friendEmail = uniqueEmail("gb-friend");

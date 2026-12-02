@@ -16,22 +16,22 @@ export function SledCard({ sled, criticalIssue = false }: { sled: SledListItem; 
     >
       <SledPhoto url={sled.photoUrl} alt={name} framing={sled.photoFraming} className="aspect-[16/10] w-full" />
       <div className="p-5">
-        <div className="flex items-start justify-between gap-3">
-          <p className="font-display text-2xl font-bold uppercase italic leading-tight group-hover:text-accent-hot">
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+          <p className="font-display text-2xl font-bold uppercase italic leading-tight [overflow-wrap:anywhere] group-hover:text-accent-hot">
             {name}
           </p>
           <StatusBadge status={sled.status} criticalIssue={criticalIssue} className="shrink-0" />
         </div>
-        <p className="mt-1 text-sm text-muted">
+        <p className="mt-1 card-detail text-muted">
           {sledDescription({ model_year: sled.modelYear, make: sled.make, model: sled.model })}
         </p>
-        <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+        <dl className="mt-4 grid grid-cols-2 gap-3 text-base">
           <div>
-            <dt className="text-xs uppercase tracking-[0.15em] text-muted">Odometer</dt>
+            <dt className="text-sm uppercase tracking-wide text-muted">Odometer</dt>
             <dd className="mt-0.5 font-semibold tabular-nums">{formatMiles(sled.meters.odometer?.value)}</dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-[0.15em] text-muted">Engine</dt>
+            <dt className="text-sm uppercase tracking-wide text-muted">Engine</dt>
             <dd className="mt-0.5 font-semibold tabular-nums">{formatHours(sled.meters.engineHours?.value)}</dd>
           </div>
         </dl>

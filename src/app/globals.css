@@ -4,7 +4,7 @@
   --background: #0b0d10;
   --surface: #14171c;
   --foreground: #f5f7fa;
-  --muted: #8b939e;
+  --muted: #a9b1bc;
   --accent: #ff3b1f;
   --accent-hot: #ff7a1a;
   /*
@@ -38,6 +38,29 @@ html {
 body {
   background: var(--background);
   color: var(--foreground);
+}
+
+@utility card-title {
+  font-size: var(--card-title-size, 1.125rem);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+@utility card-detail {
+  font-size: var(--card-detail-size, 0.875rem);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+html[data-garage-mode="on"] {
+  --card-title-size: 1.25rem;
+  --card-detail-size: 0.9375rem;
+}
+
+[data-wall="on"] {
+  --card-title-size: 1.375rem;
+  --card-detail-size: 1rem;
 }
 
 /*

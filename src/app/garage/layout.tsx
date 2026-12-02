@@ -9,7 +9,7 @@ import { Logo } from "@/components/ui/logo";
 export default function GarageLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-1">
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-white/10 bg-surface/60 px-4 py-6 lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-52 shrink-0 xl:w-64 flex-col border-r border-white/10 bg-surface/60 px-4 py-6 lg:flex">
         <Logo href="/garage" className="px-3" />
         <div className="mt-8">
           <SideNav />
@@ -17,8 +17,8 @@ export default function GarageLayout({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-4 border-b border-white/10 bg-background/90 px-4 backdrop-blur sm:px-6 lg:px-10">
-          <Logo href="/garage" className="lg:invisible" />
+        <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-2 border-b border-white/10 bg-background/90 px-4 backdrop-blur sm:px-6 xl:px-10">
+          <Logo href="/garage" className="shrink-0 lg:invisible" />
           <div className="flex items-center gap-2">
             <GarageModeToggle />
             <Suspense fallback={<div className="h-9 w-24 animate-pulse rounded-lg bg-white/5" />}>
@@ -26,7 +26,7 @@ export default function GarageLayout({ children }: { children: ReactNode }) {
             </Suspense>
           </div>
         </header>
-        <main className="flex-1 px-4 py-6 pb-28 sm:px-6 lg:px-10 lg:pb-10">{children}</main>
+        <main className="flex-1 px-4 py-6 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-6 lg:pb-10 xl:px-10">{children}</main>
       </div>
 
       <BottomNav />

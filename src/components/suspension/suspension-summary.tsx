@@ -87,7 +87,7 @@ export function SuspensionSummary({
         </span>
         {active ? (
           <>
-            <span className="font-semibold text-foreground" data-testid="suspension-active">
+            <span className="card-title text-foreground" data-testid="suspension-active">
               {name} · Active
             </span>
             {active.latestFeedback ? (

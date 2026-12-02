@@ -132,7 +132,7 @@ export function TrackingButtons({
       <Button
         type="button"
         size={size}
-        className={cn(height, "px-4")}
+        className={cn(height, "whitespace-nowrap px-4")}
         aria-label={`Checked: ${row.taskName}${on ?? ""}`}
         onClick={onChecked}
       >
@@ -144,7 +144,7 @@ export function TrackingButtons({
           type="button"
           variant="secondary"
           size={size}
-          className={cn(height, "px-4")}
+          className={cn(height, "whitespace-nowrap px-4")}
           aria-label={`Replaced: ${row.taskName}${on ?? ""}`}
           onClick={onReplaced}
         >

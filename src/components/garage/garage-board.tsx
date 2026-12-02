@@ -463,7 +463,7 @@ function DoneButton({
     <Button
       type="button"
       size={big ? "lg" : "md"}
-      className={cn(big && "h-14")}
+      className={cn("whitespace-nowrap", big && "h-14")}
       aria-label={`Mark ${row.taskName} done on ${sledName(entry.sled)}`}
       onClick={() => onOpen({ kind: "done", sledId: entry.sled.id, tasks: [{ taskId: row.taskId, name: row.taskName }] })}
     >
@@ -643,9 +643,9 @@ function SledTable(props: SledProps) {
         <RideWarning entry={entry} big={big} className="basis-full" />
       </div>
       {rows.length ? (
-        <table className="block w-full card-detail @3xl:table" data-testid="garage-tasks">
+        <table className="block w-full card-detail [overflow-wrap:normal] @3xl:table" data-testid="garage-tasks">
           <caption className="sr-only">Maintenance for {sledName(sled)}</caption>
-          <thead className="hidden text-left uppercase tracking-wide text-muted @3xl:table-header-group">
+          <thead className="hidden whitespace-nowrap text-left uppercase tracking-wide text-muted @3xl:table-header-group">
             <tr>
               <th scope="col" className="py-2 pl-4 pr-3 font-semibold">
                 Task
@@ -700,20 +700,20 @@ function SledTable(props: SledProps) {
                     </>
                   ) : (
                     <>
-                      <td className={cn("col-start-1 min-w-0 font-semibold @3xl:px-3 @3xl:py-3", TONE_TEXT[tone])} data-testid="board-status">
+                      <td className={cn("col-start-1 min-w-0 font-semibold @3xl:whitespace-nowrap @3xl:px-3 @3xl:py-3", TONE_TEXT[tone])} data-testid="board-status">
                         {statusLine(row)}
                       </td>
                       <td className="col-start-1 min-w-0 text-muted @3xl:px-3 @3xl:py-3" data-testid="board-last-done">
                         <span className="@3xl:hidden">Last: </span>
                         {lastDoneShort(row)}
                       </td>
-                      <td className="col-start-1 min-w-0 text-muted @3xl:px-3 @3xl:py-3" data-testid="board-next-due">
+                      <td className="col-start-1 min-w-0 text-muted @3xl:whitespace-nowrap @3xl:px-3 @3xl:py-3" data-testid="board-next-due">
                         <span className="@3xl:hidden">Next: </span>
                         {nextDueShort(row, current)}
                       </td>
                     </>
                   )}
-                  <td className="self-center pt-2 @lg:col-start-2 @lg:row-span-4 @lg:row-start-1 @lg:pt-0 @lg:text-right @3xl:py-2 @3xl:pl-3 @3xl:pr-4">
+                  <td className="self-center pt-2 @lg:col-start-2 @lg:row-span-4 @lg:row-start-1 @lg:pt-0 @lg:text-right @3xl:w-px @3xl:whitespace-nowrap @3xl:py-2 @3xl:pl-3 @3xl:pr-4">
                     {entry.canComplete ? <DoneButton entry={entry} row={row} big={big} onOpen={onOpen} className="@lg:flex-col @3xl:flex-row @3xl:[&>button]:flex-initial" /> : null}
                   </td>
                 </tr>

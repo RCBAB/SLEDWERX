@@ -65,6 +65,38 @@ async function chooseLayout(page: Page, layout: "Cards" | "Compact") {
   await expect(garage(page)).toHaveAttribute("data-layout", layout.toLowerCase());
 }
 
+/** The words of an element's visible text that the browser split across two lines (there should be none). */
+async function brokenWords(locator: Locator) {
+  return locator.evaluate((el) => {
+    const broken: string[] = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (const match of (node.textContent ?? "").matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(node, match.index!);
+        range.setEnd(node, match.index! + match[0].length);
+        const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+        if (tops.size > 1) broken.push(match[0]);
+      }
+    }
+    return broken;
+  });
+}
+
+/** How many lines an element's visible text takes. */
+async function textLines(locator: Locator) {
+  return locator.evaluate((el) => {
+    const tops = new Set<number>();
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const r of range.getClientRects()) if (r.width > 0) tops.add(Math.round(r.top));
+    }
+    return tops.size;
+  });
+}
+
 test("task names stay readable in Cards and Compact across screen sizes", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "This test sets its own viewport sizes.");
   const task = "Inspect rear suspension and grease every fitting";
@@ -93,6 +125,18 @@ test("task names stay readable in Cards and Compact across screen sizes", async 
         const done = row.getByRole("button", { name: `Mark ${task} done on Blue Cat` });
         await expect(done).toBeVisible();
         expect((await done.boundingBox())?.height).toBeGreaterThanOrEqual(wall ? 56 : 44);
+        const where = `${wall ? "wall" : "normal"} ${layout} ${width}px`;
+        // Long names wrap between words, never inside one; the Done label never wraps.
+        expect(await brokenWords(name), `task name, ${where}`).toEqual([]);
+        expect(await textLines(done), `Done label, ${where}`).toBe(1);
+        // As a table, the columns aren't squeezed: headers, status and next due stay on one line.
+        if ((await row.evaluate((el) => getComputedStyle(el).display)) === "table-row") {
+          const header = garageSled(page, "Blue Cat").locator("thead th").filter({ hasText: "Next due" });
+          expect(await textLines(header), `Next due header, ${where}`).toBe(1);
+          expect(await textLines(row.getByTestId("board-status")), `status, ${where}`).toBe(1);
+          expect(await textLines(row.getByTestId("board-next-due")), `next due, ${where}`).toBe(1);
+          expect(await brokenWords(row), `table row, ${where}`).toEqual([]);
+        }
         await noSidewaysScroll(page);
         expect(await board.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
         expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);

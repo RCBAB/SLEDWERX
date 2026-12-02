@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { NEEDS_SUPABASE, addSled, hasSupabase, signUp, uniqueEmail } from "./helpers";
+import { NEEDS_SUPABASE, addSled, hasSupabase, signIn, signUp, uniqueEmail } from "./helpers";
 
 // Maintenance inspection & replacement tracking (Migration 13, PR 2): the
 // card's two schedules, Checked / Replaced, Needs Replacement, Quick Check,
@@ -365,4 +365,95 @@ test("Garage Board cards, compact chips and the wall display", async ({ page }) 
   await expect(task("Drive belt").getByTestId("check-last")).toContainText("Good");
   await expect(garage.getByRole("button", { name: /^Quick Check on Cat/ })).toHaveCount(0);
   await noSidewaysScroll(page);
+});
+
+test("Every Mileage Update: several checks at the same mileage stay checked; only a real mileage increase makes them due", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const email = uniqueEmail("insp-each");
+  await signUp(page, email);
+  await addSled(page, { make: "Polaris", model: "RMK", year: "2024", odometer: "0", nickname: "Mileage" });
+  const tasks = ["Spark plugs", "Chaincase", "Track clips"];
+  for (const name of tasks) await addTracked(page, name, "Inspection only", { eachReading: true, start: { kind: "Start tracking now" } });
+  await addReplacement(page, "Wash", "100");
+  const states = async () => Promise.all(tasks.map((name) => row(page, name).getAttribute("data-status")));
+  await expect.poll(states).toEqual(["good", "good", "good"]);
+
+  // The mileage goes up from 0 to 10: all three are due.
+  await updateMileage(page, "10");
+  const offer = page.getByRole("dialog", { name: "Inspections due" });
+  await expect(offer).toContainText("3 inspections are due");
+  await offer.getByRole("button", { name: "Later" }).click();
+  for (const name of tasks) await expect(row(page, name).getByTestId("check-status")).toHaveText("Check due: mileage updated");
+
+  // Checked one after the other at the prefilled 10 mi: each stays checked (the bug made the first due again).
+  for (const name of ["Spark plugs", "Chaincase"]) {
+    await row(page, name)
+      .getByRole("button", { name: `Checked: ${name}` })
+      .click();
+    const dialog = page.getByRole("dialog", { name });
+    await expect(label(dialog, "Mileage (odometer)")).toHaveValue("10");
+    await choose(dialog, "Good");
+    await dialog.getByRole("button", { name: "Save check" }).click();
+    await expect(dialog).toBeHidden();
+  }
+  await expect.poll(states).toEqual(["good", "good", "check_due"]);
+
+  // The third from the Garage Board, also at the prefilled 10 mi; then a service record there at the same mileage.
+  await page.goto("/garage/board");
+  const garage = visible(page.getByTestId("garage-board"));
+  const task = (name: string) => garage.getByTestId("garage-task").filter({ has: page.getByText(name, { exact: true }) });
+  await task("Track clips").getByRole("button", { name: "Checked: Track clips on Mileage" }).click();
+  let dialog = page.getByRole("dialog", { name: "Track clips" });
+  await expect(label(dialog, "Mileage (odometer)")).toHaveValue("10");
+  await choose(dialog, "Good");
+  await dialog.getByRole("button", { name: "Save check" }).click();
+  await expect(dialog).toBeHidden();
+  await task("Wash").getByRole("button", { name: "Mark Wash done on Mileage" }).click();
+  dialog = page.getByRole("dialog", { name: "Wash" });
+  await expect(label(dialog, "Mileage (odometer)")).toHaveValue("10");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  const garageStates = async () => Promise.all(tasks.map((name) => task(name).getAttribute("data-status")));
+  await expect.poll(garageStates).toEqual(["good", "good", "good"]);
+  await expect(garage.getByRole("button", { name: /^Quick Check on Mileage/ })).toHaveCount(0);
+
+  // The same on Compact, the Wall Display and in Garage Mode (another device, touch).
+  await garage.getByRole("group", { name: "Layout" }).getByRole("button", { name: "Compact" }).click();
+  await expect.poll(garageStates).toEqual(["good", "good", "good"]);
+  const context = await browser.newContext({ hasTouch: true, viewport: { width: 1280, height: 800 }, baseURL: new URL(page.url()).origin });
+  await context.addInitScript(() => localStorage.setItem("sledwerx.garageMode", "on"));
+  const wall = await context.newPage();
+  await wall.goto("/login");
+  await signIn(wall, email);
+  await expect(wall).toHaveURL(/\/garage/, { timeout: 15_000 });
+  await wall.goto("/garage/board?display=wall");
+  const wallBoard = visible(wall.getByTestId("garage-board"));
+  await expect(wallBoard).toHaveAttribute("data-wall", "on");
+  const wallStates = async () =>
+    Promise.all(
+      tasks.map((name) =>
+        wallBoard
+          .getByTestId("garage-task")
+          .filter({ has: wall.getByText(name, { exact: true }) })
+          .getAttribute("data-status"),
+      ),
+    );
+  await expect.poll(wallStates).toEqual(["good", "good", "good"]);
+
+  // A check at a higher mileage: that one stays checked; the others (checked at 10) are due.
+  await page.goto(page.url().replace(/\/garage\/board.*/, "/garage"));
+  await visible(page.getByTestId("sled-card")).filter({ hasText: "Mileage" }).click();
+  await row(page, "Spark plugs").getByRole("button", { name: "Checked: Spark plugs" }).click();
+  dialog = page.getByRole("dialog", { name: "Spark plugs" });
+  await label(dialog, "Mileage (odometer)").fill("15");
+  await choose(dialog, "Good");
+  await dialog.getByRole("button", { name: "Save check" }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(states).toEqual(["good", "check_due", "check_due"]);
+  await wall.reload();
+  await expect.poll(wallStates).toEqual(["good", "check_due", "check_due"]);
+  await context.close();
 });

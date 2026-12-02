@@ -329,7 +329,7 @@ Proposed change (additive):
 
 ---
 
-### Every Mileage Update bug fix (Migration 18, applied; awaiting live acceptance)
+### Every Mileage Update bug fix (Migration 18, complete)
 
 Found in live acceptance testing on 2026-12-02: checking two Every Mileage
 Update items one after the other at the same mileage made the first due
@@ -363,10 +363,10 @@ unchanged.
     passed.
   - No data was changed, reading history storage is unchanged, and cleanup
     deletion and retention stay off.
-- **Live user acceptance testing: pending.** Repeat the reported steps on a
-  real snowmobile (several Every Mileage Update items checked one after the
-  other at the same mileage stay checked; a higher mileage makes the others
-  due), on desktop, phone and the Garage Mode wall display.
+- **Live user acceptance testing: passed and approved 2026-12-02** on
+  desktop, mobile and Garage Mode: several Every Mileage Update items checked
+  one after the other at the same mileage stay checked, and a higher mileage
+  makes the others due. Migration 18 is accepted and complete.
 - CI: a manual "Run workflow" trigger was added to the CI workflow (#47) after
   automatic runs were slow to start; see "Running CI manually" in the README.
 

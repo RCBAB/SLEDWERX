@@ -73,6 +73,17 @@ The manual run uses the same jobs and tests (Lint, Typecheck, Unit tests, Build,
 - The branch must already contain this manual trigger (it must include `main` from after it was added); otherwise GitHub refuses the run ("Workflow does not have 'workflow_dispatch' trigger").
 - An automatic pull request run tests the branch merged with the latest `main`; a manual run tests the branch exactly as it is. If `main` has moved on, bring the branch up to date first.
 
+### Branch protection
+
+A repository ruleset protects `main` (approved 2026-12-02):
+
+- Changes reach `main` only through a pull request, merged with **squash** (the only merge method allowed). No approving review is required.
+- All six CI checks (Lint, Typecheck, Unit tests, Build, Database tests, Browser tests, from GitHub Actions) must pass, and the branch must be up to date with `main` first (use **Update branch**, then let CI run again).
+- Linear history; force pushes and deleting `main` are blocked.
+- Nobody can bypass these rules, administrators included.
+
+If a pull request's checks never start, start CI manually as above; the merge stays blocked until all six checks pass.
+
 Browser tests that need sign-in run only when `E2E_SUPABASE=1` (and `MAILPIT_URL` for the password-reset email). Without them, only the public-page tests run.
 
 ## Deployment

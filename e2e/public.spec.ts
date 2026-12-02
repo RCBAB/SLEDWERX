@@ -41,6 +41,17 @@ test("auth pages link to each other", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Create account" })).toBeVisible();
 });
 
+test("sign-in fields and primary action fit a narrow phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/login");
+  const email = page.getByRole("textbox", { name: "Email" });
+  await expect(email).toHaveCSS("font-size", "16px");
+  expect((await email.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  const signIn = page.getByRole("button", { name: "Sign in" });
+  expect((await signIn.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
 test("an expired or invalid email link shows an error on sign in", async ({ page }) => {
   await page.goto("/auth/confirm?token_hash=bogus&type=bogus");
   await expect(page).toHaveURL(/\/login\?error=link$/);

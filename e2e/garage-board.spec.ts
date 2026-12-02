@@ -65,6 +65,45 @@ async function chooseLayout(page: Page, layout: "Cards" | "Compact") {
   await expect(garage(page)).toHaveAttribute("data-layout", layout.toLowerCase());
 }
 
+test("task names stay readable in Cards and Compact across screen sizes", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "This test sets its own viewport sizes.");
+  const task = "Inspect rear suspension and grease every fitting";
+  await signUp(page, uniqueEmail("gb-readability"));
+  await addSled(page, { make: "Polaris", model: "RMK", year: "2022", nickname: "Blue Cat", odometer: "2000" });
+  await addToBoard(page, { newTask: task, miles: "1000", before: "900" });
+  await openGarageBoard(page);
+
+  const board = garage(page);
+  const row = garageTask(page, "Blue Cat", task);
+  for (const wall of [false, true]) {
+    if (wall) {
+      await page.goto("/garage/board?display=wall");
+      await expect(board).toHaveAttribute("data-wall", "on");
+    }
+    for (const layout of ["Cards", "Compact"] as const) {
+      await chooseLayout(page, layout);
+      for (const [width, height] of [[320, 740], [768, 1024], [1024, 768], [1440, 900], [1920, 1080]]) {
+        await page.setViewportSize({ width, height });
+        const name = row.getByText(task, { exact: true });
+        await expect(name).toHaveCSS("font-weight", "700");
+        await expect(name).toHaveCSS("font-size", wall ? "22px" : "18px");
+        await expect(row.getByTestId("board-status")).toHaveCSS("font-size", wall ? "16px" : "14px");
+        if (layout === "Compact" && width === 320) await expect(row).toHaveCSS("display", "grid");
+        if (layout === "Compact" && width === 1440) await expect(row).toHaveCSS("display", "table-row");
+        const done = row.getByRole("button", { name: `Mark ${task} done on Blue Cat` });
+        await expect(done).toBeVisible();
+        expect((await done.boundingBox())?.height).toBeGreaterThanOrEqual(wall ? 56 : 44);
+        await noSidewaysScroll(page);
+        expect(await board.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+        expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      }
+    }
+  }
+  await board.getByRole("button", { name: "Exit wall display" }).click();
+  await expect(board).toHaveAttribute("data-wall", "off");
+  await expect(row.getByText(task, { exact: true })).toHaveCSS("font-size", "20px");
+});
+
 test("Garage Board is in the navigation and shows every snowmobile, yours first, then shared", async ({ page, browser }) => {
   const ownerEmail = uniqueEmail("gb-owner");
   const friendEmail = uniqueEmail("gb-friend");

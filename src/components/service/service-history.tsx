@@ -80,7 +80,7 @@ function ServiceItem({
       <summary className="flex cursor-pointer list-none items-start gap-3 p-4 marker:hidden sm:items-center">
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold uppercase tracking-[0.15em] text-muted">{formatDate(record.performedOn)}</p>
-          <p className="mt-0.5 truncate font-semibold">{record.title}</p>
+          <p className="mt-0.5 card-title">{record.title}</p>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
             {record.category ? (
               <span className="rounded-full bg-white/5 px-2 py-0.5 text-xs font-semibold text-foreground/80">

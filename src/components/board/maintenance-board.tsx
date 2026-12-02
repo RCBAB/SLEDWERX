@@ -114,7 +114,7 @@ export function MaintenanceBoard(props: Props) {
                 )}
               >
                 <span aria-hidden className={cn("w-1.5 shrink-0", TONE_BAR[tone])} />
-                <div className={cn("flex min-w-0 flex-1 items-center gap-3 p-3 sm:p-4", tracked && "flex-wrap sm:flex-nowrap")}>
+                <div className={cn("flex min-w-0 flex-1 items-center gap-3 p-3 sm:p-4", tracked && "flex-wrap md:flex-nowrap")}>
                   {/* Select / Done (n) marks replacement-only items done; checks use Quick Check. */}
                   {selecting && !tracked ? (
                     <button
@@ -122,39 +122,39 @@ export function MaintenanceBoard(props: Props) {
                       onClick={() => toggle(row.planId)}
                       aria-pressed={isSelected}
                       aria-label={`Select ${row.taskName}`}
-                      className="p-1 text-muted hover:text-foreground"
+                      className="grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
                     >
                       {isSelected ? <CheckSquare aria-hidden className="size-6 text-accent" /> : <Square aria-hidden className="size-6" />}
                     </button>
                   ) : selecting ? (
-                    <span aria-hidden className="w-8 shrink-0" />
+                    <span aria-hidden className="w-11 shrink-0" />
                   ) : null}
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="break-words font-semibold">{row.taskName}</span>
+                      <span className="card-title">{row.taskName}</span>
                       {tracked ? null : <span className="sr-only">{STATUS_LABEL[row.status]}:</span>}
                     </p>
                     {tracked ? (
                       <TrackingLines row={row} showSchedule />
                     ) : (
                       <>
-                        <p className={cn("text-sm font-semibold", TONE_TEXT[tone])} data-testid="board-status">
+                        <p className={cn("card-detail font-semibold", TONE_TEXT[tone])} data-testid="board-status">
                           {statusLine(row)}
                         </p>
-                        <p className="text-xs text-muted" data-testid="board-last-done">
+                        <p className="card-detail text-muted" data-testid="board-last-done">
                           {lastDoneLine(row)}
                         </p>
-                        <p className="text-xs text-muted">{scheduleSummary(row)}</p>
+                        <p className="card-detail text-muted">{scheduleSummary(row)}</p>
                       </>
                     )}
                   </div>
                   {!selecting ? (
-                    <div className={cn("flex shrink-0 items-center gap-1", tracked && "w-full sm:w-auto")}>
+                    <div className={cn("flex shrink-0 items-center gap-1", tracked && "w-full md:w-auto")}>
                       {canManage ? (
                         <button
                           type="button"
                           onClick={() => open({ kind: "schedule", row })}
-                          className="p-2 text-muted hover:text-foreground"
+                          className="grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
                           aria-label={`Schedule for ${row.taskName}`}
                         >
                           <Settings2 aria-hidden className="size-5" />
@@ -163,7 +163,7 @@ export function MaintenanceBoard(props: Props) {
                       {canComplete && tracked ? (
                         <TrackingButtons
                           row={row}
-                          className="flex-1 sm:flex-initial"
+                          className="flex-1 md:flex-initial"
                           onChecked={() =>
                             open({ kind: "check", single: row.taskName, items: [{ taskId: row.taskId, name: row.taskName, due: true, status: row.tracking.inspectStatus ?? "good" }] })
                           }

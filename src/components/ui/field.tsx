@@ -15,12 +15,12 @@ function useMessageId(name: string) {
   return `${name}-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 }
 
-const labelText = "block text-sm font-medium text-foreground/90";
+const labelText = "block text-base/6 font-medium text-foreground";
 
 const controlClasses = (error?: string) =>
   cn(
     "block w-full rounded-lg border bg-black/30 px-3.5 text-base text-foreground",
-    "placeholder:text-muted/70 focus:outline-2 focus:outline-offset-0 focus:outline-accent",
+    "placeholder:text-muted focus:outline-2 focus:outline-offset-0 focus:outline-accent",
     error ? "border-accent" : "border-white/15",
   );
 
@@ -148,16 +148,16 @@ export function CheckboxField({
   const messageId = useMessageId(name);
   return (
     <div className={className}>
-      <label className="flex gap-3">
+      <label className="flex min-h-11 items-center gap-3">
         <input
           {...props}
           name={name}
           type="checkbox"
           aria-label={label}
           aria-describedby={hint ? `${messageId}-hint` : undefined}
-          className="mt-0.5 size-5 shrink-0 rounded border-white/20 bg-black/30 accent-[var(--color-accent)]"
+          className="size-5 shrink-0 rounded border-white/20 bg-black/30 accent-[var(--color-accent)]"
         />
-        <span className="text-sm font-medium text-foreground/90">{label}</span>
+        <span className={labelText}>{label}</span>
       </label>
       {hint ? (
         <p id={`${messageId}-hint`} className="ml-8 text-sm text-muted">

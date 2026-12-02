@@ -18,7 +18,7 @@ designed and its open decisions settled before any implementation starts.
 | 4 | [Suspension setup management](#4-suspension-setup-management) | Complete: Migration 15 (#31) and the interface (#33) merged and live; live acceptance testing passed (16 of 17 run, permissions deferred) |
 | 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | In progress: Migrations 16 and 17, the interface (#37) and zoom-out to 0.25x (#40) live; live acceptance testing in progress |
 | 5a | [Snowmobile deletion and restoration](#5a-snowmobile-deletion-and-restoration) | Complete: merged (#41) and live; live acceptance testing passed (5 of 5) |
-| 6 | [Card typography and readability](#6-card-typography-and-readability) | Not started |
+| 6 | [Card typography and readability](#6-card-typography-and-readability) | In progress: shared styles and priority card layouts updated locally |
 | 7 | [Sharing screens](#7-sharing-screens) | Not started |
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
 
@@ -686,7 +686,7 @@ testing passed 2026-12-02 (5 of 5):
 
 Added 2026-11-30 from production testing: task names such as "Grease" on
 maintenance cards were too small to read, especially from a distance on the
-garage touchscreen. Not started; to be planned after item 5.
+garage touchscreen.
 
 Goal: card titles and task names are noticeably larger and bolder than the
 secondary information and status lines beneath them, everywhere in the app,
@@ -714,6 +714,17 @@ Found in the current app (for planning):
 - Sizes are set one by one on each screen (with separate "large" variants
   for the wall display), so there is no shared standard to change in one
   place.
+
+First pass (2026-12-02): shared title and detail styles increase the size
+gap between task names and status text, with larger sizes in Garage Mode and
+Wall Display.
+Muted text is brighter across the app. Shared form labels are larger and
+buttons can grow when labels wrap. Navigation and the snowmobile grid have
+more room at tablet widths. Compact rows stack according to the card's
+available width, including when Wall Display shows two cards side by side.
+
+Remaining verification includes the signed-in browser suite against local
+Supabase and distance and touch checks on the physical garage display.
 
 ## 7. Sharing screens
 

@@ -159,10 +159,10 @@ function ConfigurationCard({
       data-active={active ? "true" : "false"}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="font-display text-2xl font-bold uppercase italic leading-none">{name}</h3>
+        <h3 className="font-display text-2xl font-bold uppercase italic leading-tight [overflow-wrap:anywhere]">{name}</h3>
         {active ? <ActiveBadge /> : null}
       </div>
-      <p className="mt-1 text-sm text-muted" data-testid="configuration-meta">
+      <p className="mt-1 card-detail text-muted" data-testid="configuration-meta">
         <LocalDate value={revision.createdAt} withTime /> · {revision.createdByName}
         {revision.odometer != null ? ` · ${formatMiles(revision.odometer)}` : ""}
         {revision.engineHours != null ? ` · ${formatHours(revision.engineHours)}` : ""}

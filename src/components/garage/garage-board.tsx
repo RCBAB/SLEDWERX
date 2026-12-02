@@ -172,7 +172,7 @@ export function GarageBoard({ data, initialWall }: { data: GarageBoardData; init
             </h2>
             <ul
               className={cn(
-                "mt-3 grid gap-4",
+                "mt-3 grid gap-4 lg:gap-5",
                 layout === "cards" && (big ? "lg:grid-cols-2 2xl:grid-cols-3" : "md:grid-cols-2 2xl:grid-cols-3"),
                 layout === "compact" && big && "2xl:grid-cols-2",
               )}
@@ -283,8 +283,8 @@ function LayoutButton({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "inline-flex items-center gap-2 rounded-md px-3 text-sm font-semibold transition-colors",
-        big ? "h-12 px-5 text-base" : "h-9",
+        "inline-flex items-center gap-2 rounded-md px-3 font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+        big ? "min-h-12 px-4 text-base" : "min-h-11 text-sm",
         active ? "bg-primary text-white" : "text-muted hover:text-foreground",
       )}
     >
@@ -311,7 +311,7 @@ function OverallStatus({ rows, big }: { rows: BoardRow[]; big: boolean }) {
         <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", TONE_DOT[summary.tone])} />
         {summary.label}
       </p>
-      <p className={cn("text-muted", big ? "text-base" : "text-xs")}>{summary.detail}</p>
+      <p className="card-detail text-muted">{summary.detail}</p>
     </div>
   );
 }
@@ -396,7 +396,7 @@ function SledHeading({ entry, big }: { entry: GarageBoardSled; big: boolean }) {
         <Link
           href={`/garage/${sled.id}`}
           className={cn(
-            "break-words font-display font-bold uppercase italic leading-tight hover:text-accent-hot",
+            "min-w-0 font-display font-bold uppercase italic leading-tight [overflow-wrap:anywhere] hover:text-accent-hot",
             big ? "text-3xl" : "text-2xl",
           )}
         >
@@ -407,7 +407,7 @@ function SledHeading({ entry, big }: { entry: GarageBoardSled; big: boolean }) {
           <span className="inline-flex rounded-full bg-white/5 px-3 py-1 text-xs font-semibold text-muted">{ROLE_LABELS[entry.role]}</span>
         ) : null}
       </div>
-      <p className={cn("text-muted", big ? "text-base" : "text-sm")}>
+      <p className="card-detail text-muted">
         {sledDescription({ model_year: sled.modelYear, make: sled.make, model: sled.model })}
       </p>
     </div>
@@ -550,7 +550,7 @@ function SledCard(props: SledProps) {
       data-testid="garage-sled"
       data-sled-id={sled.id}
       aria-label={sledName(sled)}
-      className="flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-surface/70"
+      className="@container flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-surface/70"
     >
       <SledPhoto
         url={sled.photoUrl}
@@ -579,23 +579,23 @@ function SledCard(props: SledProps) {
                   className="flex items-stretch overflow-hidden rounded-xl border border-white/10 bg-background/40"
                 >
                   <span aria-hidden className={cn("w-1.5 shrink-0", TONE_BAR[tone])} />
-                  <div className={cn("flex min-w-0 flex-1 items-center gap-3 p-3", tracked && "flex-wrap")}>
-                    <div className="min-w-0 flex-1">
-                      <p className={cn("break-words font-semibold", big && "text-lg")}>
+                  <div className={cn("flex min-w-0 flex-1 flex-wrap items-center gap-3 p-3", !tracked && "@xs:flex-nowrap")}>
+                    <div className={cn("min-w-0 grow basis-full", !tracked && "@xs:basis-0")}>
+                      <p className="card-title">
                         <span>{row.taskName}</span>
                         {tracked ? null : <span className="sr-only">: {STATUS_LABEL[row.status]}</span>}
                       </p>
                       {tracked ? (
-                        <TrackingLines row={row} big={big} />
+                        <TrackingLines row={row} />
                       ) : (
                         <>
-                          <p className={cn("font-semibold", big ? "text-base" : "text-sm", TONE_TEXT[tone])} data-testid="board-status">
+                          <p className={cn("card-detail font-semibold", TONE_TEXT[tone])} data-testid="board-status">
                             {statusLine(row)}
                           </p>
-                          <p className={cn("text-muted", big ? "text-sm" : "text-xs")} data-testid="board-last-done">
+                          <p className="card-detail text-muted" data-testid="board-last-done">
                             {lastDoneLine(row)}
                           </p>
-                          <p className={cn("text-muted", big ? "text-sm" : "text-xs")} data-testid="board-next-due">
+                          <p className="card-detail text-muted" data-testid="board-next-due">
                             {nextDueLine(row, current)}
                           </p>
                         </>
@@ -627,13 +627,12 @@ function SledTable(props: SledProps) {
   const { entry, big, onOpen } = props;
   const { sled, rows } = entry;
   const current = currentMeters(entry);
-  const cell = big ? "text-base" : "text-sm";
   return (
     <article
       data-testid="garage-sled"
       data-sled-id={sled.id}
       aria-label={sledName(sled)}
-      className="overflow-hidden rounded-2xl border border-white/10 bg-surface/70"
+      className="@container rounded-2xl border border-white/10 bg-surface/70"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 p-4">
         <div className="min-w-0 space-y-1">
@@ -644,9 +643,9 @@ function SledTable(props: SledProps) {
         <RideWarning entry={entry} big={big} className="basis-full" />
       </div>
       {rows.length ? (
-        <table className={cn("block w-full sm:table", cell)} data-testid="garage-tasks">
+        <table className="block w-full card-detail @3xl:table" data-testid="garage-tasks">
           <caption className="sr-only">Maintenance for {sledName(sled)}</caption>
-          <thead className="hidden text-left text-xs uppercase tracking-[0.15em] text-muted sm:table-header-group">
+          <thead className="hidden text-left uppercase tracking-wide text-muted @3xl:table-header-group">
             <tr>
               <th scope="col" className="py-2 pl-4 pr-3 font-semibold">
                 Task
@@ -665,7 +664,7 @@ function SledTable(props: SledProps) {
               </th>
             </tr>
           </thead>
-          <tbody className="block sm:table-row-group">
+          <tbody className="block @3xl:table-row-group">
             {rows.map((row) => {
               const tracked = tracksInspection(row);
               const tone = tracked ? itemTone(row) : STATUS_TONE[row.status];
@@ -676,46 +675,46 @@ function SledTable(props: SledProps) {
                   data-status={tracked ? itemState(row) : row.status}
                   data-tracks={row.tracking?.tracks ?? "replacement"}
                   className={cn(
-                    "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 border-l-4 border-t border-t-white/10 px-4 py-3 sm:table-row sm:px-0 sm:py-0",
+                    "grid gap-x-3 border-l-4 border-t border-t-white/10 px-4 py-3 @lg:grid-cols-[minmax(0,1fr)_auto] @3xl:table-row @3xl:px-0 @3xl:py-0",
                     TONE_BORDER[tone],
                   )}
                 >
-                  <td className="col-start-1 min-w-0 break-words font-semibold sm:py-3 sm:pl-4 sm:pr-3">
+                  <td className="col-start-1 min-w-0 card-title @3xl:py-3 @3xl:pl-4 @3xl:pr-3">
                     <span>{row.taskName}</span>
                     {tracked ? null : <span className="sr-only">: {STATUS_LABEL[row.status]}</span>}
                   </td>
                   {tracked ? (
                     <>
-                      <td className="col-start-1 min-w-0 font-semibold sm:px-3 sm:py-3" data-testid="board-status">
+                      <td className="col-start-1 min-w-0 font-semibold @3xl:px-3 @3xl:py-3" data-testid="board-status">
                         <TrackingChips row={row} big={big} />
                       </td>
-                      <td className="col-start-1 min-w-0 text-muted sm:px-3 sm:py-3" data-testid="board-last-done">
-                        <span className="sm:hidden">Last: </span>
+                      <td className="col-start-1 min-w-0 text-muted @3xl:px-3 @3xl:py-3" data-testid="board-last-done">
+                        <span className="@3xl:hidden">Last: </span>
                         {checkedLine(row).replace(/^Last checked /, "Checked ")}
                       </td>
-                      <td className="col-start-1 min-w-0 text-muted sm:px-3 sm:py-3" data-testid="board-next-due">
-                        <span className="sm:hidden">Next: </span>
+                      <td className="col-start-1 min-w-0 text-muted @3xl:px-3 @3xl:py-3" data-testid="board-next-due">
+                        <span className="@3xl:hidden">Next: </span>
                         {checkLine(row)}
                         {row.tracking.tracks === "both" ? ` · ${replaceLine(row)}` : ""}
                       </td>
                     </>
                   ) : (
                     <>
-                      <td className={cn("col-start-1 min-w-0 font-semibold sm:px-3 sm:py-3", TONE_TEXT[tone])} data-testid="board-status">
+                      <td className={cn("col-start-1 min-w-0 font-semibold @3xl:px-3 @3xl:py-3", TONE_TEXT[tone])} data-testid="board-status">
                         {statusLine(row)}
                       </td>
-                      <td className="col-start-1 min-w-0 text-muted sm:px-3 sm:py-3" data-testid="board-last-done">
-                        <span className="sm:hidden">Last: </span>
+                      <td className="col-start-1 min-w-0 text-muted @3xl:px-3 @3xl:py-3" data-testid="board-last-done">
+                        <span className="@3xl:hidden">Last: </span>
                         {lastDoneShort(row)}
                       </td>
-                      <td className="col-start-1 min-w-0 text-muted sm:px-3 sm:py-3" data-testid="board-next-due">
-                        <span className="sm:hidden">Next: </span>
+                      <td className="col-start-1 min-w-0 text-muted @3xl:px-3 @3xl:py-3" data-testid="board-next-due">
+                        <span className="@3xl:hidden">Next: </span>
                         {nextDueShort(row, current)}
                       </td>
                     </>
                   )}
-                  <td className="col-start-2 row-span-4 row-start-1 self-center text-right sm:py-2 sm:pl-3 sm:pr-4">
-                    {entry.canComplete ? <DoneButton entry={entry} row={row} big={big} onOpen={onOpen} className="flex-col sm:flex-row sm:[&>button]:flex-initial" /> : null}
+                  <td className="self-center pt-2 @lg:col-start-2 @lg:row-span-4 @lg:row-start-1 @lg:pt-0 @lg:text-right @3xl:py-2 @3xl:pl-3 @3xl:pr-4">
+                    {entry.canComplete ? <DoneButton entry={entry} row={row} big={big} onOpen={onOpen} className="@lg:flex-col @3xl:flex-row @3xl:[&>button]:flex-initial" /> : null}
                   </td>
                 </tr>
               );

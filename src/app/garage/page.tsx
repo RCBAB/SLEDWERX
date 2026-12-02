@@ -115,9 +115,9 @@ function SledGrid({ title, sleds, critical }: { title: string; sleds: SledListIt
       <h2 id={id} className="text-sm font-semibold uppercase tracking-[0.2em] text-muted">
         {title}
       </h2>
-      <ul className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {sleds.map((sled) => (
-          <li key={sled.id}>
+          <li key={sled.id} className="min-w-0">
             <SledCard sled={sled} criticalIssue={critical.has(sled.id)} />
           </li>
         ))}
@@ -130,7 +130,7 @@ function GarageSkeleton() {
   return (
     <div aria-hidden className="mt-8 space-y-4">
       <div className="h-5 w-48 animate-pulse rounded bg-white/5" />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {[0, 1, 2].map((i) => (
           <div key={i} className="h-72 animate-pulse rounded-2xl bg-white/5" />
         ))}

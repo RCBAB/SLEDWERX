@@ -5,7 +5,7 @@ import { Logo } from "@/components/ui/logo";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <main className="relative flex flex-1 flex-col items-center overflow-hidden px-4 py-10 sm:justify-center sm:py-16">
+    <main className="relative flex flex-1 flex-col items-center overflow-hidden px-4 pb-10 pt-18 sm:justify-center sm:py-16">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[size:48px_48px]"

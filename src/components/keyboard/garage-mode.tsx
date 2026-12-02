@@ -44,7 +44,7 @@ export function GarageModeRoot() {
  */
 export function GarageModeToggle({ className }: { className?: string }) {
   const { on, keyboard, setOn, setKeyboard } = useGarageMode();
-  const button = "inline-flex h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors";
+  const button = "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
   return (
     <div className={cn("flex items-center gap-1", className)} data-testid="garage-mode-toggle">
       <button
@@ -58,7 +58,7 @@ export function GarageModeToggle({ className }: { className?: string }) {
         )}
       >
         <Monitor aria-hidden className="size-4" />
-        <span className="sr-only sm:not-sr-only">Garage Mode{on ? ": On" : ""}</span>
+        <span className="sr-only md:not-sr-only">Garage Mode{on ? ": On" : ""}</span>
       </button>
       {on ? (
         <button
@@ -69,7 +69,7 @@ export function GarageModeToggle({ className }: { className?: string }) {
           className={cn(button, "text-muted hover:bg-white/5 hover:text-foreground")}
         >
           {keyboard ? <Keyboard aria-hidden className="size-4" /> : <KeyboardOff aria-hidden className="size-4" />}
-          <span className="sr-only sm:not-sr-only">Keyboard: {keyboard ? "On" : "Off"}</span>
+          <span className="sr-only md:not-sr-only">Keyboard: {keyboard ? "On" : "Off"}</span>
         </button>
       ) : null}
     </div>

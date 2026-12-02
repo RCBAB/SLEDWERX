@@ -208,7 +208,7 @@ export function ServiceForm({ sledId, record, taskOptions, packages, readings, c
               <li key={task.key} className="flex flex-wrap items-center gap-1 px-2 py-2 sm:gap-2 sm:px-3">
                 <span className="w-6 shrink-0 text-sm tabular-nums text-muted">{index + 1}.</span>
                 {task.taskId ? (
-                  <span className="min-w-0 flex-1 break-words text-sm font-medium">{task.name}</span>
+                  <span className="min-w-0 flex-1 card-title">{task.name}</span>
                 ) : (
                   <input
                     aria-label={`Task ${index + 1}`}

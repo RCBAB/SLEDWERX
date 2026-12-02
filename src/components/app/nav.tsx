@@ -46,11 +46,11 @@ function SideNavView({ pathname }: { pathname: string | null }) {
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors",
+              "flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-base/5 font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
               active ? "bg-accent/15 text-foreground" : "text-muted hover:bg-white/5 hover:text-foreground",
             )}
           >
-            <Icon aria-hidden className={cn("size-5", active && "text-accent")} />
+            <Icon aria-hidden className={cn("size-5 shrink-0", active && "text-accent")} />
             {label}
           </Link>
         );
@@ -82,16 +82,16 @@ function BottomNavView({ pathname }: { pathname: string | null }) {
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
           const active = isActive(pathname, href);
           return (
-            <li key={href} className="flex-1">
+            <li key={href} className="min-w-0 flex-1">
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-16 flex-col items-center justify-center gap-1 text-xs font-semibold",
+                  "flex min-h-16 flex-col items-center justify-center gap-1 px-1 py-2 text-center text-sm/4 font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
                   active ? "text-foreground" : "text-muted",
                 )}
               >
-                <Icon aria-hidden className={cn("size-6", active && "text-accent")} />
+                <Icon aria-hidden className={cn("size-6 shrink-0", active && "text-accent")} />
                 {label}
               </Link>
             </li>

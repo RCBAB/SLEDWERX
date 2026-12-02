@@ -7,7 +7,7 @@ type Variant = "primary" | "secondary" | "ghost";
 type Size = "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors " +
+  "inline-flex max-w-full items-center justify-center gap-2 rounded-lg text-center font-semibold transition-colors [&>svg]:shrink-0 " +
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent " +
   "disabled:cursor-not-allowed disabled:opacity-60";
 
@@ -18,8 +18,8 @@ const variants: Record<Variant, string> = {
 };
 
 const sizes: Record<Size, string> = {
-  md: "h-11 px-4 text-sm",
-  lg: "h-12 px-6 text-base",
+  md: "min-h-11 px-4 py-2 text-sm/5",
+  lg: "min-h-12 px-6 py-2 text-base/6",
 };
 
 export function buttonClasses(variant: Variant = "primary", size: Size = "md", className?: string) {

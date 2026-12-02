@@ -16,7 +16,7 @@ designed and its open decisions settled before any implementation starts.
 | 2 | [Maintenance Inspection & Replacement Tracking](#2-maintenance-inspection--replacement-tracking) | Complete: PR 1 (Migration 13), PR 2 (interface) and Migration 14 merged and live; all production testing passed |
 | 3 | [Universal touchscreen keyboard (Garage Mode)](#3-universal-touchscreen-keyboard-garage-mode) | Complete: merged (#29) and live; 12 of 12 production tests passed |
 | 4 | [Suspension setup management](#4-suspension-setup-management) | Complete: Migration 15 (#31) and the interface (#33) merged and live; live acceptance testing passed (16 of 17 run, permissions deferred) |
-| 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | In progress: Migrations 16 and 17, the interface (#37) and zoom-out to 0.25x (#40) live; live acceptance testing in progress |
+| 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | Complete: Migrations 16 and 17, the interface (#37) and zoom-out to 0.25x (#40) live; live acceptance testing approved by the owner |
 | 5a | [Snowmobile deletion and restoration](#5a-snowmobile-deletion-and-restoration) | Complete: merged (#41) and live; live acceptance testing passed (5 of 5) |
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Complete: merged (#43) and live; live user acceptance testing approved 2026-12-02 |
 | 7 | [Sharing screens](#7-sharing-screens) | Not started |
@@ -566,6 +566,9 @@ right message (not always "Add a photo before adjusting it").
 
 ### Status
 
+Complete: the owner tested and approved photo repositioning and the
+zoom-out to 0.25x (#40) in live acceptance testing.
+
 - **Migration 16** (#35): applied to production with the five-step process,
   then merged (`e05b0dc`) and deployed 2026-12-01:
   - Step 1 preflight: 31 of 31 checks passed; baseline recorded (6
@@ -580,7 +583,7 @@ right message (not always "Add a photo before adjusting it").
     deployment and production smoke tests passed.
   - Cleanup deletion and retention stay off.
 - **Interface PR** (#37, merged `25629f6` and deployed; live acceptance
-  testing in progress; Migration 16's columns only, no migration):
+  testing approved; Migration 16's columns only, no migration):
   - One shared photo component (`SledPhoto`) applies the framing on My
     Snowmobiles, the Garage Board (cards and Wall Display), the snowmobile
     page and the Add / Edit preview; unadjusted photos look exactly as
@@ -614,7 +617,7 @@ right message (not always "Add a photo before adjusting it").
   - The app still saves 1.0x and above until the zoom-out interface PR.
     Cleanup deletion and retention stay off.
 - **Zoom-out interface PR** (#40, merged `b49eb58` and deployed 2026-12-01;
-  live acceptance testing in progress; Migration 17's range, no migration):
+  live acceptance testing approved; Migration 17's range, no migration):
   Fill is renamed **Custom** (stored value `fill`); zoom 0.25x–3x
   by slider (1× marked; it snaps to 1.0x), − / +, mouse wheel and pinch.
   Below 1.0x the photo is drawn at its real shape, smaller than at 1.0x by

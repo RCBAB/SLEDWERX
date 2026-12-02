@@ -979,6 +979,52 @@ Tests: `023_sled_photo_zoom_range.test.sql` (`022` checks whichever lowest
 zoom applies); rollback `supabase/rollback/20261202090000_rollback.sql` and
 `scripts/test-migration-17-rollback.sh`.
 
+## Every Mileage Update counts mileage increases (Migration 18)
+
+`20261203090000_every_mileage_update.sql`, **not applied yet** (draft PR).
+Fixes a bug found in live acceptance testing (2026-12-02): with two Every
+Mileage Update checks due at 10 mi, checking the first and then the second at
+the same 10 mi made the first due again.
+
+- **Cause.** Every service record or check saved with a mileage stores its own
+  reading (Migration 2; unchanged), and Migration 13's rule counted any mileage
+  reading newer *in time* than the last check, even at the same mileage.
+- **Fix.** `maintenance_board` is re-created with exactly the same 73 columns.
+  Every Mileage Update is due only once the snowmobile's cumulative mileage
+  (`sled_reading_history.total_mi`, across odometer resets and replacements)
+  is greater than the mileage the schedule counts from:
+  - a check, replacement or service: the total mileage of its own reading;
+  - "Start tracking now": the total of the latest reading at or before that
+    moment;
+  - a known starting point: the miles entered;
+  - nothing recorded with it (e.g. a check saved with the mileage unknown):
+    the total of the latest reading at or before it;
+  - no mileage at all yet: the first newer mileage reading (as before).
+  Several checks or records saved at the same mileage, re-saved or edited
+  records at an unchanged mileage, backdated records and engine-hours-only
+  updates don't make it due. Correcting or removing a reading recalculates it.
+  Every other schedule (mileage, engine hours, days, season, replacement) is
+  calculated exactly as before.
+- **Existing data.** Nothing is changed or rewritten, and readings are stored
+  exactly as before (several records at the same mileage still each keep
+  their own reading). The board is calculated, so snowmobiles already showing
+  a check due from same-mileage readings are corrected as soon as it's
+  applied, without completing anything again.
+- **Known limitation.** A starting point entered by hand ("Known", with
+  miles) stores the odometer as typed. After an odometer reset or replacement
+  that number is the new meter's reading, not the cumulative total, so the
+  check can show as due early until it is next checked. Replacement schedules
+  with a hand-entered starting mileage already work the same way.
+
+Tests: `024_every_mileage_update.test.sql` (the reported steps, a service
+record saved and edited at the same mileage, engine-hours-only updates, a
+check at a higher mileage, a corrected and a removed reading, an odometer
+replacement, a backdated record, a check with the mileage unknown, and other
+schedules); `e2e/inspections.spec.ts` (the reported steps on the Maintenance
+Board and the Garage Board, Compact, the Wall Display and Garage Mode);
+rollback `supabase/rollback/20261203090000_rollback.sql` and
+`scripts/test-migration-18-rollback.sh`.
+
 ## Migration 8: cleanup (built; see cleanup.md)
 
 The Recently Deleted & storage cleanup is described in [cleanup.md](cleanup.md)

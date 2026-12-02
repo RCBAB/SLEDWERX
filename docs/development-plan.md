@@ -329,6 +329,20 @@ Proposed change (additive):
 
 ---
 
+### Every Mileage Update bug fix (Migration 18, in progress)
+
+Found in live acceptance testing on 2026-12-02: checking two Every Mileage
+Update items one after the other at the same mileage made the first due
+again. Every record saved with a mileage stores its own reading, and the rule
+counted any newer reading even at the same mileage. Migration 18 (approved
+2026-12-02) makes it count only an actual increase in cumulative mileage; see
+`docs/database.md`. Requirements: several items checked at the same mileage
+stay checked; saving or editing a record at an unchanged mileage triggers
+nothing; a check at a higher mileage stays checked while the others become
+due; engine-hours-only updates trigger nothing; other schedules unchanged;
+existing snowmobiles corrected automatically; reading history storage
+unchanged. Draft PR and Step 1 preflight prepared; not applied.
+
 ## 3. Universal touchscreen keyboard (Garage Mode)
 
 Added 2026-11-30 from production testing; ahead of sharing screens. Goal:

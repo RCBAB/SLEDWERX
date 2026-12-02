@@ -61,6 +61,18 @@ npm run start
 
 GitHub Actions (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests, build, database tests and browser tests on Node.js 22 for every pull request and every push to `main`. The database and browser tests run against a temporary local Supabase stack, never the live project. The browser job also fails if `database.types.ts` no longer matches the migrations.
 
+### Running CI manually
+
+If a pull request's CI doesn't start on its own, start it by hand instead of closing and reopening the pull request:
+
+1. On GitHub, open **Actions**, then **CI** in the workflow list.
+2. Click **Run workflow**, choose the pull request's branch (for example `claude/some-change`) under **Use workflow from**, and click **Run workflow**.
+
+The manual run uses the same jobs and tests (Lint, Typecheck, Unit tests, Build, Database tests, Browser tests), runs them on the branch's latest commit, and reports them as checks on that commit, so they show on the pull request. Two things to know:
+
+- The branch must already contain this manual trigger (it must include `main` from after it was added); otherwise GitHub refuses the run ("Workflow does not have 'workflow_dispatch' trigger").
+- An automatic pull request run tests the branch merged with the latest `main`; a manual run tests the branch exactly as it is. If `main` has moved on, bring the branch up to date first.
+
 Browser tests that need sign-in run only when `E2E_SUPABASE=1` (and `MAILPIT_URL` for the password-reset email). Without them, only the public-page tests run.
 
 ## Deployment

@@ -18,7 +18,7 @@ designed and its open decisions settled before any implementation starts.
 | 4 | [Suspension setup management](#4-suspension-setup-management) | Complete: Migration 15 (#31) and the interface (#33) merged and live; live acceptance testing passed (16 of 17 run, permissions deferred) |
 | 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | In progress: Migrations 16 and 17, the interface (#37) and zoom-out to 0.25x (#40) live; live acceptance testing in progress |
 | 5a | [Snowmobile deletion and restoration](#5a-snowmobile-deletion-and-restoration) | Complete: merged (#41) and live; live acceptance testing passed (5 of 5) |
-| 6 | [Card typography and readability](#6-card-typography-and-readability) | In progress: shared styles and priority card layouts updated locally |
+| 6 | [Card typography and readability](#6-card-typography-and-readability) | In progress: first pass on the `claude/readability-pass` branch, in review (not merged); acceptance testing outstanding |
 | 7 | [Sharing screens](#7-sharing-screens) | Not started |
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
 
@@ -715,16 +715,46 @@ Found in the current app (for planning):
   for the wall display), so there is no shared standard to change in one
   place.
 
-First pass (2026-12-02): shared title and detail styles increase the size
-gap between task names and status text, with larger sizes in Garage Mode and
-Wall Display.
-Muted text is brighter across the app. Shared form labels are larger and
-buttons can grow when labels wrap. Navigation and the snowmobile grid have
-more room at tablet widths. Compact rows stack according to the card's
-available width, including when Wall Display shows two cards side by side.
+### Status
 
-Remaining verification includes the signed-in browser suite against local
-Supabase and distance and touch checks on the physical garage display.
+In progress. The first pass is on the `claude/readability-pass` branch, in
+review; it is not merged or deployed.
+
+First pass (2026-12-02):
+
+- Shared `card-title` and `card-detail` styles (`globals.css`): task and
+  card names 18 px bold, 20 px in Garage Mode, 22 px on the Wall Display;
+  status and detail lines 14 px, 15 px and 16 px. Used on the Garage Board
+  (Cards and Compact), the Maintenance Board and inspection items, issues,
+  service history and the service form's task list, the Tasks & packages
+  library, suspension summaries and configurations, and My Snowmobiles
+  cards, in place of sizes set screen by screen.
+- Brighter secondary (muted) text and placeholders across the app; form
+  labels 16 px; buttons grow instead of clipping when a label wraps.
+- Touch targets of at least 44 px for navigation, Sign out, the Garage Mode
+  and Keyboard toggles, the layout buttons and the Maintenance Board's icon
+  buttons, with visible keyboard focus.
+- Compact rows stack by the card's own width (container queries), also
+  when the Wall Display shows two cards side by side; tablets get more room
+  (narrower sidebar, two snowmobile cards per row below 1280 px).
+- Compact as a table: Done, Checked and Replaced labels never wrap; headers,
+  status and short next-due values stay on one line; only long task names
+  wrap (between words). The first version of the pass let the table squeeze
+  these until "Done" broke mid-word; found in review screenshots and fixed.
+- Tests: `e2e/garage-board.spec.ts` checks Cards and Compact, normal and
+  Wall Display, at 320, 768, 1024, 1440 and 1920 px with a long task name:
+  sizes, touch targets, no sideways scrolling, no word split across lines,
+  one-line Done labels, and (as a table) one-line headers, status and next
+  due. `e2e/public.spec.ts` checks the sign-in form on a 320 px phone.
+- No database, storage or cleanup changes; snowmobile photo framing is
+  unchanged (its tests pass).
+
+Outstanding before this item is complete:
+
+1. Review and merge of the branch.
+2. Live acceptance testing in production on desktop, phone and tablet.
+3. On the physical garage display: reading from a distance, and touch use,
+   in Garage Mode and on the Wall Display (Cards and Compact).
 
 ## 7. Sharing screens
 

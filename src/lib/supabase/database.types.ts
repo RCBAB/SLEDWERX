@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "audit_log": {
                   Row: {
-                    "action": string,"actor_id": string | null,"category": string,"changed_fields": (string)[] | null,"garage_id": string | null,"id": number,"library_owner_id": string | null,"new_data": Json | null,"occurred_at": string,"old_data": Json | null,"record_created_by": string | null,"record_id": string,"sled_id": string | null,"table_name": string
+                    "action": string,"actor_id": string | null,"actor_role": string | null,"category": string,"changed_fields": (string)[] | null,"garage_id": string | null,"id": number,"library_owner_id": string | null,"new_data": Json | null,"occurred_at": string,"old_data": Json | null,"record_created_by": string | null,"record_id": string,"sled_id": string | null,"table_name": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "action": string,"actor_id"?: string | null,"category": string,"changed_fields"?: (string)[] | null,"garage_id"?: string | null,"id"?: never,"library_owner_id"?: string | null,"new_data"?: Json | null,"occurred_at"?: string,"old_data"?: Json | null,"record_created_by"?: string | null,"record_id": string,"sled_id"?: string | null,"table_name": string
+                    "action": string,"actor_id"?: string | null,"actor_role"?: string | null,"category": string,"changed_fields"?: (string)[] | null,"garage_id"?: string | null,"id"?: never,"library_owner_id"?: string | null,"new_data"?: Json | null,"occurred_at"?: string,"old_data"?: Json | null,"record_created_by"?: string | null,"record_id": string,"sled_id"?: string | null,"table_name": string
                   }
                   Update: {
-                    "action"?: string,"actor_id"?: string | null,"category"?: string,"changed_fields"?: (string)[] | null,"garage_id"?: string | null,"id"?: never,"library_owner_id"?: string | null,"new_data"?: Json | null,"occurred_at"?: string,"old_data"?: Json | null,"record_created_by"?: string | null,"record_id"?: string,"sled_id"?: string | null,"table_name"?: string
+                    "action"?: string,"actor_id"?: string | null,"actor_role"?: string | null,"category"?: string,"changed_fields"?: (string)[] | null,"garage_id"?: string | null,"id"?: never,"library_owner_id"?: string | null,"new_data"?: Json | null,"occurred_at"?: string,"old_data"?: Json | null,"record_created_by"?: string | null,"record_id"?: string,"sled_id"?: string | null,"table_name"?: string
                   }
                   Relationships: [
                     {

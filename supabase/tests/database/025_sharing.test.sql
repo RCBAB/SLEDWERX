@@ -9,7 +9,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(173);
+select plan(187);
 
 -- ---------------------------------------------------------------------------
 -- Identities
@@ -587,6 +587,46 @@ select lives_ok($$ select public.revoke_sled_share(
 select is(pg_temp.visible_rows('19a00000-0000-0000-0000-000000000001'), 0::bigint, 'after leaving, nothing is readable');
 :as_admin
 update private.sharing_settings set invitations_enabled = true;
+
+-- ---------------------------------------------------------------------------
+-- Permission level at the time of each action (audit_log.actor_role)
+-- ---------------------------------------------------------------------------
+:as_admin
+update public.sleds set notes = 'Changed by the database owner' where id = '19a00000-0000-0000-0000-000000000003';
+select has_column('public', 'audit_log', 'actor_role', 'audit_log records the actor''s permission level');
+select ok((select column_default is null from information_schema.columns
+           where table_schema = 'public' and table_name = 'audit_log' and column_name = 'actor_role'),
+  'no default: history from before Migration 19 is never back-filled (shown as Not recorded)');
+select throws_ok($$ insert into public.audit_log (action, category, table_name, record_id, sled_id, actor_role)
+  values ('insert', 'sled', 'sleds', gen_random_uuid(), '19a00000-0000-0000-0000-000000000001', 'admin') $$,
+  '23514', null, 'only known permission levels can be recorded');
+select is((select count(*)::int from public.audit_log where occurred_at = now() and actor_role is null), 0,
+  'every change made since Migration 19 records a permission level');
+select is((select actor_role from public.audit_log where table_name = 'sleds' and action = 'insert'
+           and record_id = '19a00000-0000-0000-0000-000000000001'), 'owner', 'the owner adding a snowmobile: owner');
+select is((select string_agg(distinct actor_role, ',') from public.audit_log where table_name = 'garage_invitations' and action = 'insert'),
+  'owner', 'the owner inviting people to the garage: owner');
+select is((select actor_role from public.audit_log where table_name = 'garage_members' and action = 'insert'
+           and actor_id = '19000000-0000-0000-0000-000000000002'), 'editor', 'joining a garage as an editor: editor');
+select is((select actor_role from public.audit_log where table_name = 'sleds' and action = 'update'
+           and actor_id = '19000000-0000-0000-0000-000000000002' and 'notes' = any(changed_fields)),
+  'editor', 'a garage editor''s edit stays recorded as editor after the role was lowered to viewer');
+select is((select actor_role from public.audit_log where table_name = 'sled_readings' and action = 'insert'
+           and record_id = '19c00000-0000-0000-0000-000000000001'), 'mechanic', 'a garage mechanic adding a record: mechanic');
+select is((select actor_role from public.audit_log where table_name = 'sled_shares' and action = 'insert'
+           and actor_id = '19000000-0000-0000-0000-000000000006'), 'editor',
+  'garage viewer accepting a snowmobile editor share: the effective role, editor');
+select is((select actor_role from public.audit_log where table_name = 'garage_members' and action = 'update'
+           and actor_id = '19000000-0000-0000-0000-000000000003' and 'revoked_at' = any(changed_fields)),
+  'mechanic', 'a mechanic leaving the garage: the role they held, mechanic');
+select is((select actor_role from public.audit_log where table_name = 'sled_shares' and action = 'update'
+           and actor_id = '19000000-0000-0000-0000-000000000005' and 'revoked_at' = any(changed_fields)),
+  'viewer', 'a shared user leaving a snowmobile: the role they held, viewer');
+select is((select string_agg(distinct actor_role, ',') from public.audit_log where table_name = 'garage_members' and action = 'update'
+           and actor_id = '19000000-0000-0000-0000-000000000001'), 'owner', 'the owner changing roles and removing members: owner');
+select is((select actor_role from public.audit_log where table_name = 'sleds' and action = 'update'
+           and record_id = '19a00000-0000-0000-0000-000000000003' and actor_id is null), 'system',
+  'a change with no signed-in user: system');
 
 -- ---------------------------------------------------------------------------
 -- Limits and guards

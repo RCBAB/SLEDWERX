@@ -854,14 +854,16 @@ Access** screen. Technical reference: [sharing.md](sharing.md).
 ### Status
 
 - **Stage 1 built** (branch `claude/sharing-migration-19`): Migration 19,
-  `025_sharing.test.sql` (173 tests), rollback and its test, CI steps, local
+  `025_sharing.test.sql` (187 tests), rollback and its test, CI steps, local
   seed enabling invitations. All 25 pgTAP files, the rollback chain, lint,
   typecheck and unit tests pass locally. Not applied to production.
-- **Needs a decision before it is built:** recording each contributor's
-  permission level at the time of the action requires a new
-  `audit_log.actor_role` column (see
-  [sharing.md](sharing.md#contributor-history-assessment)); existing history
-  would show "not recorded".
+- **Contributor permission level (approved 2026-12-03, built in Migration
+  19):** `audit_log.actor_role` records each contributor's permission level
+  at the time of the action; history written before Migration 19 shows "Not
+  recorded" and is never inferred (see
+  [sharing.md](sharing.md#contributor-history-assessment)).
+- **Sequence (approved 2026-12-03):** finish Migration 19, then Item 7a
+  (maintenance package templates), then resume Stage 2.
 
 ## 8. Remaining deferred features
 

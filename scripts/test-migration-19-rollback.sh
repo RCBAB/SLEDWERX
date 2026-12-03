@@ -96,6 +96,7 @@ TOKEN_MEMBER="$(as_user "$OWNER" "select token from public.create_garage_invitat
 as_user "$MEMBER" "select public.accept_garage_invitation('$TOKEN_MEMBER');" > /dev/null
 as_user "$OWNER" "select public.create_garage_invitation('$GARAGE', 'rollback19-other@example.com', 'mechanic');" > /dev/null
 check '[[ "$(as_user "$MEMBER" "select private.sled_role('"'$SLED'"');" | tail -1)" == "viewer" ]]' "Migration 19: the garage member can use the snowmobile"
+check '[[ "$(query "select actor_role from public.audit_log where table_name = '\''garage_members'\'' and action = '\''insert'\'' and actor_id = '\''$MEMBER'\''")" == "viewer" ]]' "Migration 19: the audit log records the permission level at the time (viewer joining)"
 BEFORE_SCHEMA="$(fingerprint)"
 DATA_BEFORE="$(sharing_data)"
 
@@ -130,6 +131,8 @@ done
 check 'same_source "$M2" "private.tg_audit()"' "private.tg_audit() is exactly Migration 2's again"
 check '[[ "$(query "select pg_get_function_arguments('\''public.create_sled_invitation(uuid,text,public.sled_share_role,integer)'\''::regprocedure)")" == *"DEFAULT 7"* ]]' \
   "create_sled_invitation's 7-day default is back"
+check '[[ "$(query "select count(*) from information_schema.columns where table_schema = '\''public'\'' and table_name = '\''audit_log'\'' and column_name = '\''actor_role'\''")" == "0" ]]' "audit_log.actor_role is removed"
+check '[[ "$(query "select count(*) from public.audit_log where sled_id = '\''$SLED'\''")" != "0" ]]' "the snowmobile's audit history is kept"
 check '[[ "$(sharing_data)" == "$DATA_BEFORE" ]]' "every snowmobile share, invitation and snowmobile is unchanged"
 check '[[ "$(as_user "$SHARED" "select private.sled_role('"'$SLED'"');" | tail -1)" == "editor" ]]' "the snowmobile share still works"
 check '[[ -z "$(as_user "$MEMBER" "select private.sled_role('"'$SLED'"');" | tail -1)" ]]' "the discarded garage membership grants nothing"
@@ -140,6 +143,12 @@ if reapply; then check '[[ "$(has_m19)" == "1" ]]' "Migration 19 re-applies clea
 check '[[ "$(query "select invitations_enabled from private.sharing_settings")" == "f" ]]' "re-applied: invitations start off"
 check '[[ "$(sharing_data)" == "$DATA_BEFORE" ]]' "re-applying changes no data"
 check '[[ "$(as_user "$SHARED" "select private.sled_role('"'$SLED'"');" | tail -1)" == "editor" ]]' "re-applied: the snowmobile share still works"
+check '[[ "$(query "select count(*) from public.audit_log where actor_role is not null")" == "0" ]]' \
+  "re-applied: history recorded before Migration 19 has no permission level (shown as Not recorded, never inferred)"
+as_user "$SHARED" "update public.sleds set notes = 'Changed by the editor' where id = '$SLED';" > /dev/null
+check '[[ "$(query "select actor_role from public.audit_log where table_name = '\''sleds'\'' and action = '\''update'\'' and actor_id = '\''$SHARED'\''")" == "editor" ]]' \
+  "re-applied: new changes record the permission level (editor)"
+query "update public.sleds set notes = null where id = '$SLED';" > /dev/null
 if rollback; then
   check '[[ "$(fingerprint)" == "$FIRST" ]]' "a second rollback (no garage sharing to discard) leaves exactly the same Migration 18 state"
 else

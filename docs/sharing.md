@@ -138,7 +138,7 @@ Requirement → what the database already supports → what is still needed.
 | Contributor names in maintenance, mileage, suspension and activity history | Every record has `created_by` / `updated_by` (set by the database, unforgeable). `sled_contributors(sled_id)` maps user ids to display names for everyone who can view the snowmobile | Stage 2 screens |
 | Names kept after membership ends | `sled_contributors` reads the audit log (kept until the snowmobile is permanently deleted), not current memberships | A deleted **account** has no profile; show "Former member" |
 | Original creator and later modifiers | `created_by` (creator), `updated_by` (latest change), `audit_log` (every insert and update, with the actor and changed fields) | The audit log is role-limited: viewers cannot read it and mechanics only for their own records. Showing every modifier to all roles needs a names-and-times-only function (no field values), e.g. `record_history(table, id)`; to be designed in Stage 2 |
-| Permission level at the time of the action | **Not stored today.** | **Schema change, needs approval:** add `audit_log.actor_role text` (owner / editor / mechanic / viewer), written by `tg_audit` from `private.sled_role()` at the moment of each change. History recorded before it would show "not recorded". Not part of Migration 19 |
+| Permission level at the time of the action | `audit_log.actor_role` (approved 2026-12-03, Migration 19): owner / editor / mechanic / viewer, or `system` (no signed-in user) / `none` (no access), written by `tg_audit` from the actor's effective role at the moment of each change; later role changes never alter it | History written before Migration 19 has no value (null) and must be shown as **"Not recorded"**, never inferred from current permissions. Stage 2 screens |
 | Never expose member emails to other members | Profiles hold no email. Only the owner overviews return emails; every function open to members returns display names only (tested) | — |
 
 ## Photos after access is revoked
@@ -178,6 +178,8 @@ use, email match and confirmation, letter case, re-invite, resend and new
 link invalidating the old link, expiry, limits, preview); the switch off still
 allowing cancel, role changes, removal and leaving; profile visibility;
 audit scope and token hashes; restore behaviour; leaving keeps records and
-names; the cleanup registry. Rollback:
+names; the permission level recorded with each change (owner, garage roles,
+overlapping access, leaving, accepting, system changes, no back-fill); the
+cleanup registry. Rollback:
 `supabase/rollback/20261204090000_rollback.sql`, tested by
 `scripts/test-migration-19-rollback.sh`.

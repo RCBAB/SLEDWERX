@@ -1062,6 +1062,16 @@ built and tested locally, awaiting the five-step review). Full reference:
   garage, category `sharing` (owner only); `tg_audit` scopes them by
   `garage_id`. `tg_sharing_guard` now lists each table's immutable columns
   explicitly and refuses unknown tables.
+- **Permission level at the time of each change** (approved 2026-12-03).
+  New column `audit_log.actor_role` (`owner`, `editor`, `mechanic`, `viewer`;
+  `system` when no user is signed in; `none` when the actor had no access).
+  `tg_audit` writes it from the actor's effective role at that moment
+  (`private.sled_role()` for snowmobile records, the owner or membership for
+  garage records). Someone leaving or accepting is recorded with the role
+  they held or were given. A later role change never alters earlier rows.
+  The column has no default and is **never back-filled**: history written
+  before Migration 19 stays null and is shown as "Not recorded" rather than
+  inferred. The rollback drops the column.
 - **Cleanup.** Registered as `garage_invitations` (expiry `invitation`) and
   `garage_members` (`share`), with `cleanup_count_deletes` triggers. Deletion
   and retention stay off.

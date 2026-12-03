@@ -5,7 +5,8 @@
 -- MANUAL USE ONLY. Read supabase/rollback/README.md first.
 --
 -- * Removes garage sharing (garage_members, garage_invitations), the sharing
---   switch, the email delivery columns on sled_invitations and every function
+--   switch, the email delivery columns on sled_invitations,
+--   audit_log.actor_role (the recorded permission levels) and every function
 --   Migration 19 added; puts back the previous definitions of the functions it
 --   replaced, copied verbatim from Migrations 1 and 2; removes Migration 19's
 --   cleanup registry rows and migration-history entry. All in ONE transaction.
@@ -403,6 +404,9 @@ alter table public.sled_invitations
   drop column email_sent_at,
   drop column email_failed_at;
 
+-- The recorded permission levels (tg_audit above no longer writes them).
+alter table public.audit_log drop column actor_role;
+
 -- 4. Functions Migration 19 added.
 drop function public.reissue_sled_invitation(uuid);
 drop function public.create_garage_invitation(uuid, text, public.sled_share_role);
@@ -440,6 +444,8 @@ begin
      or exists (select 1 from pg_policies where tablename = 'garages' and policyname like 'Members%')
      or exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'sled_invitations'
                 and column_name in ('email_sent_at', 'email_failed_at'))
+     or exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'audit_log'
+                and column_name = 'actor_role')
      or exists (select 1 from pg_proc where proname in ('member_garage_ids', 'user_sled_share_role', 'sled_contributors',
                 'garage_sharing_overview', 'sled_sharing_overview', 'preview_invitation', 'my_sled_roles'))
      or position('garage_members' in (select prosrc from pg_proc where oid = 'private.sled_role(uuid)'::regprocedure)) > 0

@@ -43,7 +43,12 @@
 --      but the owner.
 --  10. Audit: garage invitations and memberships are audited under their
 --      garage (owner-only 'sharing' category). Tokens are never logged.
---  11. Cleanup registry: the two new tables are registered like their
+--  11. audit_log.actor_role: the permission level the person had at the
+--      moment of each change ('owner', 'editor', 'mechanic', 'viewer'),
+--      'system' for changes with no signed-in user, 'none' if they had no
+--      access. Existing history is NOT back-filled: those rows stay null and
+--      are shown as "Not recorded" (previous permissions are never inferred).
+--  12. Cleanup registry: the two new tables are registered like their
 --      snowmobile counterparts. Cleanup deletion and retention stay OFF.
 --
 -- No existing data is changed. The rollback is
@@ -300,6 +305,15 @@ grant execute on function private.member_garage_ids() to authenticated;
 -- 4. Triggers
 -- -----------------------------------------------------------------------------
 
+-- The actor's permission level at the moment of each audited change. Null on
+-- every row written before Migration 19 ("Not recorded").
+alter table public.audit_log
+  add column actor_role text
+    check (actor_role in ('owner', 'editor', 'mechanic', 'viewer', 'system', 'none'));
+
+comment on column public.audit_log.actor_role is
+  'Migration 19: the actor''s permission level when the change was made (owner, editor, mechanic, viewer; system = no signed-in user; none = no access). Null = not recorded (history written before Migration 19).';
+
 -- Identifying columns of shares, memberships and invitations never change.
 -- Explicit per table; an unknown table is an error, not a default.
 create or replace function private.tg_sharing_guard()
@@ -331,7 +345,8 @@ begin
 end;
 $$;
 
--- Audit: garage invitations and memberships are scoped to their garage.
+-- Audit: garage invitations and memberships are scoped to their garage, and
+-- every row records the actor's permission level at that moment.
 create or replace function private.tg_audit()
 returns trigger
 language plpgsql
@@ -346,6 +361,8 @@ declare
   v_garage_id uuid;
   v_library_owner_id uuid;
   v_changed text[];
+  v_uid uuid := auth.uid();
+  v_role text;
 begin
   if tg_op = 'UPDATE' then
     v_old := to_jsonb(old) - 'token_hash';
@@ -376,13 +393,39 @@ begin
     end if;
   end if;
 
+  -- The actor's permission level at this moment (Migration 19).
+  if v_uid is null then
+    v_role := 'system';
+  elsif v_sled_id is not null then
+    v_role := private.sled_role(v_sled_id);
+    -- Leaving a snowmobile: the share is already revoked, so record the role
+    -- the person held on it.
+    if v_role is null and tg_table_name = 'sled_shares' and (v_row ->> 'user_id')::uuid = v_uid then
+      v_role := coalesce(v_old ->> 'role', v_new ->> 'role');
+    end if;
+  elsif v_garage_id is not null then
+    if exists (select 1 from public.garages g where g.id = v_garage_id and g.owner_id = v_uid) then
+      v_role := 'owner';
+    elsif tg_table_name = 'garage_members' and (v_row ->> 'user_id')::uuid = v_uid then
+      -- Joining or leaving: the member's own role.
+      v_role := coalesce(v_old ->> 'role', v_new ->> 'role');
+    else
+      select m.role::text into v_role
+      from public.garage_members m
+      where m.garage_id = v_garage_id and m.user_id = v_uid and m.revoked_at is null;
+    end if;
+  elsif v_library_owner_id is not null and v_library_owner_id = v_uid then
+    v_role := 'owner';
+  end if;
+  v_role := coalesce(v_role, 'none');
+
   insert into public.audit_log (
     actor_id, action, category, table_name, record_id, record_created_by,
-    garage_id, sled_id, library_owner_id, changed_fields, old_data, new_data
+    garage_id, sled_id, library_owner_id, changed_fields, old_data, new_data, actor_role
   ) values (
-    auth.uid(), lower(tg_op), tg_argv[0], tg_table_name, (v_row ->> 'id')::uuid,
+    v_uid, lower(tg_op), tg_argv[0], tg_table_name, (v_row ->> 'id')::uuid,
     (v_row ->> 'created_by')::uuid, v_garage_id, v_sled_id, v_library_owner_id,
-    v_changed, v_old, v_new
+    v_changed, v_old, v_new, v_role
   );
 
   return null;

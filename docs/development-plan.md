@@ -19,12 +19,19 @@ designed and its open decisions settled before any implementation starts.
 | 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | Complete: Migrations 16 and 17, the interface (#37) and zoom-out to 0.25x (#40) live; live acceptance testing approved by the owner |
 | 5a | [Snowmobile deletion and restoration](#5a-snowmobile-deletion-and-restoration) | Complete: merged (#41) and live; live acceptance testing passed (5 of 5) |
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Complete: merged (#43) and live; live user acceptance testing approved 2026-12-02 |
-| 7 | [Sharing screens](#7-sharing-screens) | Not started |
+| 7 | [Sharing screens](#7-sharing-screens) | **On hold (2026-12-03).** Stage 1 (sharing migration) built and tested on draft PR #50, not merged, not applied; Stage 2 not started |
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
+| 7a | [Maintenance package templates](#7a-maintenance-package-templates) | **Only active priority (2026-12-03).** Requirements, decisions and synchronization approved; [implementation plan](maintenance-packages-plan.md) awaiting approval; not started |
 
-Production context (as of 2026-12-02, after #43):
+Production context (as of 2026-12-03):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
-  Production only). Migrations 1–17 are applied.
+  Production only). Migrations 1–18 are applied.
+- Sharing invitations and email delivery are not available in production
+  (sharing is on hold; nothing from it is applied).
+
+**Active work (2026-12-03):** one active project and one approval at a time.
+Item 7a (maintenance package templates) is the only active priority. Item 7
+(sharing) is on hold.
 - The Migration 8 cleanup runs report-only. Deletion and retention are off and
   are a separate decision; they are not a prerequisite for anything below.
 
@@ -807,7 +814,200 @@ First pass (2026-12-02):
 
 Invite people to a snowmobile, change their role and remove access. The
 roles, permissions and invitation functions already exist in the database;
-the app has no screens for them yet. Not started; after items 3-6.
+the app has no screens for them yet.
+
+**On hold since 2026-12-03** by the owner's decision; Item 7a is the only
+active priority. All work is kept on branch `claude/sharing-migration-19`
+(draft PR #50, unmerged): the sharing migration (garage sharing, effective
+roles, the invitation switch, 30-day invitations, `audit_log.actor_role`),
+its rollback and tests (all six CI checks passed on `de2cbf2`), and the
+drafted Step 1 preflight. It has not been applied to production. Sharing
+invitations, email delivery, cleanup deletion and retention stay off. The
+exact stopping point and the changes required on resume are in
+`docs/on-hold/sharing.md` on that branch.
+
+## 7a. Maintenance package templates
+
+Requested 2026-12-03 from live testing. **Plan and decisions approved
+2026-12-03. The only active priority since 2026-12-03 (sharing is on hold).
+Implementation not started; it begins only after its implementation plan is
+approved.** Implementation plan (Migration 19):
+[maintenance-packages-plan.md](maintenance-packages-plan.md).
+
+Packages become reusable, fully configured maintenance templates: each task in
+a package carries the same schedule settings as adding that task to a
+snowmobile's Maintenance Board; a whole package (or some of its tasks) can be
+applied to one or several snowmobiles in one step; and snowmobiles set up from
+a package can later be **synchronized** with it, optionally and selectively.
+
+### What exists today
+
+| Area | Today |
+|---|---|
+| Library tasks | `maintenance_tasks` (owner library, or one snowmobile's own tasks). Reused across the owner's snowmobiles. |
+| Packages | `maintenance_packages` (name, notes) and `maintenance_package_tasks` (task, position; one row per task per package). Private to the owner; created, renamed, deleted and reordered in the Library. |
+| What a package does | **Complete package** on the Maintenance Board / Garage Board: tick the tasks done and save one service record. A package holds **no schedule settings** and cannot be added to a board. |
+| Board items | `maintenance_plans`: one active item per snowmobile and task (unique index). The Add / Edit schedule form has every setting: what is tracked (replacement, inspection, both); replacement by miles, engine hours, days/months/years, season (season / pre-season / post-season and date), as needed; inspection by miles, engine hours, time, season, **Every Mileage Update**; starting points for each (start tracking now, or known date / miles / hours); paused; notes. Added one task at a time (`addToBoard`). |
+| Records | Service records, checks and readings are separate from board items; removing or changing a board item never changes them. |
+
+### What is missing
+
+1. Schedule settings on package items (none stored today).
+2. Applying a package, or selected tasks, to a board.
+3. Applying to several snowmobiles at once.
+4. Duplicate detection beyond the database refusing a second active item.
+5. Duplicating a package; editing item settings.
+6. Starting points in bulk, with per-task / per-snowmobile overrides.
+7. Knowing which package a board item came from, and synchronizing it with
+   later package changes.
+
+### Approved decisions (2026-12-03)
+
+1. **Owner only.** Creating, editing, duplicating, applying and synchronizing
+   packages is limited to the snowmobile's owner, enforced in the database.
+   Editors of a shared snowmobile keep adding and editing tasks individually.
+2. **Tasks already on the board are skipped by default**, with the option to
+   selectively update their settings (per snowmobile and task).
+3. **Source package and synchronization status** are shown in the
+   **expandable task details** on the Maintenance Board, not on the board
+   itself, to keep it uncluttered.
+4. **Previously deleted tasks** (in Recently Deleted) offer restoration, with
+   three choices: **restore with their previous settings**, **restore with the
+   package settings**, or **skip**.
+5. **Optional synchronization is part of Item 7a** (previously approved), not
+   only a source label for display.
+
+### Design
+
+- **Template settings on package items.** `maintenance_package_tasks` gains
+  the board's *schedule* columns, with exactly the same checks as
+  `maintenance_plans`: tracks, replacement interval (mi / hours / days),
+  season kind and date, as needed, inspection interval (mi / hours / days),
+  inspection season, Every Mileage Update, paused, notes. **Starting points
+  are not stored in the template** (they belong to a snowmobile); they are
+  chosen when applying. An item with no settings stays valid (today's
+  packages keep working as plain checklists, and Complete package is
+  unchanged). Each package item keeps a settings version that increases when
+  its settings change.
+- **One settings form.** The package item editor reuses the board's schedule
+  form and validation, so both always offer the same options (full
+  touchscreen operation; readable from a distance in Garage Mode).
+- **Source link on board items.** `maintenance_plans` gains the source
+  package and package item, the package settings version last applied, and a
+  copy of the package settings as last applied. Comparing them with the
+  item's current settings tells whether the item was **individually
+  customized** afterwards, and comparing versions tells whether the package
+  has changed since (**out of date**). Items added individually have no
+  source. Removing the package keeps the items and shows the source as
+  removed.
+- **Apply.** One database function (planned name
+  `apply_maintenance_package`) creates the board items in **one
+  transaction**: all or nothing, as the signed-in owner, so row-level
+  security, audit and every existing check apply. A **preview** function shows,
+  per snowmobile and task, what will happen before anything is saved.
+- **Several snowmobiles.** Pick snowmobiles (any of the owner's garages); the
+  preview lists each one separately.
+- **Duplicate detection** (per snowmobile, in the preview):
+  - the same task is already on the board → **skip** (default), or **update
+    its settings** when chosen (its starting point and history are kept);
+  - a task with the same name (any letter case) is on the board → flagged,
+    skipped by default;
+  - the task was removed and is in Recently Deleted → **restore with previous
+    settings**, **restore with package settings**, or **skip**.
+- **Starting points.** One choice for everything (start tracking now, or a
+  known date with miles / hours), with overrides per snowmobile and per task.
+  "Start tracking now" uses each snowmobile's own current mileage and hours.
+- **Independent after applying.** Applied items are ordinary board items:
+  editing, pausing or removing them changes only that snowmobile. Package
+  edits never change boards on their own; only an explicit synchronization
+  does.
+- **Duplicate and edit packages.** "Duplicate" copies the package and every
+  item's settings under a new name; editing settings is per item.
+
+### Synchronization (optional, owner only)
+
+Run from the package ("Synchronize snowmobiles") after editing it. Nothing
+changes until the owner confirms the preview.
+
+- **Selection.** Choose individual snowmobiles, and individual tasks on each;
+  only items applied from this package are offered, out-of-date ones
+  preselected.
+- **Preview: existing versus proposed settings,** side by side per snowmobile
+  and task, listing only the settings that would change.
+- **Customized settings warning.** Items whose settings were changed on the
+  snowmobile after the package was applied are flagged, with the customized
+  values shown, and are **not selected by default**; synchronizing them
+  replaces the customization only when the owner selects them.
+- **Preservation.** Synchronization changes schedule settings only. Service
+  records, checks, readings, maintenance history and **starting points** are
+  never changed.
+- **Due statuses are recalculated** from the new settings and the existing
+  history and starting points, as when a schedule is edited today.
+- **Never deletes tasks.** A task removed from the package is reported as "no
+  longer in the package" and left on the board; the owner can remove it
+  individually. A task added to the package is offered as a new item, with
+  the same duplicate and Recently Deleted choices as Apply.
+- **Audit history.** Every change is an ordinary update of the board item, so
+  it is recorded in the audit history (with the actor, the time and the
+  changed fields), and the item's synchronization fields record the package
+  version applied. (Permission levels in the audit history arrive with
+  sharing; package actions are owner only.)
+- One transaction: all selected changes are saved, or none are.
+
+### Preservation (apply and synchronize)
+
+Applying only inserts new board items, restores chosen Recently Deleted items,
+or, when chosen, updates settings of matching items. Neither action changes or
+removes service records, checks, readings, other board items or starting
+points. No existing package or board item is rewritten by the migration;
+existing board items start with no source.
+
+### Priority and migration numbering (2026-12-03)
+
+Item 7a is the only active priority; sharing (Item 7) is on hold with its
+migration unapplied. Assessment of the changed order:
+
+- **Number and timestamp.** Item 7a's migration becomes **Migration 19**,
+  with a timestamp later than `20261204090000` (the version the paused sharing
+  migration uses on its branch). That version is never reused. On resume,
+  sharing is re-dated after Item 7a's migration and becomes Migration 20
+  (steps in `docs/on-hold/sharing.md` on the sharing branch).
+- **No dependency on sharing.** Item 7a needs only Migrations 1–18: packages,
+  package tasks, board items and their audit and cleanup registration already
+  exist. Apply, preview and synchronize are owner only, enforced with the
+  existing owner checks and row-level security.
+- **Avoid sharing's footprint** so the paused work rebases cleanly. Do not
+  replace `private.shared_sled_ids`, `private.sled_role`,
+  `private.connected_user_ids`, `private.tg_sharing_guard`,
+  `private.tg_sleds_guard`, `private.tg_audit`, `create_sled_invitation` or
+  `accept_sled_invitation`. Leave cleanup registry sort orders 32 and 33
+  free. If Item 7a must change one of them, the sharing migration and its
+  rollback are rebuilt on top of it at resume.
+- **Test file number.** Item 7a uses `025_*.test.sql`; sharing's test file is
+  renumbered at resume.
+- **Known test defect on `main`.** `012_cleanup_dashboard.test.sql` picks the
+  "latest" cleanup run by text order, so it fails when run ids cross
+  999 → 1000. More tests can trigger it. The test-only fix (`max(id)`, not
+  weakened) is on the sharing branch; it should come to `main` with Item 7a
+  (to be confirmed in the implementation plan).
+- **`audit_log.actor_role`** stays with sharing. Package actions recorded
+  before it shows "Not recorded", like all earlier history.
+- **Generated types** (`database.types.ts`) are regenerated by each branch;
+  at resume the sharing branch merges `main` and regenerates.
+
+- **Migration 19** (database): template columns and settings version, source
+  and synchronization fields on board items, apply / preview / synchronize /
+  duplicate / restore functions (owner only), tests (settings parity with
+  board items, all-or-nothing apply and synchronize, duplicates, Recently
+  Deleted choices, multiple snowmobiles, starting points, customized-settings
+  detection, due status recalculation, no deletions, audit entries,
+  permissions, preservation of records), rollback; five-step production
+  process.
+- **Interface PR**: package item settings, Apply package (preview, snowmobile
+  selection, starting points, duplicate and Recently Deleted choices),
+  Synchronize (selection, side-by-side preview, customization warnings),
+  Duplicate package, source and sync status in expandable task details;
+  desktop, mobile, tablet and Garage Mode.
 
 ## 8. Remaining deferred features
 

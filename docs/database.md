@@ -1027,6 +1027,83 @@ Board and the Garage Board, Compact, the Wall Display and Garage Mode);
 rollback `supabase/rollback/20261203090000_rollback.sql` and
 `scripts/test-migration-18-rollback.sh`.
 
+## Maintenance package templates (Migration 19)
+
+`20261205090000_maintenance_package_templates.sql`, **not applied to
+production** (Item 7a, PR A; awaiting the five-step process). Plan:
+[maintenance-packages-plan.md](maintenance-packages-plan.md). The paused
+sharing migration (`20261204090000`, draft PR #50) is not part of it.
+
+- **Template settings.** `maintenance_package_tasks` gains the board's 15
+  schedule columns (`tracks`, the replacement and inspection intervals,
+  seasons and kinds, `replace_as_needed`, `inspect_each_reading`). Their
+  types, defaults and check constraints are identical to
+  `maintenance_plans`; a test compares every check definition, so the two
+  cannot drift apart. Starting points, `paused` and `notes` are not template
+  settings. `settings_updated_at` is set by a trigger. At most 200 active
+  tasks per package.
+- **Package link on board items.** `maintenance_plans.source_package_id`,
+  `source_package_task_id`, `source_settings` (the template as last applied
+  or synchronized) and `source_synced_at`. Only the package functions can
+  write them (`package_link_guard` refuses signed-in users and visitors).
+  Plain ids without foreign keys: deleting or purging a package never changes
+  a board item ("Package removed"). Customized = the item's settings differ
+  from `source_settings`; out of date = the package task's settings differ
+  from it.
+- **Functions** (owner only; `security definer` with explicit checks: the
+  signed-in user owns the package and every snowmobile, none in Recently
+  Deleted; at most 50 snowmobiles and 200 tasks per call):
+  - `preview_package_application(package, sleds[], tasks[]?)`: per snowmobile
+    and task, the outcome (`new`, `on_board`, `recently_deleted`,
+    `same_name`), the proposed settings, the existing or deleted item's
+    settings and version, the same-name task.
+  - `apply_maintenance_package(package, choices)`: `add` (with starting
+    points: known / start tracking now / unknown, per choice),
+    `update` (settings only), `restore_previous`, `restore_package`, `skip`.
+  - `preview_package_sync(package, sleds[]?)`: linked items (`in_sync`,
+    `out_of_date`, `not_in_package`, customized) and additions (package tasks
+    not on that snowmobile from this package, flagged `newly_added` when
+    added since its last synchronization) with the same duplicate outcomes.
+  - `sync_maintenance_package(package, choices)`: `sync` plus every apply
+    action.
+  - `duplicate_maintenance_package(package, name)`,
+    `copy_board_to_package(package, sled, plans[])`, and
+    `package_link_status(sled)` (security invoker; package names and states
+    for the owner only).
+- **All or nothing; stale previews refused.** Each call is one transaction.
+  A choice carries the board item's version and the package task's version
+  from the preview; if either changed (another device, an editor, a package
+  edit) the whole request is refused with `PT409` (`preview_stale`) and
+  nothing is saved. A unique-index race is reported the same way.
+- **Preserved.** Updating or synchronizing changes schedule settings only:
+  starting points, pause, notes, service records, checks, readings and
+  history stay. Nothing is ever deleted. Due status is calculated by
+  `maintenance_board` (unchanged), so it follows new settings at once.
+  Every insert and update runs the existing triggers, so the audit history
+  records each change (actor and changed fields).
+- **Unchanged.** `save_maintenance_entry` (Complete Package),
+  `maintenance_board`, `tg_audit`, the cleanup registry (no new tables) and
+  every function the paused sharing work replaces.
+- **Existing data.** Not rewritten: existing package tasks start unscheduled
+  (tracks replacement) and existing board items have no package link.
+- **Client note (PR B).** In a multi-row insert through `supabase-js`, a
+  column missing from some rows is sent as null, not its default; send every
+  template column (as the smoke test does).
+
+Also fixed (test only): `012_cleanup_dashboard.test.sql` picked the "latest"
+cleanup run by text order, so it failed once run ids crossed 999 → 1000. It
+now uses `max(id)`; the test is otherwise unchanged.
+
+Tests: `025_maintenance_package_templates.test.sql` (schema parity, package
+configuration and limits, preview, all-or-nothing, apply to several
+snowmobiles with bulk starting points and overrides, duplicates, stale
+previews, permissions for every role, synchronization including customized
+items and newly added tasks, duplicate and copy, Complete Package, removed and
+purged packages, cleanup); `scripts/db-api-smoke-test.mjs` (apply and
+synchronize through `supabase-js`); rollback
+`supabase/rollback/20261205090000_rollback.sql` and
+`scripts/test-migration-19-rollback.sh`.
+
 ## Migration 8: cleanup (built; see cleanup.md)
 
 The Recently Deleted & storage cleanup is described in [cleanup.md](cleanup.md)
@@ -1078,7 +1155,7 @@ Supabase stack:
   detection through the REST API with `supabase-js`
 - `scripts/test-cleanup-concurrency.sh`, which checks the Migration 8
   cleanup's locking with two real database sessions
-- the rollback tests, newest first: 8, 7, 6, 5, 4, 3, 2, 1. After each rollback, the
+- the rollback tests, newest first: 19, 18, 17, … 2, 1. After each rollback, the
   tests of the remaining migrations run again on the result
 
 CI never connects to the live project.

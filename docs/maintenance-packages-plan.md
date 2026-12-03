@@ -1,7 +1,16 @@
 # Maintenance package templates: implementation plan (Item 7a, Migration 19)
 
-**Status: proposed 2026-12-03, awaiting approval. Nothing is implemented and
-no database change is applied.** Sharing (Item 7) stays on hold.
+**Status: approved 2026-12-03, including the five decisions in §9 and the
+synchronization additions requirement below. PR A (Migration 19, database
+only) is in progress; it is not applied to production and no interface work
+has started.** Sharing (Item 7) stays on hold.
+
+**Added at approval:** synchronization must identify tasks newly added to the
+package and offer to add them to the selected snowmobiles, with the same
+starting point options and duplicate prevention as Apply (§5). Package
+creation and editing (PR B) must use the same schedule settings and
+validation as the individual Maintenance Board task form; the database
+enforces this with identical check constraints (§2.1).
 
 The goal: configure a maintenance package once, even one with 30 or more
 tasks, and apply it to one or several snowmobiles' Maintenance Boards in one
@@ -74,8 +83,8 @@ changes.
 
 | Column | Meaning |
 |---|---|
-| `source_package_id uuid` → `maintenance_packages` (on delete set null) | The package this item was applied or restored from |
-| `source_package_task_id uuid` → `maintenance_package_tasks` (on delete set null) | The package item |
+| `source_package_id uuid` | The package this item was applied or restored from |
+| `source_package_task_id uuid` | The package item |
 | `source_settings jsonb` | The template settings as last applied or synchronized (the schedule columns in §2.1) |
 | `source_synced_at timestamptz` | When they were last applied or synchronized |
 
@@ -91,6 +100,9 @@ changes.
   trigger refuses changes made directly by signed-in users. An ordinary
   schedule edit keeps them, which is how customization is detected.
 - Items added one at a time, and all existing items, have no source.
+- **As built: no foreign keys.** The two ids are plain values, so deleting or
+  purging a package or package item never changes or blocks a board item;
+  the link then reads "Package removed" or "No longer in package".
 
 ### 2.3 Functions (all owner only)
 
@@ -112,9 +124,16 @@ function runs in a single transaction: everything is saved or nothing is.**
 | `copy_board_to_package(package, sled_id, plan_ids[])` | Creates or updates package items from a configured board's settings, without starting points (§3.2) |
 
 - **Stale previews are refused.** Each choice carries the board item id and
-  version it was based on, so a change made in between (on another device, or
-  by an editor) refuses the whole request with "The board changed since the
-  preview. Review it again." Nothing is saved.
+  version, and the package item's version, it was based on, so a change made
+  in between (on another device, by an editor, or to the package itself)
+  refuses the whole request with "The board or the package changed since the
+  preview. Review it again." (`PT409`, hint `preview_stale`). Nothing is
+  saved.
+- **As built (PR A):** also `package_link_status(sled_id)` (source and sync
+  status for task details; package names for the owner only). Each preview
+  row returns `item_version`; `preview_package_sync` rows have `kind`
+  (`linked` or `addition`), `status` and `newly_added` (the package task was
+  added after that snowmobile's last synchronization).
 - **Limits per call:** 50 snowmobiles and 200 tasks. Larger requests are
   refused before anything is written.
 
@@ -240,7 +259,9 @@ Nothing changes until the preview is confirmed.
   - tasks removed from the package are listed as "No longer in package" and
     left on the board, where the owner can remove them individually;
   - tasks added to the package are offered as additions, with the same
-    starting point, duplicate and Recently Deleted choices as Apply.
+    starting point, duplicate and Recently Deleted choices as Apply; tasks
+    added since the snowmobile's last synchronization are marked "New in
+    package" (approved requirement).
 - **Audit history:** every change is an ordinary update or insert of a board
   item, so the audit log records the actor, the time and the changed fields.
   Permission levels arrive with sharing, so these entries will show "Not
@@ -387,8 +408,8 @@ change any.
 
 ## 10. Delivery (one approval at a time)
 
-1. **This plan.**
-2. **PR A, Migration 19 (database only):**
+1. **This plan.** Approved 2026-12-03.
+2. **PR A, Migration 19 (database only):** in progress.
    - the migration, its tests, rollback and rollback test;
    - the CI steps and regenerated types;
    - the test 012 fix and docs.

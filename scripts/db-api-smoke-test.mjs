@@ -266,6 +266,91 @@ check(accepted.data === sledId, "the invited user can accept", accepted.error);
   check(Boolean(viewerSave.error), "viewers cannot save entries through the function", viewerSave.error);
 }
 
+// Maintenance package templates (Migration 19): configure, preview, apply,
+// synchronize; owner only; stale previews refused.
+{
+  const tasks = await alex.client
+    .from("maintenance_tasks")
+    .insert([{ name: `Pkg oil ${run}` }, { name: `Pkg belt ${run}` }])
+    .select("id, name");
+  check(!tasks.error && tasks.data?.length === 2, "owner adds library tasks for a package", tasks.error);
+  const pkg = await alex.client.from("maintenance_packages").insert({ name: `Pre-season ${run}` }).select("id").single();
+  check(!pkg.error, "owner creates a package", pkg.error);
+  const items = await alex.client
+    .from("maintenance_package_tasks")
+    .insert(
+      tasks.data.map((t, i) => ({
+        package_id: pkg.data.id,
+        owner_id: alex.id,
+        task_id: t.id,
+        position: i,
+        // Every row lists the same columns: in a multi-row insert, a missing
+        // column is sent as null, not as its default.
+        ...(i === 0
+          ? { tracks: "replacement", interval_mi: 1000, interval_days: 365, inspect_each_reading: false }
+          : { tracks: "inspection", interval_mi: null, interval_days: null, inspect_each_reading: true }),
+      })),
+    )
+    .select("id");
+  check(!items.error && items.data?.length === 2, "package tasks carry the board's schedule settings", items.error);
+
+  const preview = await alex.client.rpc("preview_package_application", { p_package_id: pkg.data.id, p_sled_ids: [sledId] });
+  check(
+    !preview.error && preview.data?.length === 2 && preview.data.every((r) => r.outcome === "new"),
+    "the preview lists every task as new",
+    preview.error ?? preview.data,
+  );
+  const start = { replace: { kind: "tracking", on: "2026-08-01", mi: 0 }, inspect: { kind: "tracking", on: "2026-08-01", mi: 0 } };
+  const choices = preview.data.map((r) => ({
+    sled_id: r.sled_id,
+    package_task_id: r.package_task_id,
+    item_version: r.item_version,
+    action: "add",
+    start,
+  }));
+  const viewerPreview = await blake.client.rpc("preview_package_application", { p_package_id: pkg.data.id, p_sled_ids: [sledId] });
+  check(Boolean(viewerPreview.error), "a shared viewer cannot preview the owner's package", viewerPreview.error);
+  const applied = await alex.client.rpc("apply_maintenance_package", { p_package_id: pkg.data.id, p_choices: choices });
+  check(!applied.error && applied.data?.[0]?.added === 2, "the owner applies the package in one step", applied.error);
+  const plan = await alex.client
+    .from("maintenance_plans")
+    .select("id, version, interval_mi, interval_days, last_done_mi, replace_baseline_kind")
+    .eq("sled_id", sledId)
+    .eq("task_id", tasks.data[0].id)
+    .is("deleted_at", null)
+    .single();
+  check(
+    plan.data?.interval_mi === 1000 && plan.data?.interval_days === 365 && plan.data?.replace_baseline_kind === "tracking",
+    "the board item has the package settings and starting point",
+    plan.error ?? plan.data,
+  );
+  const again = await alex.client.rpc("apply_maintenance_package", { p_package_id: pkg.data.id, p_choices: choices });
+  check(again.error?.code === "PT409", "applying the same preview twice is refused (already on the board)", again.error);
+  const link = await alex.client.rpc("package_link_status", { p_sled_id: sledId });
+  check(link.data?.length === 2 && link.data.every((r) => r.link_status === "in_package" && !r.customized), "task details show the package link", link.error);
+  const direct = await alex.client.from("maintenance_plans").update({ source_settings: {}, version: plan.data.version }).eq("id", plan.data.id);
+  check(direct.error?.code === "42501", "package links cannot be written directly", direct.error);
+
+  const edited = await alex.client.from("maintenance_package_tasks").update({ interval_mi: 1500 }).eq("id", items.data[0].id);
+  check(!edited.error, "the owner edits the package", edited.error);
+  const syncPreview = await alex.client.rpc("preview_package_sync", { p_package_id: pkg.data.id });
+  const outOfDate = syncPreview.data?.filter((r) => r.kind === "linked" && r.status === "out_of_date") ?? [];
+  check(outOfDate.length === 1 && outOfDate[0].proposed_settings.interval_mi === 1500, "synchronization finds the changed task", syncPreview.error);
+  const syncChoices = outOfDate.map((r) => ({
+    sled_id: r.sled_id,
+    action: "sync",
+    plan_id: r.plan_id,
+    plan_version: r.plan_version,
+    item_version: r.item_version,
+  }));
+  const synced = await alex.client.rpc("sync_maintenance_package", { p_package_id: pkg.data.id, p_choices: syncChoices });
+  check(!synced.error && synced.data?.[0]?.updated === 1, "the owner synchronizes it", synced.error);
+  const after = await alex.client.from("maintenance_plans").select("interval_mi, last_done_mi").eq("id", plan.data.id).single();
+  check(after.data?.interval_mi === 1500 && after.data?.last_done_mi === plan.data.last_done_mi, "new settings, same starting point", after.data);
+  const stale = await alex.client.rpc("sync_maintenance_package", { p_package_id: pkg.data.id, p_choices: syncChoices });
+  check(stale.error?.code === "PT409", "a stale synchronization is refused", stale.error);
+}
+
 // Revocation
 {
   const share = await alex.client.from("sled_shares").select("id").eq("sled_id", sledId).single();

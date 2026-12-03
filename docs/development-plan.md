@@ -21,7 +21,7 @@ designed and its open decisions settled before any implementation starts.
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Complete: merged (#43) and live; live user acceptance testing approved 2026-12-02 |
 | 7 | [Sharing screens](#7-sharing-screens) | **On hold (2026-12-03).** Stage 1 (sharing migration) built and tested on draft PR #50, not merged, not applied; Stage 2 not started |
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
-| 7a | [Maintenance package templates](#7a-maintenance-package-templates) | **Only active priority (2026-12-03).** Requirements, decisions and synchronization approved; [implementation plan](maintenance-packages-plan.md) awaiting approval; not started |
+| 7a | [Maintenance package templates](#7a-maintenance-package-templates) | **Only active priority (2026-12-03).** Requirements, decisions, synchronization and the [implementation plan](maintenance-packages-plan.md) approved; PR A (Migration 19, database) in progress, not applied; interface (PR B) not started |
 
 Production context (as of 2026-12-03):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,

@@ -21,7 +21,7 @@ designed and its open decisions settled before any implementation starts.
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Complete: merged (#43) and live; live user acceptance testing approved 2026-12-02 |
 | 7 | [Sharing screens](#7-sharing-screens) | **On hold (2026-12-03).** Stage 1 (sharing migration) built and tested on draft PR #50, not merged, not applied; Stage 2 not started |
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
-| 7a | [Maintenance package templates](#7a-maintenance-package-templates) | **Only active priority (2026-12-03).** Requirements, decisions and synchronization approved; implementation plan awaiting approval; not started |
+| 7a | [Maintenance package templates](#7a-maintenance-package-templates) | **Only active priority (2026-12-03).** Requirements, decisions and synchronization approved; [implementation plan](maintenance-packages-plan.md) awaiting approval; not started |
 
 Production context (as of 2026-12-03):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
@@ -831,7 +831,8 @@ exact stopping point and the changes required on resume are in
 Requested 2026-12-03 from live testing. **Plan and decisions approved
 2026-12-03. The only active priority since 2026-12-03 (sharing is on hold).
 Implementation not started; it begins only after its implementation plan is
-approved.**
+approved.** Implementation plan (Migration 19):
+[maintenance-packages-plan.md](maintenance-packages-plan.md).
 
 Packages become reusable, fully configured maintenance templates: each task in
 a package carries the same schedule settings as adding that task to a

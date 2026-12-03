@@ -19,7 +19,7 @@ designed and its open decisions settled before any implementation starts.
 | 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | Complete: Migrations 16 and 17, the interface (#37) and zoom-out to 0.25x (#40) live; live acceptance testing approved by the owner |
 | 5a | [Snowmobile deletion and restoration](#5a-snowmobile-deletion-and-restoration) | Complete: merged (#41) and live; live acceptance testing passed (5 of 5) |
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Complete: merged (#43) and live; live user acceptance testing approved 2026-12-02 |
-| 7 | [Sharing screens](#7-sharing-screens) | Stage 1 (Migration 19, database) built and tested; awaiting production review. Stage 2 (screens) not started |
+| 7 | [Sharing screens](#7-sharing-screens) | **On hold (2026-12-03).** Stage 1 built and tested on draft PR #50, not applied; Stage 2 not started. Stopping point: [on-hold/sharing.md](on-hold/sharing.md) |
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
 
 Production context (as of 2026-12-03):
@@ -862,8 +862,9 @@ Access** screen. Technical reference: [sharing.md](sharing.md).
   at the time of the action; history written before Migration 19 shows "Not
   recorded" and is never inferred (see
   [sharing.md](sharing.md#contributor-history-assessment)).
-- **Sequence (approved 2026-12-03):** finish Migration 19, then Item 7a
-  (maintenance package templates), then resume Stage 2.
+- **On hold (2026-12-03):** the owner paused all sharing work; Item 7a is
+  the only active priority. Stopping point and resume steps:
+  [on-hold/sharing.md](on-hold/sharing.md).
 
 ## 8. Remaining deferred features
 

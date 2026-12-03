@@ -6,8 +6,10 @@ known limitations. Database objects are in Migration 19
 (`supabase/migrations/20261204090000_sharing.sql`); Migration 1 created
 individual snowmobile sharing.
 
-**Status:** Stage 1 (database, Migration 19) built and tested locally; not
-applied to production. Stage 2 (Sharing & Access screens, invitation email)
+**Status: ON HOLD since 2026-12-03** (Item 7a became the only active
+priority). The stopping point and the changes required on resume are in
+[on-hold/sharing.md](on-hold/sharing.md). Stage 1 (database, Migration 19)
+built and tested; not applied to production. Stage 2 (Sharing & Access screens, invitation email)
 not started. Sharing invitations are **off in production** until activation
 is approved (see [Activation](#activation)).
 

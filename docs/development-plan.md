@@ -19,13 +19,19 @@ designed and its open decisions settled before any implementation starts.
 | 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | Complete: Migrations 16 and 17, the interface (#37) and zoom-out to 0.25x (#40) live; live acceptance testing approved by the owner |
 | 5a | [Snowmobile deletion and restoration](#5a-snowmobile-deletion-and-restoration) | Complete: merged (#41) and live; live acceptance testing passed (5 of 5) |
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Complete: merged (#43) and live; live user acceptance testing approved 2026-12-02 |
-| 7 | [Sharing screens](#7-sharing-screens) | Not started |
+| 7 | [Sharing screens](#7-sharing-screens) | **On hold (2026-12-03).** Stage 1 (sharing migration) built and tested on draft PR #50, not merged, not applied; Stage 2 not started |
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
-| 7a | [Maintenance package templates](#7a-maintenance-package-templates) | Plan, decisions and synchronization approved 2026-12-03; not started. Sequence: after Migration 19, before Sharing Stage 2 |
+| 7a | [Maintenance package templates](#7a-maintenance-package-templates) | **Only active priority (2026-12-03).** Requirements, decisions and synchronization approved; implementation plan awaiting approval; not started |
 
-Production context (as of 2026-12-02, after #43):
+Production context (as of 2026-12-03):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
-  Production only). Migrations 1–17 are applied.
+  Production only). Migrations 1–18 are applied.
+- Sharing invitations and email delivery are not available in production
+  (sharing is on hold; nothing from it is applied).
+
+**Active work (2026-12-03):** one active project and one approval at a time.
+Item 7a (maintenance package templates) is the only active priority. Item 7
+(sharing) is on hold.
 - The Migration 8 cleanup runs report-only. Deletion and retention are off and
   are a separate decision; they are not a prerequisite for anything below.
 
@@ -808,13 +814,24 @@ First pass (2026-12-02):
 
 Invite people to a snowmobile, change their role and remove access. The
 roles, permissions and invitation functions already exist in the database;
-the app has no screens for them yet. Not started; after items 3-6.
+the app has no screens for them yet.
+
+**On hold since 2026-12-03** by the owner's decision; Item 7a is the only
+active priority. All work is kept on branch `claude/sharing-migration-19`
+(draft PR #50, unmerged): the sharing migration (garage sharing, effective
+roles, the invitation switch, 30-day invitations, `audit_log.actor_role`),
+its rollback and tests (all six CI checks passed on `de2cbf2`), and the
+drafted Step 1 preflight. It has not been applied to production. Sharing
+invitations, email delivery, cleanup deletion and retention stay off. The
+exact stopping point and the changes required on resume are in
+`docs/on-hold/sharing.md` on that branch.
 
 ## 7a. Maintenance package templates
 
 Requested 2026-12-03 from live testing. **Plan and decisions approved
-2026-12-03; implementation not started** (it begins after Migration 19 is
-finished). It does not change Migration 19 or its scope.
+2026-12-03. The only active priority since 2026-12-03 (sharing is on hold).
+Implementation not started; it begins only after its implementation plan is
+approved.**
 
 Packages become reusable, fully configured maintenance templates: each task in
 a package carries the same schedule settings as adding that task to a
@@ -930,9 +947,10 @@ changes until the owner confirms the preview.
   individually. A task added to the package is offered as a new item, with
   the same duplicate and Recently Deleted choices as Apply.
 - **Audit history.** Every change is an ordinary update of the board item, so
-  it is recorded in the audit history (with the actor and, from Migration 19,
-  their permission level), and the item's synchronization fields record the
-  package version applied.
+  it is recorded in the audit history (with the actor, the time and the
+  changed fields), and the item's synchronization fields record the package
+  version applied. (Permission levels in the audit history arrive with
+  sharing; package actions are owner only.)
 - One transaction: all selected changes are saved, or none are.
 
 ### Preservation (apply and synchronize)
@@ -943,20 +961,40 @@ removes service records, checks, readings, other board items or starting
 points. No existing package or board item is rewritten by the migration;
 existing board items start with no source.
 
-### Sequence (approved 2026-12-03)
+### Priority and migration numbering (2026-12-03)
 
-1. **Finish Migration 19** (Item 7, Stage 1) through the five-step production
-   process.
-2. **Item 7a, maintenance package templates.**
-3. **Resume Sharing Stage 2.**
+Item 7a is the only active priority; sharing (Item 7) is on hold with its
+migration unapplied. Assessment of the changed order:
 
-Item 7a reduces setup time found in live testing, is independent of email and
-the pending domain, and sharing stays off in production meanwhile. Building it
-after Migration 19 means its migration (Migration 20) is written on top of the
-final sharing model, tested with garage members, and its synchronization
-changes are recorded with `audit_log.actor_role`.
+- **Number and timestamp.** Item 7a's migration becomes **Migration 19**,
+  with a timestamp later than `20261204090000` (the version the paused sharing
+  migration uses on its branch). That version is never reused. On resume,
+  sharing is re-dated after Item 7a's migration and becomes Migration 20
+  (steps in `docs/on-hold/sharing.md` on the sharing branch).
+- **No dependency on sharing.** Item 7a needs only Migrations 1–18: packages,
+  package tasks, board items and their audit and cleanup registration already
+  exist. Apply, preview and synchronize are owner only, enforced with the
+  existing owner checks and row-level security.
+- **Avoid sharing's footprint** so the paused work rebases cleanly. Do not
+  replace `private.shared_sled_ids`, `private.sled_role`,
+  `private.connected_user_ids`, `private.tg_sharing_guard`,
+  `private.tg_sleds_guard`, `private.tg_audit`, `create_sled_invitation` or
+  `accept_sled_invitation`. Leave cleanup registry sort orders 32 and 33
+  free. If Item 7a must change one of them, the sharing migration and its
+  rollback are rebuilt on top of it at resume.
+- **Test file number.** Item 7a uses `025_*.test.sql`; sharing's test file is
+  renumbered at resume.
+- **Known test defect on `main`.** `012_cleanup_dashboard.test.sql` picks the
+  "latest" cleanup run by text order, so it fails when run ids cross
+  999 → 1000. More tests can trigger it. The test-only fix (`max(id)`, not
+  weakened) is on the sharing branch; it should come to `main` with Item 7a
+  (to be confirmed in the implementation plan).
+- **`audit_log.actor_role`** stays with sharing. Package actions recorded
+  before it shows "Not recorded", like all earlier history.
+- **Generated types** (`database.types.ts`) are regenerated by each branch;
+  at resume the sharing branch merges `main` and regenerates.
 
-- **Migration 20** (database): template columns and settings version, source
+- **Migration 19** (database): template columns and settings version, source
   and synchronization fields on board items, apply / preview / synchronize /
   duplicate / restore functions (owner only), tests (settings parity with
   board items, all-or-nothing apply and synchronize, duplicates, Recently

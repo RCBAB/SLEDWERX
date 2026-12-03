@@ -19,12 +19,12 @@ designed and its open decisions settled before any implementation starts.
 | 5 | [Snowmobile card photo positioning](#5-snowmobile-card-photo-positioning) | Complete: Migrations 16 and 17, the interface (#37) and zoom-out to 0.25x (#40) live; live acceptance testing approved by the owner |
 | 5a | [Snowmobile deletion and restoration](#5a-snowmobile-deletion-and-restoration) | Complete: merged (#41) and live; live acceptance testing passed (5 of 5) |
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Complete: merged (#43) and live; live user acceptance testing approved 2026-12-02 |
-| 7 | [Sharing screens](#7-sharing-screens) | Not started |
+| 7 | [Sharing screens](#7-sharing-screens) | Stage 1 (Migration 19, database) built and tested; awaiting production review. Stage 2 (screens) not started |
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
 
-Production context (as of 2026-12-02, after #43):
+Production context (as of 2026-12-03):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
-  Production only). Migrations 1–17 are applied.
+  Production only). Migrations 1–18 are applied; Migration 19 is not.
 - The Migration 8 cleanup runs report-only. Deletion and retention are off and
   are a separate decision; they are not a prerequisite for anything below.
 
@@ -805,9 +805,63 @@ First pass (2026-12-02):
 
 ## 7. Sharing screens
 
-Invite people to a snowmobile, change their role and remove access. The
-roles, permissions and invitation functions already exist in the database;
-the app has no screens for them yet. Not started; after items 3-6.
+Share a whole garage or an individual snowmobile, with Editor, Mechanic or
+Viewer access; manage people and invitations on a dedicated **Sharing &
+Access** screen. Technical reference: [sharing.md](sharing.md).
+
+### Approved requirements (2026-12-02 / 12-03)
+
+- Both **garage sharing** and **individual snowmobile sharing**, each with
+  management screens; Editor, Mechanic and Viewer for both. The screens
+  clearly distinguish the two, show the effective role when someone has both,
+  and warn when removing one leaves access through the other.
+- Only the owner can add, delete, restore or transfer entire snowmobiles, and
+  only the owner manages membership and invitations (not in Garage Mode).
+  The invite form explains each role, including that Editors cannot add,
+  delete, restore or transfer snowmobiles.
+- Members can leave voluntarily; their contributions and records remain.
+- Restoring a snowmobile: garage members regain access automatically;
+  individual shares stay suspended until the owner reactivates them; only the
+  owner can open snowmobiles in Recently Deleted.
+- Invitations: direct email first (Resend), with resend and copy-a-new-link
+  as backups; 30-day expiry, restarted (and the old link invalidated) by
+  resending; single use; accepted only by a signed-in, verified account with
+  the invited email. Generating a new link warns that the emailed link stops
+  working. Tokens never appear in logs or analytics.
+- Member list: name, email (owner only), role, status, date joined; change
+  role, remove, resend, cancel.
+- Contributor names in maintenance, mileage, suspension and activity
+  history, kept after membership ends, identifying the creator and later
+  modifiers; emails are never shown to other members.
+- Domain, app URL and sender address configurable (sledwerx.com pending; it
+  must not delay development). Production email and sharing stay off until
+  activation is approved. Disabling invitations never blocks revoking,
+  cancelling, reducing roles or leaving.
+- Readable on desktop, mobile and tablet; permissions enforced in the
+  database.
+
+### Plan
+
+- **Stage 1 — Migration 19 (database).** Garage sharing tables, effective
+  roles, the invitation switch, 30-day invitations, resend / new link, owner
+  overviews, contributor names, cleanup registration. Five-step production
+  process; not applied without approval.
+- **Stage 2 — Screens and email** (after Stage 1 is applied and approved):
+  Sharing & Access navigation, garage and snowmobile access screens, invite
+  form, invitation page, Resend integration behind configuration, contributor
+  names in history; the app reads roles through `my_sled_roles()`.
+
+### Status
+
+- **Stage 1 built** (branch `claude/sharing-migration-19`): Migration 19,
+  `025_sharing.test.sql` (173 tests), rollback and its test, CI steps, local
+  seed enabling invitations. All 25 pgTAP files, the rollback chain, lint,
+  typecheck and unit tests pass locally. Not applied to production.
+- **Needs a decision before it is built:** recording each contributor's
+  permission level at the time of the action requires a new
+  `audit_log.actor_role` column (see
+  [sharing.md](sharing.md#contributor-history-assessment)); existing history
+  would show "not recorded".
 
 ## 8. Remaining deferred features
 

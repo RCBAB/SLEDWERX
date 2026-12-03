@@ -29,11 +29,16 @@ the helpers created in stage 1.
 ## Ownership model
 
 - Each user has one or more **garages**. A default garage is created at sign-up.
-  Garages are private to their owner and never visible to anyone else.
+  Garages are private to their owner. From Migration 19 a garage can also be
+  shared: its members can see its name and use its snowmobiles with their role
+  (see [Sharing](#sharing-garages-and-effective-roles-migration-19)); only the
+  owner can change it.
 - Each **sled** (snowmobile) belongs to one garage. Its owner is the garage
   owner (`sleds.owner_id`, kept in sync by trigger).
 - Sleds are shared **individually** through `sled_shares`. Sharing one sled
-  gives no access to the garage or to any other sled.
+  gives no access to the garage or to any other sled. Garage sharing
+  (`garage_members`, Migration 19) covers every sled in the garage; with both,
+  the higher role applies.
 - Every record in later modules carries a `sled_id`, and its RLS policies call
   `private.has_sled_permission(sled_id, '<permission>')`. See
   [Building a record table](#building-a-record-table-for-a-later-module).
@@ -1026,6 +1031,45 @@ schedules); `e2e/inspections.spec.ts` (the reported steps on the Maintenance
 Board and the Garage Board, Compact, the Wall Display and Garage Mode);
 rollback `supabase/rollback/20261203090000_rollback.sql` and
 `scripts/test-migration-18-rollback.sh`.
+
+## Sharing: garages and effective roles (Migration 19)
+
+`20261204090000_sharing.sql`, **not applied to production** (Item 7, Stage 1;
+built and tested locally, awaiting the five-step review). Full reference:
+[sharing.md](sharing.md).
+
+- **Garage sharing.** `garage_invitations` and `garage_members`, built like
+  `sled_invitations` / `sled_shares`: written only by functions, owner-only
+  management, a member sees their own membership rows (revoked ones too).
+  Members can read the garage row (new policy); garages stay owner-only for
+  every write, and only the owner can add, move, delete, restore or transfer a
+  snowmobile (the sleds guard now says so explicitly on insert).
+- **Effective role.** `private.sled_role()`, `private.shared_sled_ids()` and
+  `private.connected_user_ids()` include garage memberships; with both kinds
+  of access the higher role applies (`private.user_sled_share_role()`, not
+  callable by users). Every existing policy, storage policy and function uses
+  these helpers, so nothing else changed.
+- **Recently Deleted** stays owner-only. Restoring a snowmobile gives garage
+  members access back automatically; individual shares stay suspended until
+  the owner reactivates them (unchanged).
+- **Switch.** `private.sharing_settings.invitations_enabled` (false): blocks
+  sending, resending, new links and accepting only. Cancelling, role changes,
+  removal and leaving always work. `supabase/seed.sql` turns it on locally.
+- **Invitations** of both kinds expire after 30 days (`create_sled_invitation`
+  now refuses any other lifetime); `reissue_*_invitation` replaces one with a
+  new token and 30 days. `email_sent_at` / `email_failed_at` on both tables.
+- **Audit.** Garage invitations and memberships are audited under their
+  garage, category `sharing` (owner only); `tg_audit` scopes them by
+  `garage_id`. `tg_sharing_guard` now lists each table's immutable columns
+  explicitly and refuses unknown tables.
+- **Cleanup.** Registered as `garage_invitations` (expiry `invitation`) and
+  `garage_members` (`share`), with `cleanup_count_deletes` triggers. Deletion
+  and retention stay off.
+- **Existing data** is not changed.
+
+Tests: `025_sharing.test.sql`; rollback
+`supabase/rollback/20261204090000_rollback.sql` and
+`scripts/test-migration-19-rollback.sh`.
 
 ## Migration 8: cleanup (built; see cleanup.md)
 

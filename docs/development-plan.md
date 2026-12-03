@@ -21,6 +21,7 @@ designed and its open decisions settled before any implementation starts.
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Complete: merged (#43) and live; live user acceptance testing approved 2026-12-02 |
 | 7 | [Sharing screens](#7-sharing-screens) | Not started |
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
+| 7a | [Maintenance package templates](#7a-maintenance-package-templates) | Plan proposed 2026-12-03, awaiting review; recommended right after Migration 19 is applied (before Sharing Stage 2) |
 
 Production context (as of 2026-12-02, after #43):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
@@ -808,6 +809,110 @@ First pass (2026-12-02):
 Invite people to a snowmobile, change their role and remove access. The
 roles, permissions and invitation functions already exist in the database;
 the app has no screens for them yet. Not started; after items 3-6.
+
+## 7a. Maintenance package templates
+
+Requested 2026-12-03 from live testing. **Plan only: not approved, not
+started.** It does not change Migration 19 or its scope.
+
+Packages become reusable, fully configured maintenance templates: each task in
+a package carries the same schedule settings as adding that task to a
+snowmobile's Maintenance Board, and a whole package (or some of its tasks) can
+be applied to one or several snowmobiles in one step.
+
+### What exists today
+
+| Area | Today |
+|---|---|
+| Library tasks | `maintenance_tasks` (owner library, or one snowmobile's own tasks). Reused across the owner's snowmobiles. |
+| Packages | `maintenance_packages` (name, notes) and `maintenance_package_tasks` (task, position; one row per task per package). Private to the owner; created, renamed, deleted and reordered in the Library. |
+| What a package does | **Complete package** on the Maintenance Board / Garage Board: tick the tasks done and save one service record. A package holds **no schedule settings** and cannot be added to a board. |
+| Board items | `maintenance_plans`: one active item per snowmobile and task (unique index). The Add / Edit schedule form has every setting: what is tracked (replacement, inspection, both); replacement by miles, engine hours, days/months/years, season (season / pre-season / post-season and date), as needed; inspection by miles, engine hours, time, season, **Every Mileage Update**; starting points for each (start tracking now, or known date / miles / hours); paused; notes. Added one task at a time (`addToBoard`). |
+| Records | Service records, checks and readings are separate from board items; removing or changing a board item never changes them. |
+
+### What is missing
+
+1. Schedule settings on package items (none stored today).
+2. Applying a package, or selected tasks, to a board.
+3. Applying to several snowmobiles at once.
+4. Duplicate detection beyond the database refusing a second active item.
+5. Duplicating a package; editing item settings.
+6. Starting points in bulk, with per-task / per-snowmobile overrides.
+
+### Proposed design
+
+- **Template settings on package items.** `maintenance_package_tasks` gains
+  the board's *schedule* columns, with exactly the same checks as
+  `maintenance_plans`: tracks, replacement interval (mi / hours / days),
+  season kind and date, as needed, inspection interval (mi / hours / days),
+  inspection season, Every Mileage Update, paused, notes. **Starting points
+  are not stored in the template** (they belong to a snowmobile); they are
+  chosen when applying. An item with no settings stays valid (today's
+  packages keep working as plain checklists, and Complete package is
+  unchanged).
+- **One settings form.** The package item editor reuses the board's schedule
+  form and validation, so both always offer the same options (touchscreen
+  and Garage Mode readable).
+- **Apply.** One database function (planned name
+  `apply_maintenance_package(package, snowmobiles[], tasks[] or all,
+  starting points, duplicate choices)`) creates the board items in **one
+  transaction**: all or nothing, as the signed-in user, so row-level security,
+  audit and every existing check apply. A **preview** function shows, per
+  snowmobile and task, what will happen before anything is saved.
+- **Several snowmobiles.** Pick snowmobiles (any of the owner's garages); the
+  preview lists each one separately.
+- **Duplicate detection** (per snowmobile, in the preview):
+  - the same task is already on the board → **skip** (default) or **update
+    its schedule settings** (its starting point and history are kept);
+  - a task with the same name (any letter case) is on the board → flagged,
+    skipped by default;
+  - the task was removed and is in Recently Deleted → offer to **restore**
+    it instead of adding a new item.
+- **Starting points.** One choice for everything (start tracking now, or a
+  known date with miles / hours), with overrides per snowmobile and per task.
+  "Start tracking now" uses each snowmobile's own current mileage and hours.
+- **Independent after applying.** Applied items are ordinary board items:
+  editing, pausing or removing them changes only that snowmobile, and later
+  package edits never change boards already set up. (Optional: each item
+  remembers which package it came from, for display only.)
+- **Duplicate and edit packages.** "Duplicate" copies the package and every
+  item's settings under a new name; editing settings is per item.
+- **Preservation.** Applying only inserts new board items (or, when chosen,
+  updates settings of the matching items). It never changes or removes
+  service records, checks, readings, other board items or starting points
+  the user didn't choose to change. No existing package or board item is
+  rewritten by the migration.
+
+### Decisions to settle before building
+
+1. **Who can apply?** Packages are private to the owner. Recommended: the
+   owner applies to their own snowmobiles; editors of a shared snowmobile
+   keep adding tasks individually (their own library tasks can't be used on
+   someone else's snowmobile today). Alternative: editors may apply the
+   owner's packages to snowmobiles they edit.
+2. **Default for a task already on the board:** skip (recommended) or update
+   its settings.
+3. **Package link on applied items** (display only): yes or no.
+4. **Restore from Recently Deleted** offered for removed items: yes
+   (recommended) or always add new.
+
+### Recommended place in the sequence
+
+After **Migration 19 is applied and accepted**, and **before Sharing Stage 2**:
+it directly reduces setup time found in live testing; it is independent of
+email and the pending domain; and sharing stays off in production
+meanwhile. Building it after Migration 19 means its migration (Migration 20)
+is written on top of the final sharing model and tested with garage
+members.
+
+- **Migration 20** (database): template columns, apply / preview /
+  duplicate functions, tests (settings parity with board items, all-or-
+  nothing apply, duplicates, multiple snowmobiles, starting points,
+  permissions, preservation of records), rollback; five-step production
+  process.
+- **Interface PR**: package item settings, Apply package (preview,
+  snowmobile selection, starting points, duplicate choices), Duplicate
+  package; desktop, mobile, tablet and Garage Mode.
 
 ## 8. Remaining deferred features
 

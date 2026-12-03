@@ -90,6 +90,13 @@ jobs:
           eval "$(npx supabase status -o env)"
           SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="${ANON_KEY:-$PUBLISHABLE_KEY}" \
             node scripts/db-api-smoke-test.mjs
+      # Migration 19: the 200-task limit and stale-preview protection with two
+      # real sessions at once (needs Migration 19, so before the rollback tests).
+      - name: Migration 19 concurrency test (local stack)
+        run: scripts/test-migration-19-concurrency.sh
+        env:
+          THROWAWAY_DATABASE: "yes"
+          PSQL: docker exec -i supabase_db_sledwerx psql -U postgres
       # Migrations 10 and 11: measurement photos shared by Trail configurations
       # against the cleanup job (needs every migration, so before the rollback
       # tests; it puts the cleanup's settings back afterwards).

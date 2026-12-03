@@ -12,7 +12,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(130);
+select plan(140);
 
 -- O owner, E editor / M mechanic / V viewer of S1, U unrelated, X another owner.
 insert into auth.users (id, email, email_confirmed_at) values
@@ -41,6 +41,12 @@ create function pg_temp.item(p_pkg text, p_task text) returns uuid language sql 
   where package_id = pg_temp.v(p_pkg)::uuid and task_id = pg_temp.task(p_task) and deleted_at is null;
 $$;
 grant execute on function pg_temp.item(text, text) to authenticated, anon;
+-- The same, including a task in Recently Deleted.
+create function pg_temp.any_item(p_pkg text, p_task text) returns uuid language sql stable security definer as $$
+  select id from public.maintenance_package_tasks
+  where package_id = pg_temp.v(p_pkg)::uuid and task_id = pg_temp.task(p_task);
+$$;
+grant execute on function pg_temp.any_item(text, text) to authenticated, anon;
 -- A snowmobile's active board item for a library task (read as the database owner).
 create function pg_temp.plan(p_sled text, p_task text) returns public.maintenance_plans language sql stable security definer as $$
   select * from public.maintenance_plans
@@ -207,6 +213,45 @@ select throws_ok($$
   insert into public.maintenance_package_tasks (package_id, owner_id, task_id, position)
   select pg_temp.v('big')::uuid, '25000000-0000-0000-0000-000000000001', t.id, 201 from public.maintenance_tasks t where t.name = 'L201'
 $$, '23514', 'A package can hold up to 200 tasks.', 'and no more');
+-- The limit applies whenever a task becomes active: restoring counts too.
+update public.maintenance_package_tasks set deleted_at = now() - interval '1 minute' where id = pg_temp.any_item('big', 'L001');
+select lives_ok($$
+  insert into public.maintenance_package_tasks (package_id, owner_id, task_id, position)
+  select pg_temp.v('big')::uuid, '25000000-0000-0000-0000-000000000001', t.id, 201 from public.maintenance_tasks t where t.name = 'L201'
+$$, 'with one task in Recently Deleted, another can be added (200 again)');
+select throws_ok($$ update public.maintenance_package_tasks set deleted_at = null where id = pg_temp.any_item('big', 'L001') $$,
+  '23514', 'A package can hold up to 200 tasks.', 'restoring a deleted task into a full package is refused');
+select is((select count(*)::int from public.maintenance_package_tasks where package_id = pg_temp.v('big')::uuid and deleted_at is null), 200,
+  'the package still has 200 active tasks');
+update public.maintenance_package_tasks set deleted_at = now() - interval '2 minutes' where id = pg_temp.any_item('big', 'L201');
+select lives_ok($$ update public.maintenance_package_tasks set deleted_at = null where id = pg_temp.any_item('big', 'L001') $$,
+  'restoring is allowed once there is room (199 -> 200)');
+select lives_ok($$ update public.maintenance_package_tasks set position = position where id = pg_temp.any_item('big', 'L002') $$,
+  'editing a task of a full package is not limited');
+-- Restoring a whole package counts its tasks too: a task restored on its own
+-- while the package was in Recently Deleted can't take it past 200.
+update public.maintenance_packages set deleted_at = now() where id = pg_temp.v('big')::uuid;
+select is((select count(*)::int from public.maintenance_package_tasks where package_id = pg_temp.v('big')::uuid and deleted_at is null), 0,
+  'deleting the package moves its 200 tasks to Recently Deleted');
+update public.maintenance_package_tasks set deleted_at = null where id = pg_temp.any_item('big', 'L201');
+select throws_ok($$ update public.maintenance_packages set deleted_at = null where id = pg_temp.v('big')::uuid $$,
+  '23514', 'A package can hold up to 200 tasks.', 'restoring a package whose tasks would exceed 200 is refused');
+update public.maintenance_package_tasks set deleted_at = now() where id = pg_temp.any_item('big', 'L201');
+-- Deletion times are set by the database (and fixed within this test's single
+-- transaction), so L201 would share the package's. As the table owner, move
+-- it earlier, as on a real device, so the package restore doesn't include it.
+reset role;
+alter table public.maintenance_package_tasks disable trigger guard;
+update public.maintenance_package_tasks set deleted_at = now() - interval '3 minutes' where id = pg_temp.any_item('big', 'L201');
+alter table public.maintenance_package_tasks enable trigger guard;
+select pg_temp.as_user('25000000-0000-0000-0000-000000000001');
+select lives_ok($$ update public.maintenance_packages set deleted_at = null where id = pg_temp.v('big')::uuid $$,
+  'and allowed once it fits');
+select is((select count(*)::int from public.maintenance_package_tasks where package_id = pg_temp.v('big')::uuid and deleted_at is null), 200,
+  'the restored package has its 200 tasks');
+select is((select format('%s|%s', p.prosecdef, array_to_string(p.proconfig, ',')) from pg_proc p
+           where p.oid = 'private.tg_package_tasks_settings()'::regprocedure), 't|search_path=""',
+  'the limit trigger locks and counts regardless of row-level security (security definer, empty search path)');
 
 -- ---------------------------------------------------------------------------
 -- Preview

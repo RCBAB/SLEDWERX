@@ -113,17 +113,28 @@ as $$
 $$;
 
 -- settings_updated_at and the 200-item limit.
+-- The limit applies whenever a task becomes active in a package: added, or
+-- restored from Recently Deleted (one at a time or with its package). The
+-- package row is locked first, so concurrent adds and restores to one package
+-- wait for each other and each counts what the previous one committed (two
+-- requests at 199 can never both pass). Security definer so the lock and the
+-- count never depend on what the caller's row-level security shows; it reads
+-- and locks only the package of the row being written.
 create function private.tg_package_tasks_settings()
 returns trigger
 language plpgsql
+security definer
 set search_path = ''
 as $$
 begin
-  if tg_op = 'INSERT' then
+  if new.deleted_at is null and (tg_op = 'INSERT' or old.deleted_at is not null) then
+    perform 1 from public.maintenance_packages k where k.id = new.package_id for no key update;
     if (select count(*) from public.maintenance_package_tasks pt
-        where pt.package_id = new.package_id and pt.deleted_at is null) >= 200 then
+        where pt.package_id = new.package_id and pt.deleted_at is null and pt.id <> new.id) >= 200 then
       raise exception 'A package can hold up to 200 tasks.' using errcode = '23514';
     end if;
+  end if;
+  if tg_op = 'INSERT' then
     new.settings_updated_at := now();
   elsif private.package_template(to_jsonb(new)) is distinct from private.package_template(to_jsonb(old)) then
     new.settings_updated_at := now();
@@ -428,14 +439,20 @@ begin
         perform private.package_stale('sync ' || coalesce(c ->> 'plan_id', ''));
       end if;
       select pt.* into v_item from public.maintenance_package_tasks pt
-      where pt.id = v_plan.source_package_task_id and pt.package_id = p_package_id and pt.deleted_at is null;
+      where pt.id = v_plan.source_package_task_id and pt.package_id = p_package_id and pt.deleted_at is null
+      for share;
       if v_item.id is null then
         perform private.package_stale('task no longer in package');
       end if;
       v_action := 'update';
     else
+      -- for share: an edit of this package task on another device either
+      -- committed before (then its new version is seen here and refused as
+      -- stale) or waits until this request has committed. The version
+      -- checked and the settings applied are always the same row.
       select pt.* into v_item from public.maintenance_package_tasks pt
-      where pt.id = (c ->> 'package_task_id')::uuid and pt.package_id = p_package_id and pt.deleted_at is null;
+      where pt.id = (c ->> 'package_task_id')::uuid and pt.package_id = p_package_id and pt.deleted_at is null
+      for share;
       if v_item.id is null then
         perform private.package_stale('package task ' || coalesce(c ->> 'package_task_id', ''));
       end if;

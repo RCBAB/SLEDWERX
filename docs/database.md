@@ -1041,7 +1041,10 @@ sharing migration (`20261204090000`, draft PR #50) is not part of it.
   `maintenance_plans`; a test compares every check definition, so the two
   cannot drift apart. Starting points, `paused` and `notes` are not template
   settings. `settings_updated_at` is set by a trigger. At most 200 active
-  tasks per package.
+  tasks per package, whenever a task becomes active: added, restored on its
+  own, or restored with its package. The trigger locks the package row before
+  counting, so concurrent adds and restores wait for each other (two requests
+  at 199 can't both pass).
 - **Package link on board items.** `maintenance_plans.source_package_id`,
   `source_package_task_id`, `source_settings` (the template as last applied
   or synchronized) and `source_synced_at`. Only the package functions can
@@ -1074,7 +1077,12 @@ sharing migration (`20261204090000`, draft PR #50) is not part of it.
   A choice carries the board item's version and the package task's version
   from the preview; if either changed (another device, an editor, a package
   edit) the whole request is refused with `PT409` (`preview_stale`) and
-  nothing is saved. A unique-index race is reported the same way.
+  nothing is saved. A unique-index race is reported the same way. The board
+  item is locked `for update` and the package task `for share` before their
+  versions are compared, so an edit made at the same moment either is seen
+  (and refused as stale) or waits until the request has committed; the
+  settings applied are always those of the version checked. Requests for the
+  same package are serialized by a lock on the package.
 - **Preserved.** Updating or synchronizing changes schedule settings only:
   starting points, pause, notes, service records, checks, readings and
   history stay. Nothing is ever deleted. Due status is calculated by
@@ -1100,7 +1108,9 @@ snowmobiles with bulk starting points and overrides, duplicates, stale
 previews, permissions for every role, synchronization including customized
 items and newly added tasks, duplicate and copy, Complete Package, removed and
 purged packages, cleanup); `scripts/db-api-smoke-test.mjs` (apply and
-synchronize through `supabase-js`); rollback
+synchronize through `supabase-js`); `scripts/test-migration-19-concurrency.sh`
+(two real sessions at once: adds and restores at 199, an apply and a sync
+racing a package edit, the same task applied from two devices); rollback
 `supabase/rollback/20261205090000_rollback.sql` and
 `scripts/test-migration-19-rollback.sh`.
 

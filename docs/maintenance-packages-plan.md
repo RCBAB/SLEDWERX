@@ -134,6 +134,10 @@ function runs in a single transaction: everything is saved or nothing is.**
   row returns `item_version`; `preview_package_sync` rows have `kind`
   (`linked` or `addition`), `status` and `newly_added` (the package task was
   added after that snowmobile's last synchronization).
+- **Concurrency (as built):** the board item is locked and the package task
+  share-locked before their versions are checked, so a simultaneous edit is
+  either refused as stale or waits; the 200-task limit locks the package and
+  also applies to restoring (a task on its own, or a whole package).
 - **Limits per call:** 50 snowmobiles and 200 tasks. Larger requests are
   refused before anything is written.
 

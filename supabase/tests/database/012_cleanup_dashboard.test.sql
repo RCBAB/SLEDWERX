@@ -129,7 +129,9 @@ select 'report', 'scheduled', 'completed', now() - d * interval '1 day', now() -
          'files', jsonb_build_object('needs_review', false, 'storage_unreadable', false, 'registry_problems', '[]'::jsonb,
                                      'buckets', jsonb_build_object('suspension-photos', jsonb_build_object('objects', 20, 'orphans', 2, 'blocked', false))))
 from generate_series(1, 7) d;
-insert into t select 'latest', id::text from private.cleanup_runs order by id desc limit 1;
+-- max(id), not "order by id": with id::text in the select list, "order by id"
+-- sorts the text output column, so 999 would come before 1002.
+insert into t select 'latest', max(id)::text from private.cleanup_runs;
 insert into private.cleanup_candidates (run_id, kind, table_name, record_id, sled_id, group_rows, outcome, detail)
 values (pg_temp.v('latest')::bigint, 'record', 'sleds', gen_random_uuid(), pg_temp.v('sled')::uuid, 640, 'too_large', 'Needs administrator review'),
        (pg_temp.v('latest')::bigint, 'record', 'sled_issues', gen_random_uuid(), pg_temp.v('sled')::uuid, 250, 'too_large', 'Needs administrator review');

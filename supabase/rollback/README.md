@@ -18,11 +18,33 @@ below call for it, and preferably after talking it through.
 
 ## Order matters
 
-Roll back the newest migration first: Migration 18, then 17, then 16, then 15, then 14, then 13, then 12, then 11, then 10, then 9, then 8, then 7, then 6, then 5, then 4, then 3, then 2, then 1. Each
+Roll back the newest migration first: Migration 19, then 18, then 17, then 16, then 15, then 14, then 13, then 12, then 11, then 10, then 9, then 8, then 7, then 6, then 5, then 4, then 3, then 2, then 1. Each
 older rollback fails safely (changing nothing) while a newer migration that
 depends on it is still applied.
 
 ---
+
+## `20261204090000_rollback.sql` (Migration 19)
+
+Undoes `supabase/migrations/20261204090000_sharing.sql`: removes garage
+sharing (`garage_members`, `garage_invitations` and their history), the
+sharing switch, the email delivery columns on `sled_invitations` and every
+function Migration 19 added, and puts back the functions it replaced exactly
+as Migrations 1 and 2 define them. Snowmobile shares and invitations are kept
+unchanged.
+
+It refuses to run while any garage membership or garage invitation exists,
+because they would be deleted. To discard them deliberately, set the second
+confirmation as well:
+
+```sql
+set sledwerx.confirm_rollback = '20261204090000';
+-- only if garage memberships or invitations exist and may be deleted:
+set sledwerx.rollback_discard_garage_sharing = 'yes';
+-- then run the whole file in the same session.
+```
+
+Tested by `scripts/test-migration-19-rollback.sh` (CI, local stack only).
 
 ## `20261203090000_rollback.sql` (Migration 18)
 

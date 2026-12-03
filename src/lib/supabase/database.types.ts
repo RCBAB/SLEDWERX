@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "audit_log": {
                   Row: {
-                    "action": string,"actor_id": string | null,"category": string,"changed_fields": (string)[] | null,"garage_id": string | null,"id": number,"library_owner_id": string | null,"new_data": Json | null,"occurred_at": string,"old_data": Json | null,"record_created_by": string | null,"record_id": string,"sled_id": string | null,"table_name": string
+                    "action": string,"actor_id": string | null,"actor_role": string | null,"category": string,"changed_fields": (string)[] | null,"garage_id": string | null,"id": number,"library_owner_id": string | null,"new_data": Json | null,"occurred_at": string,"old_data": Json | null,"record_created_by": string | null,"record_id": string,"sled_id": string | null,"table_name": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "action": string,"actor_id"?: string | null,"category": string,"changed_fields"?: (string)[] | null,"garage_id"?: string | null,"id"?: never,"library_owner_id"?: string | null,"new_data"?: Json | null,"occurred_at"?: string,"old_data"?: Json | null,"record_created_by"?: string | null,"record_id": string,"sled_id"?: string | null,"table_name": string
+                    "action": string,"actor_id"?: string | null,"actor_role"?: string | null,"category": string,"changed_fields"?: (string)[] | null,"garage_id"?: string | null,"id"?: never,"library_owner_id"?: string | null,"new_data"?: Json | null,"occurred_at"?: string,"old_data"?: Json | null,"record_created_by"?: string | null,"record_id": string,"sled_id"?: string | null,"table_name": string
                   }
                   Update: {
-                    "action"?: string,"actor_id"?: string | null,"category"?: string,"changed_fields"?: (string)[] | null,"garage_id"?: string | null,"id"?: never,"library_owner_id"?: string | null,"new_data"?: Json | null,"occurred_at"?: string,"old_data"?: Json | null,"record_created_by"?: string | null,"record_id"?: string,"sled_id"?: string | null,"table_name"?: string
+                    "action"?: string,"actor_id"?: string | null,"actor_role"?: string | null,"category"?: string,"changed_fields"?: (string)[] | null,"garage_id"?: string | null,"id"?: never,"library_owner_id"?: string | null,"new_data"?: Json | null,"occurred_at"?: string,"old_data"?: Json | null,"record_created_by"?: string | null,"record_id"?: string,"sled_id"?: string | null,"table_name"?: string
                   }
                   Relationships: [
                     {
@@ -28,6 +28,46 @@ isOneToOne: false
       columns: ["sled_id"]
 isOneToOne: false
       referencedRelation: "sleds"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"garage_invitations": {
+                  Row: {
+                    "accepted_at": string | null,"accepted_by": string | null,"created_at": string,"created_by": string | null,"email": string,"email_failed_at": string | null,"email_sent_at": string | null,"expires_at": string,"garage_id": string,"id": string,"revoked_at": string | null,"revoked_by": string | null,"role": Database["public"]['Enums']["sled_share_role"],"token_hash": string,"updated_at": string,"updated_by": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"email": string,"email_failed_at"?: string | null,"email_sent_at"?: string | null,"expires_at": string,"garage_id": string,"id"?: string,"revoked_at"?: string | null,"revoked_by"?: string | null,"role": Database["public"]['Enums']["sled_share_role"],"token_hash": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string,"email_failed_at"?: string | null,"email_sent_at"?: string | null,"expires_at"?: string,"garage_id"?: string,"id"?: string,"revoked_at"?: string | null,"revoked_by"?: string | null,"role"?: Database["public"]['Enums']["sled_share_role"],"token_hash"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "garage_invitations_garage_id_fkey"
+      columns: ["garage_id"]
+isOneToOne: false
+      referencedRelation: "garages"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"garage_members": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"garage_id": string,"id": string,"invitation_id": string | null,"revoked_at": string | null,"revoked_by": string | null,"role": Database["public"]['Enums']["sled_share_role"],"updated_at": string,"updated_by": string | null,"user_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"garage_id": string,"id"?: string,"invitation_id"?: string | null,"revoked_at"?: string | null,"revoked_by"?: string | null,"role": Database["public"]['Enums']["sled_share_role"],"updated_at"?: string,"updated_by"?: string | null,"user_id": string,"version"?: number
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"garage_id"?: string,"id"?: string,"invitation_id"?: string | null,"revoked_at"?: string | null,"revoked_by"?: string | null,"role"?: Database["public"]['Enums']["sled_share_role"],"updated_at"?: string,"updated_by"?: string | null,"user_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "garage_members_garage_id_fkey"
+      columns: ["garage_id"]
+isOneToOne: false
+      referencedRelation: "garages"
       referencedColumns: ["id"]
     }
                   ]
@@ -261,14 +301,14 @@ isOneToOne: false
                   ]
                 },"sled_invitations": {
                   Row: {
-                    "accepted_at": string | null,"accepted_by": string | null,"created_at": string,"created_by": string | null,"email": string,"expires_at": string,"id": string,"revoked_at": string | null,"revoked_by": string | null,"role": Database["public"]['Enums']["sled_share_role"],"sled_id": string,"token_hash": string,"updated_at": string,"updated_by": string | null,"version": number
+                    "accepted_at": string | null,"accepted_by": string | null,"created_at": string,"created_by": string | null,"email": string,"email_failed_at": string | null,"email_sent_at": string | null,"expires_at": string,"id": string,"revoked_at": string | null,"revoked_by": string | null,"role": Database["public"]['Enums']["sled_share_role"],"sled_id": string,"token_hash": string,"updated_at": string,"updated_by": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"email": string,"expires_at": string,"id"?: string,"revoked_at"?: string | null,"revoked_by"?: string | null,"role": Database["public"]['Enums']["sled_share_role"],"sled_id": string,"token_hash": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"email": string,"email_failed_at"?: string | null,"email_sent_at"?: string | null,"expires_at": string,"id"?: string,"revoked_at"?: string | null,"revoked_by"?: string | null,"role": Database["public"]['Enums']["sled_share_role"],"sled_id": string,"token_hash": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Update: {
-                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string,"expires_at"?: string,"id"?: string,"revoked_at"?: string | null,"revoked_by"?: string | null,"role"?: Database["public"]['Enums']["sled_share_role"],"sled_id"?: string,"token_hash"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string,"email_failed_at"?: string | null,"email_sent_at"?: string | null,"expires_at"?: string,"id"?: string,"revoked_at"?: string | null,"revoked_by"?: string | null,"role"?: Database["public"]['Enums']["sled_share_role"],"sled_id"?: string,"token_hash"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -755,7 +795,10 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "accept_sled_invitation":
+            "accept_garage_invitation":
+{ Args: { "p_token": string }; Returns: string
+                           },
+"accept_sled_invitation":
 { Args: { "p_token": string }; Returns: string
                            },
 "activate_suspension_configuration":
@@ -799,6 +842,11 @@ isOneToOne: false
 "cleanup_verify_claim":
 { Args: { "p_bucket_id": string,"p_object_path": string,"p_run_id": number }; Returns: Json
                            },
+"create_garage_invitation":
+{ Args: { "p_email": string,"p_garage_id": string,"p_role": Database["public"]['Enums']["sled_share_role"] }; Returns: {
+              "expires_at": string,"invitation_id": string,"token": string
+            }[]
+                           },
 "create_sled":
 { Args: { "p_engine_hours"?: number,"p_garage_id"?: string,"p_make": string,"p_model": string,"p_model_year": number,"p_nickname"?: string,"p_odometer_mi": number,"p_read_on"?: string,"p_vin"?: string }; Returns: string
                            },
@@ -819,14 +867,42 @@ isOneToOne: false
 "finalize_suspension_draft":
 { Args: { "p_confirm"?: boolean,"p_revision_id": string,"p_version": number }; Returns: Json
                            },
+"garage_sharing_overview":
+{ Args: { "p_garage_id": string }; Returns: {
+              "display_name": string,"email": string,"email_failed_at": string,"email_sent_at": string,"entry_kind": string,"expires_at": string,"id": string,"role": Database["public"]['Enums']["sled_share_role"],"since": string,"snowmobile_access_count": number,"snowmobile_access_role": Database["public"]['Enums']["sled_share_role"],"status": string,"user_id": string
+            }[]
+                           },
+"my_sled_roles":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "role": string,"sled_id": string
+            }[]
+                           },
 "permanently_delete_sled":
 { Args: { "p_sled_id": string }; Returns: undefined
+                           },
+"preview_invitation":
+{ Args: { "p_token": string }; Returns: {
+              "email_confirmed": boolean,"expires_at": string,"kind": string,"matches_account": boolean,"owner_name": string,"role": Database["public"]['Enums']["sled_share_role"],"target_name": string
+            }[]
                            },
 "reactivate_sled_share":
 { Args: { "p_share_id": string }; Returns: undefined
                            },
+"record_invitation_email":
+{ Args: { "p_invitation_id": string,"p_sent": boolean }; Returns: undefined
+                           },
 "record_suspension_measurement":
 { Args: { "p_revision_id": string,"p_setting_id": string,"p_value": string }; Returns: Json
+                           },
+"reissue_garage_invitation":
+{ Args: { "p_invitation_id": string }; Returns: {
+              "expires_at": string,"invitation_id": string,"token": string
+            }[]
+                           },
+"reissue_sled_invitation":
+{ Args: { "p_invitation_id": string }; Returns: {
+              "expires_at": string,"invitation_id": string,"token": string
+            }[]
                            },
 "replace_suspension_measurement_photo":
 { Args: { "p_path": string,"p_photo_id": string,"p_version": number }; Returns: Json
@@ -836,6 +912,12 @@ isOneToOne: false
                            },
 "restore_suspension_revision":
 { Args: { "p_engine_hours"?: number,"p_idempotency_key"?: string,"p_note"?: string,"p_odometer_mi"?: number,"p_revision_id": string }; Returns: Json
+                           },
+"revoke_garage_invitation":
+{ Args: { "p_invitation_id": string }; Returns: undefined
+                           },
+"revoke_garage_member":
+{ Args: { "p_member_id": string }; Returns: undefined
                            },
 "revoke_sled_invitation":
 { Args: { "p_invitation_id": string }; Returns: undefined
@@ -860,10 +942,26 @@ isOneToOne: false
 "save_suspension_revision":
 { Args: { "p_base_revision_id": string,"p_changes": Json,"p_engine_hours"?: number,"p_idempotency_key"?: string,"p_note"?: string,"p_odometer_mi"?: number,"p_setup_id": string }; Returns: Json
                            },
+"sharing_invitations_enabled":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"sled_contributors":
+{ Args: { "p_sled_id": string }; Returns: {
+              "display_name": string,"is_owner": boolean,"user_id": string
+            }[]
+                           },
+"sled_sharing_overview":
+{ Args: { "p_sled_id": string }; Returns: {
+              "display_name": string,"effective_role": Database["public"]['Enums']["sled_share_role"],"email": string,"email_failed_at": string,"email_sent_at": string,"entry_kind": string,"expires_at": string,"id": string,"other_access_role": Database["public"]['Enums']["sled_share_role"],"role": Database["public"]['Enums']["sled_share_role"],"since": string,"status": string,"user_id": string
+            }[]
+                           },
 "suspension_trail_status":
 { Args: { "p_revision_ids": (string)[] }; Returns: {
               "cumulative_turns": number,"measured_at": string,"measurement": string,"measurement_needed": boolean,"photo_needed": boolean,"revision_id": string,"setting_id": string
             }[]
+                           },
+"update_garage_member_role":
+{ Args: { "p_member_id": string,"p_role": Database["public"]['Enums']["sled_share_role"] }; Returns: undefined
                            },
 "update_maintenance_entry":
 { Args: { "p_category"?: string,"p_done_by"?: string,"p_entry_id": string,"p_labor_cost"?: number,"p_notes"?: string,"p_other_cost"?: number,"p_parts"?: Json,"p_performed_on": string,"p_reading"?: Json,"p_tasks"?: Json,"p_title": string,"p_version": number }; Returns: Json

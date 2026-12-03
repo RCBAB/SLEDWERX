@@ -29,11 +29,16 @@ the helpers created in stage 1.
 ## Ownership model
 
 - Each user has one or more **garages**. A default garage is created at sign-up.
-  Garages are private to their owner and never visible to anyone else.
+  Garages are private to their owner. From Migration 19 a garage can also be
+  shared: its members can see its name and use its snowmobiles with their role
+  (see [Sharing](#sharing-garages-and-effective-roles-migration-19)); only the
+  owner can change it.
 - Each **sled** (snowmobile) belongs to one garage. Its owner is the garage
   owner (`sleds.owner_id`, kept in sync by trigger).
 - Sleds are shared **individually** through `sled_shares`. Sharing one sled
-  gives no access to the garage or to any other sled.
+  gives no access to the garage or to any other sled. Garage sharing
+  (`garage_members`, Migration 19) covers every sled in the garage; with both,
+  the higher role applies.
 - Every record in later modules carries a `sled_id`, and its RLS policies call
   `private.has_sled_permission(sled_id, '<permission>')`. See
   [Building a record table](#building-a-record-table-for-a-later-module).
@@ -1027,6 +1032,55 @@ Board and the Garage Board, Compact, the Wall Display and Garage Mode);
 rollback `supabase/rollback/20261203090000_rollback.sql` and
 `scripts/test-migration-18-rollback.sh`.
 
+## Sharing: garages and effective roles (Migration 19)
+
+`20261204090000_sharing.sql`, **not applied to production** (Item 7, Stage 1;
+built and tested locally, awaiting the five-step review). Full reference:
+[sharing.md](sharing.md).
+
+- **Garage sharing.** `garage_invitations` and `garage_members`, built like
+  `sled_invitations` / `sled_shares`: written only by functions, owner-only
+  management, a member sees their own membership rows (revoked ones too).
+  Members can read the garage row (new policy); garages stay owner-only for
+  every write, and only the owner can add, move, delete, restore or transfer a
+  snowmobile (the sleds guard now says so explicitly on insert).
+- **Effective role.** `private.sled_role()`, `private.shared_sled_ids()` and
+  `private.connected_user_ids()` include garage memberships; with both kinds
+  of access the higher role applies (`private.user_sled_share_role()`, not
+  callable by users). Every existing policy, storage policy and function uses
+  these helpers, so nothing else changed.
+- **Recently Deleted** stays owner-only. Restoring a snowmobile gives garage
+  members access back automatically; individual shares stay suspended until
+  the owner reactivates them (unchanged).
+- **Switch.** `private.sharing_settings.invitations_enabled` (false): blocks
+  sending, resending, new links and accepting only. Cancelling, role changes,
+  removal and leaving always work. `supabase/seed.sql` turns it on locally.
+- **Invitations** of both kinds expire after 30 days (`create_sled_invitation`
+  now refuses any other lifetime); `reissue_*_invitation` replaces one with a
+  new token and 30 days. `email_sent_at` / `email_failed_at` on both tables.
+- **Audit.** Garage invitations and memberships are audited under their
+  garage, category `sharing` (owner only); `tg_audit` scopes them by
+  `garage_id`. `tg_sharing_guard` now lists each table's immutable columns
+  explicitly and refuses unknown tables.
+- **Permission level at the time of each change** (approved 2026-12-03).
+  New column `audit_log.actor_role` (`owner`, `editor`, `mechanic`, `viewer`;
+  `system` when no user is signed in; `none` when the actor had no access).
+  `tg_audit` writes it from the actor's effective role at that moment
+  (`private.sled_role()` for snowmobile records, the owner or membership for
+  garage records). Someone leaving or accepting is recorded with the role
+  they held or were given. A later role change never alters earlier rows.
+  The column has no default and is **never back-filled**: history written
+  before Migration 19 stays null and is shown as "Not recorded" rather than
+  inferred. The rollback drops the column.
+- **Cleanup.** Registered as `garage_invitations` (expiry `invitation`) and
+  `garage_members` (`share`), with `cleanup_count_deletes` triggers. Deletion
+  and retention stay off.
+- **Existing data** is not changed.
+
+Tests: `025_sharing.test.sql`; rollback
+`supabase/rollback/20261204090000_rollback.sql` and
+`scripts/test-migration-19-rollback.sh`.
+
 ## Migration 8: cleanup (built; see cleanup.md)
 
 The Recently Deleted & storage cleanup is described in [cleanup.md](cleanup.md)
@@ -1082,6 +1136,39 @@ Supabase stack:
   tests of the remaining migrations run again on the result
 
 CI never connects to the live project.
+
+### Test 012 failure on PR #50 (2026-12-03, fixed)
+
+- **What failed.** Database tests on the first Migration 19 commit (9efb63f)
+  failed in one step only: "Migration 1-8 tests after Migration 9 rollback".
+  `012_cleanup_dashboard.test.sql` tests 28 and 29 got `NULL` instead of
+  `sleds:640,sled_issues:250` and `2`. The same file passed 11 times earlier in
+  the same job, and on main. A re-run of the job failed identically.
+- **Timing?** No. Nothing runs in the background (no scheduled jobs; each
+  test file runs in its own rolled-back transaction), and the failure was
+  reproduced exactly by running CI's database job locally step by step. The
+  same job on unmodified main passed locally.
+- **Cause.** The test stored the "latest" cleanup run with
+  `select 'latest', id::text from private.cleanup_runs order by id desc limit 1`.
+  With `id::text` in the select list, `order by id` sorts that *text* output
+  column, so when the seven fixture runs were numbered 996–1002 it chose run
+  999 instead of 1002. The dashboard (correctly) used 1002, and the two
+  checks then found no candidates. Migration 19's extra tests used up more
+  ids, which put the counter at 995 at that step of the rollback chain.
+  It was deterministic, which is why the re-run failed the same way.
+- **Fix** (42921cf, test only): `select 'latest', max(id)::text …`. No
+  assertion was removed, skipped or relaxed. With the counter set to 995 the
+  old version fails and the new one passes. The dashboard function itself
+  was always correct.
+- **Further checks.** The search found no other test that sorts a cast column
+  this way. The full suite (25 files, 1,806 tests) also passes with every id
+  counter set just below 1,000, 10,000 and 100,000, so no other test depends
+  on id values.
+- **Recommendation.** No further stabilization is needed. Optionally, CI
+  could run the suite once more with the id counters advanced past such a
+  boundary, so a future test with the same mistake fails right away rather
+  than when the numbering happens to line up. That would add one step of
+  about 15 seconds and would only add checks, never remove them.
 
 ## Applying a migration
 

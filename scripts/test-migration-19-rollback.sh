@@ -116,8 +116,12 @@ BOARD_BEFORE="$(board)"
 if psql_run < "$ROLLBACK" > "$OUT" 2>&1; then not_ok "refuses to run without confirmation"; else
   check 'grep -q "Rollback not confirmed" "$OUT"' "refuses to run without confirmation"; fi
 check '[[ "$(has_m19)" == "1" && "$(data)" == "$DATA_BEFORE" ]]' "nothing changed after the refusal"
+# Expected counts come from the database: earlier CI steps (the smoke test)
+# can leave their own package settings and links behind. This test adds 3 + 3.
+ITEMS=$(query "select count(*) from public.maintenance_package_tasks where tracks <> 'replacement' or replace_as_needed or inspect_each_reading or num_nonnulls(interval_mi, interval_hours, interval_days, season_due_month, season_due_day, season_kind, inspect_interval_mi, inspect_interval_hours, inspect_interval_days, inspect_season_month, inspect_season_day, inspect_season_kind) > 0;")
+LINKS=$(query "select count(*) from public.maintenance_plans where source_package_id is not null;")
 if rollback; then not_ok "refuses while package settings or links exist"; else
-  check 'grep -q "Package settings or links exist (3 package items with settings, 3 board items linked to a package)" "$OUT"' \
+  check '(( ITEMS >= 3 && LINKS >= 3 )) && grep -q "Package settings or links exist ($ITEMS package items with settings, $LINKS board items linked to a package)" "$OUT"' \
     "refuses while package settings or links exist, saying how many"; fi
 check '[[ "$(has_m19)" == "1" && "$(data)" == "$DATA_BEFORE" ]]' "nothing changed after that refusal either"
 

@@ -1127,6 +1127,39 @@ Supabase stack:
 
 CI never connects to the live project.
 
+### Test 012 failure on PR #50 (2026-12-03, fixed)
+
+- **What failed.** Database tests on the first Migration 19 commit (9efb63f)
+  failed in one step only: "Migration 1-8 tests after Migration 9 rollback".
+  `012_cleanup_dashboard.test.sql` tests 28 and 29 got `NULL` instead of
+  `sleds:640,sled_issues:250` and `2`. The same file passed 11 times earlier in
+  the same job, and on main. A re-run of the job failed identically.
+- **Timing?** No. Nothing runs in the background (no scheduled jobs; each
+  test file runs in its own rolled-back transaction), and the failure was
+  reproduced exactly by running CI's database job locally step by step. The
+  same job on unmodified main passed locally.
+- **Cause.** The test stored the "latest" cleanup run with
+  `select 'latest', id::text from private.cleanup_runs order by id desc limit 1`.
+  With `id::text` in the select list, `order by id` sorts that *text* output
+  column, so when the seven fixture runs were numbered 996–1002 it chose run
+  999 instead of 1002. The dashboard (correctly) used 1002, and the two
+  checks then found no candidates. Migration 19's extra tests used up more
+  ids, which put the counter at 995 at that step of the rollback chain.
+  It was deterministic, which is why the re-run failed the same way.
+- **Fix** (42921cf, test only): `select 'latest', max(id)::text …`. No
+  assertion was removed, skipped or relaxed. With the counter set to 995 the
+  old version fails and the new one passes. The dashboard function itself
+  was always correct.
+- **Further checks.** The search found no other test that sorts a cast column
+  this way. The full suite (25 files, 1,806 tests) also passes with every id
+  counter set just below 1,000, 10,000 and 100,000, so no other test depends
+  on id values.
+- **Recommendation.** No further stabilization is needed. Optionally, CI
+  could run the suite once more with the id counters advanced past such a
+  boundary, so a future test with the same mistake fails right away rather
+  than when the numbering happens to line up. That would add one step of
+  about 15 seconds and would only add checks, never remove them.
+
 ## Applying a migration
 
 Only after the pull request has been reviewed and approved:

@@ -138,7 +138,18 @@ function startFrom(kind: "known" | "tracking" | null, on: string | null, mi: num
 
 const isEmpty = (p: Part) => !p.mi.trim() && !p.hours.trim() && !p.every.trim() && !p.seasonal && !p.eachReading;
 
-export function ScheduleFields({ row, state, current }: { row?: BoardRow; state: BoardActionState; current: Meters }) {
+export function ScheduleFields({
+  row,
+  state,
+  current,
+  template,
+}: {
+  row?: BoardRow;
+  state: Pick<BoardActionState, "fieldErrors" | "values">;
+  current: Meters;
+  /** A package task's settings (Migration 19): the same form without starting points or pause. */
+  template?: boolean;
+}) {
   const v = state.values;
   const t = row?.tracking ?? null;
   const [tracks, setTracks] = useState<TrackingMode>(() => (v?.tracks as TrackingMode) || t?.tracks || "replacement");
@@ -220,15 +231,17 @@ export function ScheduleFields({ row, state, current }: { row?: BoardRow; state:
       {tracks !== "replacement" ? (
         <ScheduleSection title="Check schedule" testId="check-schedule">
           <ScheduleConditions part={inspect} onChange={setInspect} names={INSPECT} errors={errors} kind="check" />
-          <StartingPoint
-            start={inspectStart}
-            onChange={setInspectStart}
-            names={INSPECT}
-            errors={errors}
-            current={current}
-            knownLabel="Last checked"
-            unknownHint="An initial check is asked for."
-          />
+          {template ? null : (
+            <StartingPoint
+              start={inspectStart}
+              onChange={setInspectStart}
+              names={INSPECT}
+              errors={errors}
+              current={current}
+              knownLabel="Last checked"
+              unknownHint="An initial check is asked for."
+            />
+          )}
         </ScheduleSection>
       ) : null}
 
@@ -246,7 +259,7 @@ export function ScheduleFields({ row, state, current }: { row?: BoardRow; state:
           {replace.asNeeded && tracks === "both" ? null : (
             <ScheduleConditions part={replace} onChange={setReplace} names={REPLACE} errors={errors} kind="replace" />
           )}
-          {tracks === "replacement" ? (
+          {template ? null : tracks === "replacement" ? (
             <DoneBefore start={replaceStart} onChange={setReplaceStart} errors={errors} current={current} />
           ) : (
             <StartingPoint
@@ -262,7 +275,7 @@ export function ScheduleFields({ row, state, current }: { row?: BoardRow; state:
         </ScheduleSection>
       ) : null}
 
-      {row ? (
+      {row && !template ? (
         <CheckboxField
           label="Paused"
           name="paused"

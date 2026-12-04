@@ -21,6 +21,7 @@ import { requireUser } from "@/lib/auth/session";
 import type { RangeReading } from "@/lib/service/meter-range";
 import { getBoard } from "@/lib/board/queries";
 import { issuesResolvedByEntry, listSledIssues } from "@/lib/issues/queries";
+import { packageLinks } from "@/lib/packages/queries";
 import { hasCriticalIssue } from "@/lib/issues/types";
 import { listPackages, listServiceRecords, taskOptionsForSled } from "@/lib/service/queries";
 import { formatDate, formatHours, formatMiles, sledDescription, sledName } from "@/lib/sleds/format";
@@ -90,6 +91,7 @@ async function SledDashboard({ params, searchParams }: Pick<PageProps<"/garage/[
     issuesResolvedByEntry(sled.id),
     getActiveSuspensions([sled.id]),
   ]);
+  const links = await packageLinks(sled.id);
   const lastService = last ? services.find((service) => service.readingId === last.id) : undefined;
   // Oldest first, so readings of the same day keep the order they were entered.
   const rangeReadings: RangeReading[] = [...sled.readings].reverse();
@@ -170,6 +172,8 @@ async function SledDashboard({ params, searchParams }: Pick<PageProps<"/garage/[
         packages={packages}
         readings={rangeReadings}
         current={currentMeters}
+        isOwner={sled.role === "owner"}
+        packageLinks={links}
       />
 
       <section className="mt-10 scroll-mt-24" id="issues" aria-labelledby="issues-heading">

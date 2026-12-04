@@ -1,9 +1,8 @@
 # Maintenance package templates: implementation plan (Item 7a, Migration 19)
 
-**Status: approved 2026-12-03, including the five decisions in §9 and the
-synchronization additions requirement below. PR A (Migration 19, database
-only) is in progress; it is not applied to production and no interface work
-has started.** Sharing (Item 7) stays on hold.
+**Status: approved 2026-12-03. PR A (Migration 19, database) was applied
+to production on 2026-12-04. PR B (the interface) is on a preview branch for
+hands-on testing and is not merged.** Sharing (Item 7) stays on hold.
 
 **Added at approval:** synchronization must identify tasks newly added to the
 package and offer to add them to the selected snowmobiles, with the same
@@ -29,6 +28,36 @@ All earlier approved requirements and decisions apply (see
   [Synchronization](#5-synchronization).
 
 ---
+
+## PR B as built (interface)
+
+- **Library → package page** (`/garage/library/packages/[id]`, linked from
+  each package card as "Schedules, apply & synchronize"): tasks in order with
+  a plain summary of their settings; tap a task for the board's own schedule
+  form without starting points or pause (`ScheduleFields` in template mode,
+  parsed by `planFrom`); **Select** → edit several at once, or apply only the
+  selected tasks; add, remove, reorder, rename and delete as before; **Copy
+  from a board**; **Duplicate**; "Used on N snowmobiles · M out of date".
+- **Apply** (`…/apply`, also "Add package" on an owner's Maintenance Board):
+  snowmobiles → tasks → starting points (for everything, per snowmobile, and
+  per task on the review screen) → review grouped by snowmobile (new, already
+  on the board, same name, Recently Deleted, each with its choices, "apply to
+  all" for the last two, and a side-by-side comparison) → one transaction →
+  a summary per snowmobile. A stale preview offers "Review again".
+- **Synchronize** (`…/sync`, also "Synchronize from package" in a board
+  item's details): out-of-date items preselected unless changed on that
+  snowmobile (flagged, with the customized and package values side by side);
+  items changed on a snowmobile while the package didn't change can be reset
+  to the package; "No longer in the package" is listed and left on the board;
+  package tasks not on a board are offered with the Apply choices, and those
+  added since the last synchronization are marked "New in package" and
+  selected.
+- **Task details** (the board item's schedule sheet): "From package: … ·
+  synchronized …" and one status, plus "Synchronize from package" for owners.
+  Board rows and Garage Mode are unchanged. Complete Package is unchanged.
+- Tests: `src/lib/packages/packages.test.ts` (template parsing matches
+  `planFrom`, starting point resolution, comparison text, choices) and
+  `e2e/packages.spec.ts` (desktop and phone).
 
 ## 1. Starting point (what exists, checked against the code)
 

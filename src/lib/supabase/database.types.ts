@@ -161,14 +161,14 @@ isOneToOne: false
                   ]
                 },"maintenance_package_tasks": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"owner_id": string,"package_id": string,"position": number,"task_id": string,"updated_at": string,"updated_by": string | null,"version": number
+                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"inspect_each_reading": boolean,"inspect_interval_days": number | null,"inspect_interval_hours": number | null,"inspect_interval_mi": number | null,"inspect_season_day": number | null,"inspect_season_kind": string | null,"inspect_season_month": number | null,"interval_days": number | null,"interval_hours": number | null,"interval_mi": number | null,"owner_id": string,"package_id": string,"position": number,"replace_as_needed": boolean,"season_due_day": number | null,"season_due_month": number | null,"season_kind": string | null,"settings_updated_at": string | null,"task_id": string,"tracks": string,"updated_at": string,"updated_by": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"owner_id": string,"package_id": string,"position"?: number,"task_id": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"inspect_each_reading"?: boolean,"inspect_interval_days"?: number | null,"inspect_interval_hours"?: number | null,"inspect_interval_mi"?: number | null,"inspect_season_day"?: number | null,"inspect_season_kind"?: string | null,"inspect_season_month"?: number | null,"interval_days"?: number | null,"interval_hours"?: number | null,"interval_mi"?: number | null,"owner_id": string,"package_id": string,"position"?: number,"replace_as_needed"?: boolean,"season_due_day"?: number | null,"season_due_month"?: number | null,"season_kind"?: string | null,"settings_updated_at"?: string | null,"task_id": string,"tracks"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"owner_id"?: string,"package_id"?: string,"position"?: number,"task_id"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"inspect_each_reading"?: boolean,"inspect_interval_days"?: number | null,"inspect_interval_hours"?: number | null,"inspect_interval_mi"?: number | null,"inspect_season_day"?: number | null,"inspect_season_kind"?: string | null,"inspect_season_month"?: number | null,"interval_days"?: number | null,"interval_hours"?: number | null,"interval_mi"?: number | null,"owner_id"?: string,"package_id"?: string,"position"?: number,"replace_as_needed"?: boolean,"season_due_day"?: number | null,"season_due_month"?: number | null,"season_kind"?: string | null,"settings_updated_at"?: string | null,"task_id"?: string,"tracks"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -201,14 +201,14 @@ isOneToOne: false
                   ]
                 },"maintenance_plans": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"inspect_baseline_at": string | null,"inspect_baseline_hours": number | null,"inspect_baseline_kind": string | null,"inspect_baseline_mi": number | null,"inspect_baseline_on": string | null,"inspect_each_reading": boolean,"inspect_interval_days": number | null,"inspect_interval_hours": number | null,"inspect_interval_mi": number | null,"inspect_season_day": number | null,"inspect_season_kind": string | null,"inspect_season_month": number | null,"interval_days": number | null,"interval_hours": number | null,"interval_mi": number | null,"last_done_hours": number | null,"last_done_mi": number | null,"last_done_on": string | null,"notes": string | null,"paused": boolean,"replace_as_needed": boolean,"replace_baseline_kind": string | null,"season_due_day": number | null,"season_due_month": number | null,"season_kind": string | null,"sled_id": string,"task_id": string,"tracks": string,"updated_at": string,"updated_by": string | null,"version": number
+                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"inspect_baseline_at": string | null,"inspect_baseline_hours": number | null,"inspect_baseline_kind": string | null,"inspect_baseline_mi": number | null,"inspect_baseline_on": string | null,"inspect_each_reading": boolean,"inspect_interval_days": number | null,"inspect_interval_hours": number | null,"inspect_interval_mi": number | null,"inspect_season_day": number | null,"inspect_season_kind": string | null,"inspect_season_month": number | null,"interval_days": number | null,"interval_hours": number | null,"interval_mi": number | null,"last_done_hours": number | null,"last_done_mi": number | null,"last_done_on": string | null,"notes": string | null,"paused": boolean,"replace_as_needed": boolean,"replace_baseline_kind": string | null,"season_due_day": number | null,"season_due_month": number | null,"season_kind": string | null,"sled_id": string,"source_package_id": string | null,"source_package_task_id": string | null,"source_settings": Json | null,"source_synced_at": string | null,"task_id": string,"tracks": string,"updated_at": string,"updated_by": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"inspect_baseline_at"?: string | null,"inspect_baseline_hours"?: number | null,"inspect_baseline_kind"?: string | null,"inspect_baseline_mi"?: number | null,"inspect_baseline_on"?: string | null,"inspect_each_reading"?: boolean,"inspect_interval_days"?: number | null,"inspect_interval_hours"?: number | null,"inspect_interval_mi"?: number | null,"inspect_season_day"?: number | null,"inspect_season_kind"?: string | null,"inspect_season_month"?: number | null,"interval_days"?: number | null,"interval_hours"?: number | null,"interval_mi"?: number | null,"last_done_hours"?: number | null,"last_done_mi"?: number | null,"last_done_on"?: string | null,"notes"?: string | null,"paused"?: boolean,"replace_as_needed"?: boolean,"replace_baseline_kind"?: string | null,"season_due_day"?: number | null,"season_due_month"?: number | null,"season_kind"?: string | null,"sled_id": string,"task_id": string,"tracks"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"inspect_baseline_at"?: string | null,"inspect_baseline_hours"?: number | null,"inspect_baseline_kind"?: string | null,"inspect_baseline_mi"?: number | null,"inspect_baseline_on"?: string | null,"inspect_each_reading"?: boolean,"inspect_interval_days"?: number | null,"inspect_interval_hours"?: number | null,"inspect_interval_mi"?: number | null,"inspect_season_day"?: number | null,"inspect_season_kind"?: string | null,"inspect_season_month"?: number | null,"interval_days"?: number | null,"interval_hours"?: number | null,"interval_mi"?: number | null,"last_done_hours"?: number | null,"last_done_mi"?: number | null,"last_done_on"?: string | null,"notes"?: string | null,"paused"?: boolean,"replace_as_needed"?: boolean,"replace_baseline_kind"?: string | null,"season_due_day"?: number | null,"season_due_month"?: number | null,"season_kind"?: string | null,"sled_id": string,"source_package_id"?: string | null,"source_package_task_id"?: string | null,"source_settings"?: Json | null,"source_synced_at"?: string | null,"task_id": string,"tracks"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"inspect_baseline_at"?: string | null,"inspect_baseline_hours"?: number | null,"inspect_baseline_kind"?: string | null,"inspect_baseline_mi"?: number | null,"inspect_baseline_on"?: string | null,"inspect_each_reading"?: boolean,"inspect_interval_days"?: number | null,"inspect_interval_hours"?: number | null,"inspect_interval_mi"?: number | null,"inspect_season_day"?: number | null,"inspect_season_kind"?: string | null,"inspect_season_month"?: number | null,"interval_days"?: number | null,"interval_hours"?: number | null,"interval_mi"?: number | null,"last_done_hours"?: number | null,"last_done_mi"?: number | null,"last_done_on"?: string | null,"notes"?: string | null,"paused"?: boolean,"replace_as_needed"?: boolean,"replace_baseline_kind"?: string | null,"season_due_day"?: number | null,"season_due_month"?: number | null,"season_kind"?: string | null,"sled_id"?: string,"task_id"?: string,"tracks"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"inspect_baseline_at"?: string | null,"inspect_baseline_hours"?: number | null,"inspect_baseline_kind"?: string | null,"inspect_baseline_mi"?: number | null,"inspect_baseline_on"?: string | null,"inspect_each_reading"?: boolean,"inspect_interval_days"?: number | null,"inspect_interval_hours"?: number | null,"inspect_interval_mi"?: number | null,"inspect_season_day"?: number | null,"inspect_season_kind"?: string | null,"inspect_season_month"?: number | null,"interval_days"?: number | null,"interval_hours"?: number | null,"interval_mi"?: number | null,"last_done_hours"?: number | null,"last_done_mi"?: number | null,"last_done_on"?: string | null,"notes"?: string | null,"paused"?: boolean,"replace_as_needed"?: boolean,"replace_baseline_kind"?: string | null,"season_due_day"?: number | null,"season_due_month"?: number | null,"season_kind"?: string | null,"sled_id"?: string,"source_package_id"?: string | null,"source_package_task_id"?: string | null,"source_settings"?: Json | null,"source_synced_at"?: string | null,"task_id"?: string,"tracks"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -767,6 +767,11 @@ isOneToOne: false
 "add_suspension_measurement_photo":
 { Args: { "p_path": string,"p_revision_id": string,"p_setting_id": string }; Returns: Json
                            },
+"apply_maintenance_package":
+{ Args: { "p_choices": Json,"p_package_id": string }; Returns: {
+              "added": number,"restored": number,"skipped": number,"sled_id": string,"updated": number
+            }[]
+                           },
 "cleanup_begin_run":
 { Args: { "p_mode": string }; Returns: number
                            },
@@ -799,6 +804,11 @@ isOneToOne: false
 "cleanup_verify_claim":
 { Args: { "p_bucket_id": string,"p_object_path": string,"p_run_id": number }; Returns: Json
                            },
+"copy_board_to_package":
+{ Args: { "p_package_id": string,"p_plan_ids": (string)[],"p_sled_id": string }; Returns: {
+              "added": number,"skipped": number,"unchanged": number,"updated": number
+            }[]
+                           },
 "create_sled":
 { Args: { "p_engine_hours"?: number,"p_garage_id"?: string,"p_make": string,"p_model": string,"p_model_year": number,"p_nickname"?: string,"p_odometer_mi": number,"p_read_on"?: string,"p_vin"?: string }; Returns: string
                            },
@@ -816,11 +826,29 @@ isOneToOne: false
 "delete_suspension_trail":
 { Args: { "p_equipment_installed"?: boolean,"p_next_active_revision_id"?: string,"p_revision_id": string,"p_version": number }; Returns: Json
                            },
+"duplicate_maintenance_package":
+{ Args: { "p_name": string,"p_package_id": string }; Returns: string
+                           },
 "finalize_suspension_draft":
 { Args: { "p_confirm"?: boolean,"p_revision_id": string,"p_version": number }; Returns: Json
                            },
+"package_link_status":
+{ Args: { "p_sled_id": string }; Returns: {
+              "customized": boolean,"link_status": string,"out_of_date": boolean,"package_id": string,"package_name": string,"package_task_id": string,"plan_id": string,"synced_at": string
+            }[]
+                           },
 "permanently_delete_sled":
 { Args: { "p_sled_id": string }; Returns: undefined
+                           },
+"preview_package_application":
+{ Args: { "p_package_id": string,"p_package_task_ids"?: (string)[],"p_sled_ids": (string)[] }; Returns: {
+              "deleted_at": string,"deleted_plan_id": string,"deleted_plan_settings": Json,"deleted_plan_version": number,"item_added_at": string,"item_position": number,"item_version": number,"outcome": string,"package_task_id": string,"plan_customized": boolean,"plan_id": string,"plan_settings": Json,"plan_source_package_id": string,"plan_version": number,"proposed_settings": Json,"same_name_plan_id": string,"same_name_task_name": string,"sled_id": string,"task_id": string,"task_name": string
+            }[]
+                           },
+"preview_package_sync":
+{ Args: { "p_package_id": string,"p_sled_ids"?: (string)[] }; Returns: {
+              "applied_settings": Json,"current_settings": Json,"customized": boolean,"deleted_plan_id": string,"deleted_plan_settings": Json,"deleted_plan_version": number,"item_position": number,"item_version": number,"kind": string,"newly_added": boolean,"outcome": string,"package_task_id": string,"plan_id": string,"plan_version": number,"proposed_settings": Json,"same_name_plan_id": string,"same_name_task_name": string,"sled_id": string,"status": string,"synced_at": string,"task_id": string,"task_name": string
+            }[]
                            },
 "reactivate_sled_share":
 { Args: { "p_share_id": string }; Returns: undefined
@@ -863,6 +891,11 @@ isOneToOne: false
 "suspension_trail_status":
 { Args: { "p_revision_ids": (string)[] }; Returns: {
               "cumulative_turns": number,"measured_at": string,"measurement": string,"measurement_needed": boolean,"photo_needed": boolean,"revision_id": string,"setting_id": string
+            }[]
+                           },
+"sync_maintenance_package":
+{ Args: { "p_choices": Json,"p_package_id": string }; Returns: {
+              "added": number,"restored": number,"skipped": number,"sled_id": string,"updated": number
             }[]
                            },
 "update_maintenance_entry":

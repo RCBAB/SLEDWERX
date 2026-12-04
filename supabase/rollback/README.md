@@ -18,9 +18,32 @@ below call for it, and preferably after talking it through.
 
 ## Order matters
 
-Roll back the newest migration first: Migration 18, then 17, then 16, then 15, then 14, then 13, then 12, then 11, then 10, then 9, then 8, then 7, then 6, then 5, then 4, then 3, then 2, then 1. Each
+Roll back the newest migration first: Migration 19, then 18, then 17, then 16, then 15, then 14, then 13, then 12, then 11, then 10, then 9, then 8, then 7, then 6, then 5, then 4, then 3, then 2, then 1. Each
 older rollback fails safely (changing nothing) while a newer migration that
 depends on it is still applied.
+
+---
+
+## `20261205090000_rollback.sql` (Migration 19)
+
+Undoes `supabase/migrations/20261205090000_maintenance_package_templates.sql`
+(Item 7a): removes the package functions, the package link on board items and
+the template settings on package tasks. Board items created or updated from a
+package stay exactly as they are (settings, starting points, history); only
+their package link is removed. Packages, service records, readings and the
+audit history are not touched.
+
+It refuses while any package task has template settings or any board item is
+linked to a package, because those would be lost, unless that is confirmed
+too:
+
+```sql
+set sledwerx.confirm_rollback = '20261205090000';
+set sledwerx.rollback_discard_package_settings = 'yes';  -- only if settings or links exist
+-- then run the whole file in the same session.
+```
+
+Tested by `scripts/test-migration-19-rollback.sh` (CI, local stack only).
 
 ---
 

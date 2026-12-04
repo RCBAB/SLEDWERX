@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Pencil, Plus, Settings2, Trash2, X } from "lucide-react";
+import Link from "next/link";
 import { useActionState, useState } from "react";
 
 import {
@@ -62,12 +63,15 @@ export function NamedRow({
   version,
   kind,
   canChange = true,
+  onDeleted,
 }: {
   id: string;
   name: string;
   version: number;
   kind: "task" | "package";
   canChange?: boolean;
+  /** Called after a successful delete (e.g. leave the package page). */
+  onDeleted?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [renameState, renameAction, renaming] = useActionState<LibraryActionState, FormData>(async (prev, formData) => {
@@ -75,7 +79,11 @@ export function NamedRow({
     if (result.ok) setEditing(false);
     return result;
   }, {});
-  const [deleteState, deleteAction, deleting] = useActionState(kind === "task" ? deleteTask : deletePackage, {});
+  const [deleteState, deleteAction, deleting] = useActionState<LibraryActionState, FormData>(async (prev, formData) => {
+    const result = await (kind === "task" ? deleteTask : deletePackage)(prev, formData);
+    if (result.ok) onDeleted?.();
+    return result;
+  }, {});
   const error = renameState.fieldErrors?.name?.[0] ?? renameState.error ?? deleteState.error;
 
   if (editing) {
@@ -140,6 +148,13 @@ export function PackageCard({ pkg, libraryTasks }: { pkg: MaintenancePackage; li
   return (
     <li className="rounded-2xl border border-white/10 bg-surface/70 p-4" data-testid="package-card">
       <NamedRow id={pkg.id} name={pkg.name} version={pkg.version} kind="package" />
+      <Link
+        href={`/garage/library/packages/${pkg.id}`}
+        className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-4 text-sm font-semibold hover:bg-white/10"
+      >
+        <Settings2 aria-hidden className="size-4" />
+        Schedules, apply &amp; synchronize
+      </Link>
       {pkg.items.length ? (
         <ol className="mt-3 divide-y divide-white/5 rounded-xl border border-white/10">
           {pkg.items.map((item, index) => (

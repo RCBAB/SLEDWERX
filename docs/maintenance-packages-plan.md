@@ -1,8 +1,9 @@
 # Maintenance package templates: implementation plan (Item 7a, Migration 19)
 
-**Status: approved 2026-12-03. PR A (Migration 19, database) was applied
-to production on 2026-12-04. PR B (the interface) is on a preview branch for
-hands-on testing and is not merged.** Sharing (Item 7) stays on hold.
+**Status: deployed 2026-12-04; in real-world user testing.** Approved
+2026-12-03. PR A (Migration 19, database) was applied to production and merged
+(PR #52) on 2026-12-04. PR B (the interface) was tested hands-on on a preview
+and merged and deployed on 2026-12-04. Sharing (Item 7) stays on hold.
 
 **Added at approval:** synchronization must identify tasks newly added to the
 package and offer to add them to the selected snowmobiles, with the same

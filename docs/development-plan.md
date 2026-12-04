@@ -21,17 +21,19 @@ designed and its open decisions settled before any implementation starts.
 | 6 | [Card typography and readability](#6-card-typography-and-readability) | Complete: merged (#43) and live; live user acceptance testing approved 2026-12-02 |
 | 7 | [Sharing screens](#7-sharing-screens) | **On hold (2026-12-03).** Stage 1 (sharing migration) built and tested on draft PR #50, not merged, not applied; Stage 2 not started |
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
-| 7a | [Maintenance package templates](#7a-maintenance-package-templates) | **Only active priority (2026-12-03).** Requirements, decisions, synchronization and the [implementation plan](maintenance-packages-plan.md) approved; PR A (Migration 19, database) in progress, not applied; interface (PR B) not started |
+| 7a | [Maintenance package templates](#7a-maintenance-package-templates) | **Deployed 2026-12-04; in real-world user testing.** Migration 19 applied to production; database (PR #52) and interface (PR B) merged and live. Bugs, usability issues and changes come from actual use |
 
-Production context (as of 2026-12-03):
+Production context (as of 2026-12-04):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
-  Production only). Migrations 1–18 are applied.
+  Production only). Migrations 1–19 are applied.
+- Maintenance Packages (Item 7a) are live and in real-world user testing.
 - Sharing invitations and email delivery are not available in production
   (sharing is on hold; nothing from it is applied).
 
-**Active work (2026-12-03):** one active project and one approval at a time.
-Item 7a (maintenance package templates) is the only active priority. Item 7
-(sharing) is on hold.
+**Active work (2026-12-04):** one active project and one approval at a time.
+Item 7a (maintenance package templates) is deployed and in real-world user
+testing; follow-up work is bugs, usability issues and changes reported from
+actual use. Item 7 (sharing) is on hold.
 - The Migration 8 cleanup runs report-only. Deletion and retention are off and
   are a separate decision; they are not a prerequisite for anything below.
 
@@ -829,9 +831,9 @@ exact stopping point and the changes required on resume are in
 ## 7a. Maintenance package templates
 
 Requested 2026-12-03 from live testing. **Plan and decisions approved
-2026-12-03. The only active priority since 2026-12-03 (sharing is on hold).
-Implementation not started; it begins only after its implementation plan is
-approved.** Implementation plan (Migration 19):
+2026-12-03. Migration 19 applied to production 2026-12-04. Database (PR #52)
+and interface (PR B) merged and deployed 2026-12-04 after hands-on testing on
+a preview; now in real-world user testing.** Implementation plan (Migration 19):
 [maintenance-packages-plan.md](maintenance-packages-plan.md).
 
 Packages become reusable, fully configured maintenance templates: each task in

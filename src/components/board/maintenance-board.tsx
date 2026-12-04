@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, CheckSquare, ClipboardList, ListChecks, Plus, Settings2, Square } from "lucide-react";
+import { Check, CheckSquare, ClipboardList, ListChecks, PackagePlus, Plus, Settings2, Square } from "lucide-react";
+import Link from "next/link";
 import { useActionState, useLayoutEffect, useState } from "react";
 
 import { addToBoard, removeFromBoard, saveSchedule, type BoardActionState } from "@/app/garage/board-actions";
@@ -12,9 +13,11 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { STATUS_LABEL, STATUS_TONE, lastDoneLine, scheduleSummary, statusLine } from "@/lib/board/describe";
 import { checksDue, itemState, itemTone, quickCheckItems, tracksInspection, type CheckItem } from "@/lib/board/tracking";
 import type { BoardRow } from "@/lib/board/types";
+import type { PackageLink } from "@/lib/packages/queries";
 import { useTimeZone } from "@/lib/sleds/use-local-today";
 
 import { CheckForm } from "./check-form";
+import { PackageLinkPanel } from "./package-link";
 import { CompleteForm, PackageForm, TONE_BAR, TONE_TEXT, type CompletionContext, type TaskRef } from "./complete-form";
 import { ScheduleFields } from "./schedule-fields";
 import { Sheet } from "./sheet";
@@ -25,6 +28,10 @@ type Props = CompletionContext & {
   rows: BoardRow[];
   canManage: boolean;
   canComplete: boolean;
+  /** Owners can apply and synchronize packages (Migration 19). */
+  isOwner?: boolean;
+  /** Each board item's package source and sync state, by plan id. */
+  packageLinks?: Record<string, PackageLink>;
 };
 
 type OpenSheet =
@@ -33,10 +40,11 @@ type OpenSheet =
   | { kind: "schedule"; row: BoardRow }
   | { kind: "add" }
   | { kind: "package" }
+  | { kind: "addPackage" }
   | null;
 
 export function MaintenanceBoard(props: Props) {
-  const { rows, canManage, canComplete, packages } = props;
+  const { rows, canManage, canComplete, packages, isOwner, packageLinks = {} } = props;
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const [session, setSession] = useState(0);
   const [selecting, setSelecting] = useState(false);
@@ -85,6 +93,12 @@ export function MaintenanceBoard(props: Props) {
           {canComplete && packages.length && !selecting ? (
             <Button type="button" variant="secondary" onClick={() => open({ kind: "package" })}>
               Complete package
+            </Button>
+          ) : null}
+          {isOwner && packages.length && !selecting ? (
+            <Button type="button" variant="secondary" onClick={() => open({ kind: "addPackage" })}>
+              <PackagePlus aria-hidden className="size-4" />
+              Add package
             </Button>
           ) : null}
           {canManage && !selecting ? (
@@ -273,7 +287,33 @@ export function MaintenanceBoard(props: Props) {
       </Sheet>
 
       <Sheet open={sheet?.kind === "schedule"} onClose={close} title={sheet?.kind === "schedule" ? sheet.row.taskName : "Schedule"}>
-        {sheet?.kind === "schedule" ? <ScheduleForm key={session} sledId={props.sledId} row={sheet.row} current={props.current} onDone={close} /> : null}
+        {sheet?.kind === "schedule" ? (
+          <>
+            {packageLinks[sheet.row.planId] ? <PackageLinkPanel sledId={props.sledId} link={packageLinks[sheet.row.planId]} planId={sheet.row.planId} onNavigate={close} /> : null}
+            <ScheduleForm key={session} sledId={props.sledId} row={sheet.row} current={props.current} onDone={close} />
+          </>
+        ) : null}
+      </Sheet>
+
+      <Sheet open={sheet?.kind === "addPackage"} onClose={close} title="Add package" description="Choose a package to apply to this snowmobile. You'll review everything before it's applied.">
+        {sheet?.kind === "addPackage" ? (
+          <ul className="divide-y divide-white/10 rounded-xl border border-white/10" data-testid="add-package-list">
+            {packages.map((p) => (
+              <li key={p.id}>
+                <Link
+                  href={`/garage/library/packages/${p.id}/apply?sled=${props.sledId}&from=board`}
+                  onClick={close}
+                  className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 hover:bg-white/5"
+                >
+                  <span className="card-title">{p.name}</span>
+                  <span className="text-sm text-muted">
+                    {p.items.length} {p.items.length === 1 ? "task" : "tasks"}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </Sheet>
 
       <Sheet open={sheet?.kind === "add"} onClose={close} title="Add to board">

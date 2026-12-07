@@ -22,6 +22,7 @@ designed and its open decisions settled before any implementation starts.
 | 7 | [Sharing screens](#7-sharing-screens) | **On hold (2026-12-03).** Stage 1 (sharing migration) built and tested on draft PR #50, not merged, not applied; Stage 2 not started |
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
 | 7a | [Maintenance package templates](#7a-maintenance-package-templates) | **Deployed 2026-12-04; in real-world user testing.** Migration 19 applied to production; database (PR #52) and interface (PR B) merged and live. Bugs, usability issues and changes come from actual use |
+| 7b | [Reported issues visibility](#7b-reported-issues-visibility) | Complete: merged (#54) and live 2026-12-07; hands-on testing passed |
 
 Production context (as of 2026-12-04):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
@@ -36,6 +37,16 @@ testing; follow-up work is bugs, usability issues and changes reported from
 actual use. Item 7 (sharing) is on hold.
 - The Migration 8 cleanup runs report-only. Deletion and retention are off and
   are a separate decision; they are not a prerequisite for anything below.
+- Next assignments (2026-12-07): Parts Inventory, then Parts Fiche. Not
+  started; requirements are being finalized separately.
+
+**Known issues (for later investigation):**
+- The browser test "comparing configurations shows numbers, active status,
+  equipment, differences and evaluations" (`e2e/suspension.spec.ts`) fails
+  intermittently with "The active configuration was changed by someone else"
+  when saving Quick Tune adjustments. Seen locally on 2026-12-07 on `main`
+  (1 of 6 runs) and on the issues visibility branch; unrelated to that change.
+  Not investigated yet.
 
 ---
 
@@ -1010,6 +1021,23 @@ migration unapplied. Assessment of the changed order:
   Synchronize (selection, side-by-side preview, customization warnings),
   Duplicate package, source and sync status in expandable task details;
   desktop, mobile, tablet and Garage Mode.
+
+## 7b. Reported issues visibility
+
+Requested 2026-12-07 from weekend real-world testing. **Complete: merged
+(#54) and live 2026-12-07.**
+
+- One open-issues panel in the same place on the Garage Board (Cards,
+  Compact, Wall Display, Garage Mode) and the snowmobile page
+  (`ActiveIssues`, `src/components/issues/critical-warning.tsx`).
+- Every open issue, sorted Critical, High, Medium, Low, with the existing
+  priority colors; each opens its issue details.
+- With an open Critical issue the panel is red ("Not ready to ride");
+  otherwise it is neutral with the open-issue count. Readiness is unchanged:
+  only open Critical issues make a snowmobile Not ready.
+- Resolved and deleted issues leave the panel. The board's separate
+  three-issue list was replaced by the panel; the snowmobile page keeps its
+  full Issues section and history.
 
 ## 8. Remaining deferred features
 

@@ -1,7 +1,9 @@
 # Parts Inventory: implementation plan (Observation #2, Migration 20)
 
-**Status: draft for approval (2026-12-07). No database or application changes
-have been made.** Parts Fiche integration is out of scope.
+**Status: approved 2026-12-07 with the clarifications below (D4, D12).
+Migration 20 is in development and local testing; nothing is applied to
+production.** Parts Fiche integration starts only after Parts Inventory is
+complete and approved.
 
 Purpose: know what spare parts I have, how many, where they are, and which
 snowmobiles they fit. The plan reuses the existing service records, issue log,
@@ -32,51 +34,60 @@ database's record guard, versioning, audit and Recently Deleted conventions.
 | D1 | **Shopping list doesn't exist** | Build a simple shopping list as part of this assignment (it is required by sections 6, 9 and 13): one garage-wide list with Need to Order / Ordered / Received / Cancelled, partial receiving, and links to a part, a maintenance task (board item) and/or an issue. No suppliers, prices or order tracking beyond that. |
 | D2 | **Who can use inventory** | Owner only. Inventory is garage-wide and garages are private to their owner. People a snowmobile is shared with (sharing is on hold) keep today's manual part entry and never see inventory. |
 | D3 | **No double counting of costs** | Adding stock (even with a purchase price) is **not** an expense. A part becomes an expense only when it is recorded as installed on a service record: the service record's part line copies the part's unit price (editable) and the existing totals include it once. Deducting without a service record (e.g. resolving an issue manually, "sold", "damaged") records no expense. |
-| D4 | **Editing or deleting a service record after a deduction** | Stock is not changed automatically. The deduction stays as its own transaction (linked to the record), and the edit form says "Inventory was deducted for this record; changes here don't change stock." Use Add Stock (reason: inventory correction) to return parts. Automatic reversal can come later if wanted. |
+| D4 | **Deleting or editing a service record after a deduction** (approved with clarification) | **Delete:** the delete confirmation offers "Return the parts to inventory" or "Delete without changing inventory". Stock is never returned automatically. A return is a transaction that reverses one deduction; each deduction can be returned only once (database constraint), so repeated or retried returns are refused. **Restore from Recently Deleted:** the record comes back without changing stock; if its parts had been returned, the restore offers "Deduct the parts again", which reverses each return at most once. **Edit:** stock is not changed; the edit form shows "Inventory was deducted for this record; changes here don't change stock. Use Add Stock or Remove Stock to correct it." |
 | D5 | **Quantities** | Decimals allowed (two places, as service records already use: 1.5 quarts of oil). Never negative, enforced in the database. No units of measure (not requested). |
-| D6 | **Deleting parts and locations** | Parts and locations go to Recently Deleted (30-day restore), like everything else; zero-quantity parts are kept and never removed automatically. A location that still holds stock can't be deleted until its stock is moved or set to unassigned. Inventory tables are **not** registered with the cleanup purge (deletion and retention stay off; no change to the cleanup system). |
+| D6 | **Deleting parts and locations** | Parts and locations go to Recently Deleted (30-day restore), like everything else; zero-quantity parts are kept and never removed automatically. A location that still holds stock can't be deleted until its stock is moved or set to unassigned. **Adjusted during development (needs your OK):** the cleanup system's own safety check requires every Recently Deleted table and photo bucket to be registered, otherwise it reports "registry incomplete" and blocks itself. The inventory tables and the `part-photos` bucket are therefore registered, exactly like issues and suspension photos. Deletion and retention stay **off**, so nothing is ever purged; no change to the cleanup system itself. |
 | D7 | **Part numbers** | One table of part numbers per part: primary (one), alternates, and manual relationships labelled OEM, aftermarket, supersedes or superseded by. Matching ignores case, spaces and hyphens only (as specified); the original text is shown. Duplicates are warned about, never merged. |
 | D8 | **Year/Make/Model compatibility** | Manual records with a year range (from/to, either optional), make and model, next to links to owned snowmobiles; plus a "Universal" flag. No catalog lookups (Parts Fiche later). |
 | D9 | **CSV import** | Built in without a new library (a small CSV parser with tests). Imports parts, quantities and locations only; photos, compatibility and part-number relationships are added afterwards. Preview, validation and duplicate detection before saving; nothing is saved until confirmed. Up to 500 rows per import. |
 | D10 | **Deduction is atomic with the service record** | A new version of `save_maintenance_entry` (in Migration 20, earlier migrations untouched) takes optional inventory lines and deducts them in the same transaction under the record's existing idempotency key. A retried completion returns the first result and never deducts twice. |
 | D11 | **Storage limits** | Photos resized as today (Supabase Free: 1 GB storage). Up to 6 photos per part and per location, like issues. |
-| D12 | **Delivery in two stages** | See section 7. Stage 1 (target: before the weekend) gives a fully usable inventory, locations, stock actions, shopping list and receiving, and Log service integration. Stage 2 (following week) adds issue Parts Needed, Mark Done / Complete Package parts selection and CSV import. All database changes ship in Migration 20 at the start, so there is one production SQL step. |
+| D12 | **Two stages, no fixed calendar** (approved) | Stage 1 gives a fully usable inventory, locations, stock actions, shopping list and receiving, and Log service integration. Stage 2 adds issue Parts Needed, Mark Done / Complete Package parts selection and CSV import, and starts as soon as Stage 1 passes hands-on testing. All database changes ship in Migration 20 first, so there is one production SQL step. |
 
 ---
 
 ## 3. Database changes (Migration 20, additive only)
 
-All tables: owner RLS through the garage, the existing record guard
-(`created_by/updated_by`, `version`), audit log, and soft delete where noted.
-Business changes go through `security invoker` RPCs with row locks.
+`supabase/migrations/20261208090000_parts_inventory.sql`. Inventory rows are
+keyed to their owner (`owner_id`, like the task library: one garage-wide
+inventory per owner, private to them). Every table uses the existing
+conventions: record guard, `version` conflict checks, audit log, Recently
+Deleted (30 days), no hard deletes.
 
 | Table | Purpose |
 |---|---|
-| `parts` | garage_id, name (required), manufacturer, category, condition (new / used / rebuilt, optional), unit_price numeric(10,2) ≥ 0, min_quantity ≥ 0, is_universal, notes, soft delete, version |
-| `part_numbers` | part_id, number (as entered), `normalized` (generated: lower case, spaces and hyphens removed), kind (primary / alternate / oem / aftermarket / supersedes / superseded_by), note. One primary per part. Indexed on `normalized` for search and matching |
-| `part_locations` | garage_id, name (unique per garage, case-insensitive), description, notes, soft delete |
-| `part_stock` | part_id, location_id (null = unassigned), quantity ≥ 0. One row per part and location. Total = sum (calculated, never stored twice) |
-| `part_transactions` | Append-only history: part, kind (add / remove / transfer / receive / install / correction), quantity, from/to location, reason (purchased / installed / sold / damaged-discarded / inventory correction / other), notes, date, links to service record / issue / shopping item, `client_request_id` (unique per user: no duplicate transactions) |
-| `part_sled_fits` | part_id, sled_id (owner's snowmobiles) |
-| `part_vehicle_fits` | part_id, year_from, year_to, make, model |
-| `part_photos`, `part_location_photos` | Private bucket `part-photos`, same pattern as issue photos |
-| `shopping_items` | garage_id, part_id (optional), name, part number, quantity, quantity_received, status (need_to_order / ordered / received / cancelled), notes, links to a maintenance plan and/or issue, soft delete |
-| `issue_parts_needed` | issue_id, part_id (optional), name, part number, quantity |
-| `maintenance_entry_parts` (+ column) | `part_id` (optional link to inventory; existing rows untouched) |
+| `parts` | name (required), manufacturer, category, condition (new / used / rebuilt, optional), unit_price ≥ 0, min_quantity ≥ 0, is_universal, notes |
+| `part_numbers` | number as entered, `normalized` (generated: lower case, spaces and hyphens removed), kind (primary / alternate / oem / aftermarket / supersedes / superseded_by), note. One primary per part; a number once per part; never unique across parts (duplicates are warned about, never merged) |
+| `part_locations` | name (unique per owner, ignoring case), description, notes. Can't be deleted while it holds stock |
+| `part_stock` | part, location (null = unassigned), quantity > 0. Empty rows are removed; total = sum. Written only by the inventory functions |
+| `part_transactions` | Append-only history: add / remove / transfer / receive / install / return, quantity, from/to location, reason (purchased / installed / sold / damaged / correction / other), notes, date, links to service record and part line, issue, shopping item; idempotency key; `reverses_id` (each deduction returned at most once, each return re-deducted at most once) |
+| `part_sled_fits` | owned snowmobiles a part fits |
+| `part_vehicle_fits` | year_from, year_to (optional), make, model |
+| `inventory_photos` | photos of a part or a location (6 each), private bucket `part-photos` |
+| `shopping_items` | optional part, name, part number, quantity, quantity_received, status (need_to_order / ordered / received / cancelled), notes, links to a board item and/or issue |
+| `issue_parts_needed` | issue, optional part, name, part number, quantity, note (sled record: visible to people the sled is shared with, follows the issue to Recently Deleted and back) |
+| `maintenance_entry_parts.part_id` | new optional column: the inventory part a line came from |
+| view `part_inventory` | parts with total on hand, primary number and stock status: **out** (0), **low** (minimum set and on hand at or below it), **ok** |
 
-RPCs: `adjust_part_stock` (add / remove with reason), `transfer_part_stock`,
-`save_part` (with numbers, fits, initial stock; Save & Add Another uses it),
-`find_part_matches(number)`, `receive_shopping_item` (partial; to an existing
-or new part, a location, or "installed immediately" with no stock change),
-`import_parts` (CSV batch, all-or-nothing), new `save_maintenance_entry`
-version (D10), `resolve_issue_with_parts` (deduct parts used after
-confirmation). Stock availability for issues and shortages is computed in
-queries, so it always reflects current stock.
+Functions: `save_part` (create/edit with numbers, compatibility and initial
+stock), `adjust_part_stock` (add / remove with reason), `transfer_part_stock`,
+`find_part_matches`, `issue_parts_availability` (sufficient / partial / out,
+by location, always live), `receive_shopping_item` (partial; into stock or
+"installed immediately"), `delete_service_record` (optional return),
+`restore_service_record` (optional deduct again), `resolve_issue_with_parts`,
+`import_parts` (CSV batch, all or nothing, creates missing locations by
+name), and a new `save_maintenance_entry` (same signature; lines may carry
+`part_id`, `location_id`, `deduct`).
 
-Safeguards: `quantity >= 0` checks plus locked updates (no negative stock even
-with two tabs), transfers never change the total, idempotency keys on every
-stock-changing call, a version check on edits, owner-only RLS, limits (500
-CSV rows, 100 lines per service record as today).
+Safeguards: every stock change locks the part first, so two devices can't
+take stock below zero; every stock-changing call has an idempotency key;
+stock always equals the sum of its history; owner-only RLS; low-level stock
+helpers can't be called directly.
+
+Tests: `supabase/tests/database/026_parts_inventory.test.sql` (162 checks),
+`scripts/test-migration-20-concurrency.sh` (two real sessions at once),
+`scripts/test-migration-20-rollback.sh` with
+`supabase/rollback/20261208090000_rollback.sql`.
 
 ---
 
@@ -140,11 +151,12 @@ scanning, automatic merging, sharing inventory with other users.
 
 ## 7. Delivery
 
-| Step | Content | When |
-|---|---|---|
-| 1 | Plan approval (this document) | — |
-| 2 | Migration 20 PR with database tests; you apply it in the SQL Editor | Tue–Wed |
-| 3 | Stage 1 interface on a preview: inventory, locations, stock actions, matching, Quick/Detailed entry, low stock, shopping list and receiving, Log service integration | Thu–Fri, for weekend testing |
-| 4 | Stage 2 on a preview: issue Parts Needed and deduction, Mark Done / Complete Package, CSV import | Following week |
+| Step | Content |
+|---|---|
+| 1 | Plan approved (2026-12-07) |
+| 2 | Migration 20 with database tests, tested locally and presented for approval; you then apply it in the SQL Editor |
+| 3 | Stage 1 interface on a preview for hands-on testing: inventory, locations, stock actions, matching, Quick/Detailed entry, low stock, shopping list and receiving, Log service integration (including delete/return/restore, D4) |
+| 4 | Stage 2 on a preview, immediately after Stage 1 is approved: issue Parts Needed and deduction, Mark Done / Complete Package, CSV import |
 
-Each stage is merged only after your hands-on approval.
+No fixed dates: each step starts when the previous one is approved, and each
+stage is merged only after your hands-on approval.

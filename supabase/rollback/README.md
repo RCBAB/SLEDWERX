@@ -18,9 +18,35 @@ below call for it, and preferably after talking it through.
 
 ## Order matters
 
-Roll back the newest migration first: Migration 19, then 18, then 17, then 16, then 15, then 14, then 13, then 12, then 11, then 10, then 9, then 8, then 7, then 6, then 5, then 4, then 3, then 2, then 1. Each
+Roll back the newest migration first: Migration 20, then 19, then 18, then 17, then 16, then 15, then 14, then 13, then 12, then 11, then 10, then 9, then 8, then 7, then 6, then 5, then 4, then 3, then 2, then 1. Each
 older rollback fails safely (changing nothing) while a newer migration that
 depends on it is still applied.
+
+---
+
+## `20261208090000_rollback.sql` (Migration 20)
+
+Undoes `supabase/migrations/20261208090000_parts_inventory.sql` (Parts
+Inventory): removes the inventory tables (parts, part numbers, locations,
+stock, stock history, compatibility, photos, shopping list, issue Parts
+Needed), the `part_inventory` view, the inventory functions, the
+`maintenance_entry_parts.part_id` link, the `part-photos` bucket and its
+policies, and its cleanup registry rows, and puts `save_maintenance_entry`
+back exactly as Migration 4 defined it. Service records and their part lines
+(names, numbers, quantities, costs), issues, readings and the audit history
+stay.
+
+It refuses while any inventory data exists, because it would be lost, unless
+that is confirmed too. It always refuses while the `part-photos` bucket holds
+files (fix forward instead):
+
+```sql
+set sledwerx.confirm_rollback = '20261208090000';
+set sledwerx.rollback_discard_inventory = 'yes';  -- only if inventory data exists
+-- then run the whole file in the same session.
+```
+
+Tested by `scripts/test-migration-20-rollback.sh` (CI, local stack only).
 
 ---
 

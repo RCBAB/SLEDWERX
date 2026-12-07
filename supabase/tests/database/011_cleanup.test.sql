@@ -247,7 +247,9 @@ select is_empty($$
 select is_empty($$ select id from storage.buckets where id like '%-photos' except select bucket_id from private.storage_cleanup_buckets $$,
   'every SledWerx photo bucket is registered');
 select is((select string_agg(distinct bucket_id, ',' order by bucket_id) from private.storage_reference_columns),
-  'issue-photos,sled-photos,suspension-photos', 'each bucket has its reference column');
+  -- Migration 20 adds part-photos (this file also runs after its rollback).
+  'issue-photos,' || case when (to_regclass('public.inventory_photos') is not null) then 'part-photos,' else '' end || 'sled-photos,suspension-photos',
+  'each bucket has its reference column');
 
 -- ---------------------------------------------------------------------------
 -- Access control: service role and database owner only
@@ -338,7 +340,7 @@ update public.sled_issues set deleted_at = now() - interval '30 days' where id =
 select is((private.cleanup_report_files(private.cleanup_begin_run('report', 'manual')) ->> 'storage_unreadable')::boolean, true,
   'empty Storage while records point at files is flagged as unreadable');
 select is((select count(*)::int from private.cleanup_runs r, jsonb_each(r.summary -> 'files' -> 'buckets') b
-           where r.status = 'running' and (b.value ->> 'blocked')::boolean), 3,
+           where r.status = 'running' and (b.value ->> 'blocked')::boolean), 3 + case when (to_regclass('public.inventory_photos') is not null) then 1 else 0 end,
   'and every bucket is blocked');
 select private.cleanup_finish_run(id) from private.cleanup_runs where status = 'running';
 
@@ -381,8 +383,9 @@ reset role;
 set local request.jwt.claims = '';
 select ok(exists (select 1 from storage.objects where name = pg_temp.v('sus_mech')),
   'mechanics still cannot delete photo files (storage policy unchanged)');
-select is((select count(*)::int from pg_policies where schemaname = 'storage' and policyname like 'SledWerx%' and permissive = 'PERMISSIVE'), 10,
-  'the ten existing SledWerx storage policies are unchanged');
+select is((select count(*)::int from pg_policies where schemaname = 'storage' and policyname like 'SledWerx%' and permissive = 'PERMISSIVE'),
+  10 + case when (to_regclass('public.inventory_photos') is not null) then 3 else 0 end,
+  'the ten existing SledWerx storage policies are unchanged (plus Migration 20''s three part-photo policies)');
 select is((select string_agg(cmd || ':' || permissive, ',' order by cmd) from pg_policies
            where schemaname = 'storage' and policyname like 'SledWerx cleanup:%'), 'INSERT:RESTRICTIVE,UPDATE:RESTRICTIVE',
   'the cleanup adds only two restrictive storage policies (uploads and overwrites)');
@@ -787,7 +790,8 @@ select private.cleanup_finish_run(pg_temp.v('run_reg')::bigint);
 insert into t select 'run_reg2', private.cleanup_begin_run('report')::text;
 select lives_ok($$ select private.cleanup_process_records(pg_temp.v('run_reg2')::bigint) $$, 'a report run still runs');
 select is((select count(*)::int from jsonb_each(private.cleanup_report_files(pg_temp.v('run_reg2')::bigint) -> 'buckets') b
-           where (b.value ->> 'blocked')::boolean), 3, 'with every bucket blocked');
+           where (b.value ->> 'blocked')::boolean), 3 + case when (to_regclass('public.inventory_photos') is not null) then 1 else 0 end,
+  'with every bucket blocked');
 select private.cleanup_finish_run(pg_temp.v('run_reg2')::bigint);
 insert into private.storage_reference_columns values ('issue-photos', 'sled_issue_photos', 'path');
 select is(private.cleanup_registry_problems(), '{}'::text[], 'the registry is complete again');

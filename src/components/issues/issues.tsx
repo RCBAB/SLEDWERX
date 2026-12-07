@@ -2,7 +2,7 @@
 
 import { AlertTriangle, Camera, CheckCircle2, ChevronDown, Pencil, Plus, RotateCcw, Trash2, Wrench, X } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useActionState, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import {
   addIssuePhoto,
@@ -15,6 +15,7 @@ import {
   type IssueActionState,
 } from "@/app/garage/issue-actions";
 import { Sheet } from "@/components/board/sheet";
+import { useRegisterIssueOpener } from "@/components/issues/critical-warning";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
@@ -81,6 +82,12 @@ export function SledIssues(props: Props) {
     setSheet(next);
   };
   const close = () => setSheet(null);
+  // A critical-issue warning elsewhere on the page opens an issue's details here.
+  const openDetail = useCallback((id: string) => {
+    setSession((n) => n + 1);
+    setSheet({ kind: "detail", id });
+  }, []);
+  useRegisterIssueOpener(openDetail);
   const current = sheet && "id" in sheet ? issues.find((i) => i.id === sheet.id) : undefined;
   const shown = variant === "board" ? open.slice(0, BOARD_LIMIT) : open;
   const more = open.length - shown.length;

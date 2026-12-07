@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ClipboardList, Keyboard, LayoutGrid, OctagonAlert, Maximize, Minimize, Monitor, Package, Plus, Rows3, Settings2, X } from "lucide-react";
+import { Check, ClipboardList, Keyboard, LayoutGrid, Maximize, Minimize, Monitor, Package, Plus, Rows3, Settings2, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useState, useTransition } from "react";
 
@@ -12,6 +12,7 @@ import { useGarageMode } from "@/components/keyboard/garage-mode";
 import { TrackingButtons, TrackingChips, TrackingLines } from "@/components/board/tracking-card";
 import { useRefreshOnReturn } from "@/components/board/use-refresh-on-return";
 import { SledPhoto } from "@/components/sleds/sled-photo";
+import { CriticalIssueWarning, IssueOpenerProvider } from "@/components/issues/critical-warning";
 import { SledIssues } from "@/components/issues/issues";
 import { SuspensionSummary } from "@/components/suspension/suspension-summary";
 import { StatusBadge } from "@/components/sleds/status-badge";
@@ -179,11 +180,13 @@ export function GarageBoard({ data, initialWall }: { data: GarageBoardData; init
             >
               {section.sleds.map((entry) => (
                 <li key={entry.sled.id} className="min-w-0">
-                  {layout === "cards" ? (
-                    <SledCard entry={entry} userId={data.userId} packages={data.packages} photoUploads={data.suspensionPhotoUploads} big={big} onOpen={open} />
-                  ) : (
-                    <SledTable entry={entry} userId={data.userId} packages={data.packages} photoUploads={data.suspensionPhotoUploads} big={big} onOpen={open} />
-                  )}
+                  <IssueOpenerProvider>
+                    {layout === "cards" ? (
+                      <SledCard entry={entry} userId={data.userId} packages={data.packages} photoUploads={data.suspensionPhotoUploads} big={big} onOpen={open} />
+                    ) : (
+                      <SledTable entry={entry} userId={data.userId} packages={data.packages} photoUploads={data.suspensionPhotoUploads} big={big} onOpen={open} />
+                    )}
+                  </IssueOpenerProvider>
                 </li>
               ))}
             </ul>
@@ -473,29 +476,8 @@ function DoneButton({
   );
 }
 
-/**
- * An unresolved Critical issue: the sled isn't ready to ride. Shown in red on
- * the Garage Board, separate from the maintenance status (which is unchanged).
- */
 function RideWarning({ entry, big, className }: { entry: GarageBoardSled; big: boolean; className?: string }) {
-  const critical = entry.issues.filter((i) => i.priority === "critical");
-  if (!hasCriticalIssue(entry.issues)) return null;
-  return (
-    <p
-      role="status"
-      data-testid="ride-warning"
-      className={cn(
-        "flex items-start gap-2 rounded-lg border border-red-500/60 bg-red-500/15 px-3 py-2 font-semibold text-red-200",
-        big ? "text-lg" : "text-sm",
-        className,
-      )}
-    >
-      <OctagonAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-red-400" />
-      <span>
-        Not ready to ride: {critical.length === 1 ? `critical issue “${critical[0].title}”` : `${critical.length} critical issues`}
-      </span>
-    </p>
-  );
+  return <CriticalIssueWarning issues={entry.issues} big={big} className={className} />;
 }
 
 /** Open issues on the board: up to 3, then a count; report, view, resolve. */

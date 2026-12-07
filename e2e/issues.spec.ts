@@ -190,6 +190,12 @@ test("Garage Board: open issues, up to three per sled, and the ready-to-ride war
   // Compact shows the same; resolving the critical issue clears the warning.
   await garage(page).getByRole("group", { name: "Layout" }).getByRole("button", { name: "Compact" }).click();
   await expect(sled.getByTestId("ride-warning")).toBeVisible();
+  // The warning opens the critical issue's details.
+  await sled.getByTestId("ride-warning-issue").click();
+  const fromWarning = page.getByRole("dialog", { name: "Brake failure" });
+  await expect(fromWarning.getByTestId("issue-detail")).toBeVisible();
+  await fromWarning.getByRole("button", { name: "Close" }).click();
+  await expect(fromWarning).toBeHidden();
   const dialog = await openIssue(page, sled, "Brake failure");
   await dialog.getByRole("button", { name: "Resolve" }).click();
   const resolve = page.getByRole("dialog", { name: "Resolve issue" });

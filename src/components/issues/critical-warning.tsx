@@ -1,19 +1,20 @@
 "use client";
 
-import { ChevronRight, OctagonAlert } from "lucide-react";
+import { AlertTriangle, ChevronRight, OctagonAlert } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, type ReactNode, type RefObject } from "react";
 
 import { cn } from "@/components/ui/cn";
-import { hasCriticalIssue, type Issue } from "@/lib/issues/types";
+import { PriorityBadge } from "@/components/issues/priority-badge";
+import { hasCriticalIssue, issueDetailLine, issueSummary, sortIssues, type Issue } from "@/lib/issues/types";
 
 type Opener = (issueId: string) => void;
 
 const IssueOpenerContext = createContext<RefObject<Opener | null> | null>(null);
 
 /**
- * Lets a critical-issue warning open an issue's details in the sled's issue
- * list (SledIssues), wherever on the page each of them is rendered. Wrap one
- * sled's warning and issue list in it.
+ * Lets the open-issues panel (ActiveIssues) open an issue's details in the
+ * sled's issue list (SledIssues), wherever on the page each of them is
+ * rendered. Wrap one sled's panel and issue list in it.
  */
 export function IssueOpenerProvider({ children }: { children: ReactNode }) {
   const ref = useRef<Opener | null>(null);
@@ -33,54 +34,67 @@ export function useRegisterIssueOpener(open: Opener) {
 }
 
 /**
- * An unresolved Critical issue: the sled isn't ready to ride. Shown in red on
- * the Garage Board and the sled page, separate from the maintenance status
- * (which is unchanged). Each critical issue opens its details.
+ * Every open issue, most urgent first (Critical, High, Medium, Low), each one
+ * opening its details. Shown in the same place on the Garage Board and the
+ * sled page. With an open Critical issue the panel is red and says the sled
+ * isn't ready to ride (the readiness rule itself is unchanged: hasCriticalIssue).
+ * Resolved and deleted issues aren't open, so they leave the panel.
  */
-export function CriticalIssueWarning({ issues, big = false, className }: { issues: Issue[]; big?: boolean; className?: string }) {
+export function ActiveIssues({ issues, big = false, className }: { issues: Issue[]; big?: boolean; className?: string }) {
   const ref = useContext(IssueOpenerContext);
-  if (!hasCriticalIssue(issues)) return null;
-  const critical = issues.filter((i) => i.status === "open" && i.priority === "critical");
-  const open = (id: string) => ref?.current?.(id);
-  const button = cn(
-    "flex w-full items-center gap-2 rounded-md text-left hover:bg-red-500/15 focus-visible:outline-2 focus-visible:outline-red-300",
-    big ? "min-h-14" : "min-h-11",
-  );
+  const open = sortIssues(issues.filter((i) => i.status === "open"));
+  if (!open.length) return null;
+  const critical = open.filter((i) => i.priority === "critical");
+  const notReady = hasCriticalIssue(open);
 
   return (
     <div
-      role="status"
-      data-testid="ride-warning"
+      data-testid="active-issues"
+      data-critical={notReady ? "true" : "false"}
       className={cn(
-        "rounded-lg border border-red-500/60 bg-red-500/15 px-3 py-1 font-semibold text-red-200",
+        "rounded-lg border px-3 py-1",
+        notReady ? "border-red-500/60 bg-red-500/15" : "border-white/10 bg-background/40",
         big ? "text-lg" : "text-sm",
         className,
       )}
     >
-      {critical.length === 1 ? (
-        <button type="button" className={button} data-testid="ride-warning-issue" onClick={() => open(critical[0].id)}>
+      {notReady ? (
+        <p role="status" data-testid="ride-warning" className={cn("flex items-center gap-2 font-semibold text-red-200", big ? "min-h-14" : "min-h-11")}>
           <OctagonAlert aria-hidden className="size-5 shrink-0 text-red-400" />
-          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">Not ready to ride: critical issue “{critical[0].title}”</span>
-          <ChevronRight aria-hidden className="size-5 shrink-0 text-red-300" />
-        </button>
+          <span className="min-w-0 [overflow-wrap:anywhere]">
+            Not ready to ride: {critical.length === 1 ? `critical issue “${critical[0].title}”` : `${critical.length} critical issues`}
+          </span>
+        </p>
       ) : (
-        <>
-          <p className={cn("flex items-center gap-2", big ? "min-h-14" : "min-h-11")}>
-            <OctagonAlert aria-hidden className="size-5 shrink-0 text-red-400" />
-            <span>Not ready to ride: {critical.length} critical issues</span>
-          </p>
-          <ul className="mb-1 space-y-1 border-t border-red-500/30 pt-1">
-            {critical.map((issue) => (
-              <li key={issue.id}>
-                <button type="button" className={cn(button, "pl-7")} data-testid="ride-warning-issue" onClick={() => open(issue.id)}>
-                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">“{issue.title}”</span>
-                  <ChevronRight aria-hidden className="size-5 shrink-0 text-red-300" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
+        <p data-testid="issue-summary" className={cn("flex items-center gap-2 font-semibold text-foreground/90", big ? "min-h-14" : "min-h-11")}>
+          <AlertTriangle aria-hidden className="size-5 shrink-0 text-amber-300" />
+          <span>{issueSummary(open)}</span>
+        </p>
       )}
+      <ul className={cn("mb-1 space-y-1 border-t pt-1", notReady ? "border-red-500/30" : "border-white/10")} data-testid="active-issue-list">
+        {open.map((issue) => (
+          <li key={issue.id} data-testid="issue-row" data-priority={issue.priority} data-status={issue.status}>
+            <button
+              type="button"
+              aria-label={`View issue ${issue.title}`}
+              onClick={() => ref?.current?.(issue.id)}
+              className={cn(
+                "flex w-full items-center gap-2 rounded-md px-1 text-left font-semibold hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-accent",
+                big ? "min-h-14" : "min-h-11",
+              )}
+            >
+              <PriorityBadge priority={issue.priority} className={cn("w-20 justify-center", big && "w-24 text-sm")} />
+              <span className="min-w-0 flex-1 py-1">
+                <span className="block text-foreground [overflow-wrap:anywhere]" data-testid="issue-title">
+                  {issue.title}
+                </span>
+                <span className="block card-detail font-normal text-muted">{issueDetailLine(issue)}</span>
+              </span>
+              <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

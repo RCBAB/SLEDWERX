@@ -19,6 +19,8 @@ const label = (scope: Page | Locator, text: string, exact = false) => visible(sc
 const garage = (page: Page) => visible(page.getByTestId("garage-board"));
 const garageSled = (page: Page, name: string) => garage(page).getByRole("article", { name, exact: true });
 const sledCard = (page: Page, name: string) => visible(page.getByTestId("sled-card")).filter({ hasText: name });
+const activeIssue = (scope: Locator, title: string) =>
+  scope.getByTestId("issue-row").filter({ hasText: title }).getByRole("button");
 const pageBadge = (page: Page) => visible(page.locator("#sled-name").locator("xpath=..").getByTestId("sled-status"));
 
 async function reportIssue(page: Page, scope: Page | Locator, sledName: string, title: string, priority: string) {
@@ -55,6 +57,9 @@ test("an open Critical issue shows Not ready instead of Ready, everywhere, until
   await page.goto("/garage/board");
   await reportIssue(page, garageSled(page, "Big Blue"), "Big Blue", "Track squeak", "High");
   await expectBadge(garageSled(page, "Big Blue").getByTestId("sled-status"), "ready", "Ready");
+  // It is still listed in the issues panel, which isn't red.
+  await expect(garageSled(page, "Big Blue").getByTestId("active-issues")).toHaveAttribute("data-critical", "false");
+  await expect(garageSled(page, "Big Blue").getByTestId("ride-warning")).toHaveCount(0);
 
   // Two Critical issues: Not ready on the Garage Board (Cards and Compact), with the warning banner.
   await reportIssue(page, garageSled(page, "Big Blue"), "Big Blue", "Brake failure", "Critical");
@@ -63,16 +68,16 @@ test("an open Critical issue shows Not ready instead of Ready, everywhere, until
   await expectBadge(board.getByTestId("sled-status"), "not_ready", "Not ready");
   await expect(board.getByTestId("sled-status")).not.toContainText(/^Ready/);
   await expect(board.getByTestId("ride-warning")).toContainText("Not ready to ride: 2 critical issues");
-  // Each critical issue is listed and opens its details.
-  await expect(board.getByTestId("ride-warning-issue")).toHaveText(["“Brake failure”", "“Throttle sticks”"]);
-  await board.getByTestId("ride-warning-issue").filter({ hasText: "Throttle sticks" }).click();
+  // Every open issue is listed, critical first, and each opens its details.
+  await expect(board.getByTestId("active-issues").getByTestId("issue-title")).toHaveText(["Brake failure", "Throttle sticks", "Track squeak"]);
+  await activeIssue(board, "Throttle sticks").click();
   let detail = page.getByRole("dialog", { name: "Throttle sticks" });
   await expect(detail.getByTestId("issue-detail")).toBeVisible();
   await detail.getByRole("button", { name: "Close" }).click();
   await expect(detail).toBeHidden();
   await garage(page).getByRole("group", { name: "Layout" }).getByRole("button", { name: "Compact" }).click();
   await expectBadge(board.getByTestId("sled-status"), "not_ready", "Not ready");
-  await expect(board.getByTestId("ride-warning-issue")).toHaveCount(2);
+  await expect(board.getByTestId("active-issues").getByTestId("issue-row")).toHaveCount(3);
 
   // Wall Display uses the same heading.
   await page.goto("/garage/board?display=wall");
@@ -81,11 +86,11 @@ test("an open Critical issue shows Not ready instead of Ready, everywhere, until
   // The sled page and My Snowmobiles agree.
   await page.goto(`/garage/${sledId}`);
   await expectBadge(pageBadge(page), "not_ready", "Not ready");
-  // The sled page shows the same warning, and each issue opens its details.
-  const warning = visible(page.getByTestId("ride-warning"));
-  await expect(warning).toContainText("Not ready to ride: 2 critical issues");
-  await expect(warning.getByTestId("ride-warning-issue")).toHaveText(["“Brake failure”", "“Throttle sticks”"]);
-  await warning.getByTestId("ride-warning-issue").filter({ hasText: "Brake failure" }).click();
+  // The sled page shows the same panel, and each issue opens its details.
+  await expect(visible(page.getByTestId("ride-warning"))).toContainText("Not ready to ride: 2 critical issues");
+  const panel = visible(page.getByTestId("active-issues"));
+  await expect(panel.getByTestId("issue-priority")).toHaveText(["Critical", "Critical", "High"]);
+  await activeIssue(panel, "Brake failure").click();
   detail = page.getByRole("dialog", { name: "Brake failure" });
   await expect(detail.getByTestId("issue-detail")).toBeVisible();
   await detail.getByRole("button", { name: "Close" }).click();
@@ -118,6 +123,8 @@ test("an open Critical issue shows Not ready instead of Ready, everywhere, until
   await expect(dialog).toBeHidden();
   await expectBadge(pageBadge(page), "ready", "Ready");
   await expect(visible(page.getByTestId("ride-warning"))).toHaveCount(0);
+  // The High issue stays listed; resolved and deleted issues are gone from the panel.
+  await expect(visible(page.getByTestId("active-issues")).getByTestId("issue-title")).toHaveText(["Track squeak"]);
   await page.goto("/garage/board");
   await expectBadge(garageSled(page, "Big Blue").getByTestId("sled-status"), "ready", "Ready");
   await expect(garageSled(page, "Big Blue").getByTestId("ride-warning")).toHaveCount(0);

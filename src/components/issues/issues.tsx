@@ -16,6 +16,7 @@ import {
 } from "@/app/garage/issue-actions";
 import { Sheet } from "@/components/board/sheet";
 import { useRegisterIssueOpener } from "@/components/issues/critical-warning";
+import { PRIORITY_STYLE, PriorityBadge } from "@/components/issues/priority-badge";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
@@ -24,7 +25,7 @@ import { FormActions } from "@/components/ui/form-actions";
 import { SubmitButton } from "@/components/ui/submit-button";
 import type { ServiceOption } from "@/lib/issues/queries";
 import { PhotoError, uploadIssuePhoto } from "@/lib/issues/photo-upload";
-import { MAX_ISSUE_PHOTOS, PRIORITIES, PRIORITY_LABEL, type Issue, type IssuePriority } from "@/lib/issues/types";
+import { MAX_ISSUE_PHOTOS, PRIORITIES, PRIORITY_LABEL, issueDetailLine, type Issue, type IssuePriority } from "@/lib/issues/types";
 import type { SledRole } from "@/lib/sleds/constants";
 import { formatDate, formatMiles } from "@/lib/sleds/format";
 import { serviceCapabilities } from "@/lib/sleds/permissions";
@@ -37,12 +38,6 @@ import { useLocalToday, useTimeZone } from "@/lib/sleds/use-local-today";
  * Every change goes through the issue server actions, as the signed-in user.
  */
 
-export const PRIORITY_STYLE: Record<IssuePriority, string> = {
-  critical: "bg-red-500/20 text-red-200 ring-red-500/60",
-  high: "bg-orange-500/15 text-orange-200 ring-orange-500/50",
-  medium: "bg-amber-400/10 text-amber-200 ring-amber-400/40",
-  low: "bg-white/5 text-muted ring-white/15",
-};
 
 type Props = {
   sledId: string;
@@ -51,7 +46,7 @@ type Props = {
   role: SledRole;
   userId: string;
   currentOdometer: number | null;
-  /** Sled page: full list and history. Board: up to 3 open issues and a count. */
+  /** Sled page: full list and history. Board: Report issue only (ActiveIssues lists the open issues). */
   variant: "page" | "board";
   big?: boolean;
 };
@@ -61,10 +56,7 @@ type OpenSheet =
   | { kind: "detail"; id: string }
   | { kind: "edit"; id: string }
   | { kind: "resolve"; id: string }
-  | { kind: "all" }
   | null;
-
-const BOARD_LIMIT = 3;
 
 export function SledIssues(props: Props) {
   const { sledId, sledName, issues, role, userId, variant, big = false } = props;
@@ -82,18 +74,16 @@ export function SledIssues(props: Props) {
     setSheet(next);
   };
   const close = () => setSheet(null);
-  // A critical-issue warning elsewhere on the page opens an issue's details here.
+  // The open-issues panel (ActiveIssues) elsewhere on the page opens an issue's details here.
   const openDetail = useCallback((id: string) => {
     setSession((n) => n + 1);
     setSheet({ kind: "detail", id });
   }, []);
   useRegisterIssueOpener(openDetail);
   const current = sheet && "id" in sheet ? issues.find((i) => i.id === sheet.id) : undefined;
-  const shown = variant === "board" ? open.slice(0, BOARD_LIMIT) : open;
-  const more = open.length - shown.length;
 
   const list = (items: Issue[]) => (
-    <ul className="space-y-2" data-testid={variant === "page" ? "open-issues" : "board-issues"}>
+    <ul className="space-y-2" data-testid="open-issues">
       {items.map((issue) => (
         <IssueRow key={issue.id} issue={issue} big={big} onOpen={() => show({ kind: "detail", id: issue.id })} />
       ))}
@@ -116,19 +106,16 @@ export function SledIssues(props: Props) {
         </div>
       ) : null}
 
-      {open.length ? (
-        <div className={cn(variant === "page" && "mt-4")}>{list(shown)}</div>
-      ) : variant === "page" ? (
-        <p className="mt-4 text-muted">No open issues.</p>
+      {variant === "page" ? (
+        open.length ? (
+          <div className="mt-4">{list(open)}</div>
+        ) : (
+          <p className="mt-4 text-muted">No open issues.</p>
+        )
       ) : null}
 
-      {variant === "board" && (more > 0 || canReport) ? (
-        <div className="mt-2 flex flex-wrap gap-2">
-          {more > 0 ? (
-            <Button type="button" variant="ghost" size={big ? "lg" : "md"} className={cn(big && "h-14")} onClick={() => show({ kind: "all" })}>
-              and {more} more open issue{more === 1 ? "" : "s"}
-            </Button>
-          ) : null}
+      {variant === "board" && canReport ? (
+        <div className="flex flex-wrap gap-2">
           {canReport ? (
             <Button
               type="button"
@@ -166,10 +153,6 @@ export function SledIssues(props: Props) {
         </div>
       ) : null}
 
-      <Sheet open={sheet?.kind === "all"} onClose={close} title="Open issues" description={sledName}>
-        {sheet?.kind === "all" ? list(open) : null}
-      </Sheet>
-
       <Sheet open={sheet?.kind === "report"} onClose={close} title="Report issue" description={sledName}>
         {sheet?.kind === "report" ? <IssueForm key={session} {...props} onDone={close} /> : null}
       </Sheet>
@@ -204,16 +187,6 @@ export function SledIssues(props: Props) {
   );
 }
 
-export function PriorityBadge({ priority, className }: { priority: IssuePriority; className?: string }) {
-  return (
-    <span
-      className={cn("inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide ring-1", PRIORITY_STYLE[priority], className)}
-      data-testid="issue-priority"
-    >
-      {PRIORITY_LABEL[priority]}
-    </span>
-  );
-}
 
 function IssueRow({ issue, big, onOpen }: { issue: Issue; big: boolean; onOpen: () => void }) {
   const thumb = issue.photos[0]?.url;
@@ -240,10 +213,7 @@ function IssueRow({ issue, big, onOpen }: { issue: Issue; big: boolean; onOpen: 
             </span>
           </span>
           <span className={"mt-0.5 block card-detail text-muted"}>
-            {issue.status === "open"
-              ? `Reported ${formatDate(issue.reportedOn)}${issue.odometer != null ? ` · ${formatMiles(issue.odometer)}` : ""}`
-              : `Resolved ${formatDate(issue.resolvedOn)}${issue.resolvedEntry ? ` · ${issue.resolvedEntry.title}` : ""}`}
-            {issue.photos.length ? ` · ${issue.photos.length} photo${issue.photos.length === 1 ? "" : "s"}` : ""}
+            {issueDetailLine(issue)}
           </span>
         </span>
       </button>

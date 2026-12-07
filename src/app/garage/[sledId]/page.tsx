@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { MaintenanceBoard } from "@/components/board/maintenance-board";
-import { CriticalIssueWarning, IssueOpenerProvider } from "@/components/issues/critical-warning";
+import { ActiveIssues, IssueOpenerProvider } from "@/components/issues/critical-warning";
 import { SledIssues } from "@/components/issues/issues";
 import { SuspensionSummary } from "@/components/suspension/suspension-summary";
 import { QuickService } from "@/components/service/quick-service";
@@ -131,7 +131,7 @@ async function SledDashboard({ params, searchParams }: Pick<PageProps<"/garage/[
             {name}
           </h1>
           <p className="mt-2 text-lg text-muted">{sledDescription({ model_year: sled.modelYear, make: sled.make, model: sled.model })}</p>
-          <CriticalIssueWarning issues={issues} className="mt-4" />
+          <ActiveIssues issues={issues} className="mt-4" />
 
           <dl className="mt-6 grid grid-cols-2 gap-4">
             <Meter label="Odometer" reading={sled.meters.odometer} format={formatMiles} testId="current-odometer" />

@@ -13,6 +13,15 @@
 #   3. The same service record completion sent twice (same key), deducting a
 #      part: one record, one deduction.
 #   4. Two receipts of 3 for a shopping list item of 4: one is refused.
+#   5. Stock added to a location while it is deleted: the delete waits and is
+#      refused (the location holds stock).
+#   6. A location deleted while stock is added to it: the addition waits and
+#      is refused (location not found); no stock in a deleted location.
+#   7. Stock transferred into a location while it is deleted: as in 5.
+#   8. The same service record deleted twice at once, returning its parts:
+#      returned once, both requests succeed.
+#   9. The same service record restored twice at once, deducting again:
+#      deducted once, both requests succeed.
 #
 # Usage (CI does this against the local Supabase stack):
 #   THROWAWAY_DATABASE=yes PSQL="docker exec -i supabase_db_sledwerx psql -U postgres" \
@@ -126,6 +135,49 @@ check '[[ "$(query "select quantity_received from public.shopping_items where id
 check '[[ "$A_WAITED" == "true" ]] && succeeded b && refused_with a "ERROR"' "the second waits for the first and is refused"
 check '[[ "$(stock "$PART")" == "7.00" ]]' "stock received once"
 check '[[ "$(stock "$PART")" == "$(history_balance "$PART")" ]]' "stock equals its history after every race"
+
+in_deleted_location() { query "select count(*) from public.part_stock s join public.part_locations l on l.id = s.location_id where l.deleted_at is not null and l.owner_id = '$OWNER'"; }
+loc_deleted() { query "select (deleted_at is not null)::text from public.part_locations where id = '$1'"; }
+
+# --- 5. Stock added to a location while it is deleted --------------------------
+LOC2="$(as_owner "insert into public.part_locations (name) values ('Bin 2') returning id;" | uuid_of)"
+race "select public.adjust_part_stock(gen_random_uuid(), '$PART', 'add', 1, '$LOC2', 'purchased');" \
+     "update public.part_locations set deleted_at = now() where id = '$LOC2';"
+check '[[ "$A_WAITED" == "true" ]] && succeeded b && refused_with a "This location still holds stock"' "a delete racing a stock addition waits for it and is refused"
+check '[[ "$(loc_deleted "$LOC2")" == "false" && "$(in_deleted_location)" == "0" ]]' "the location stays, with its stock"
+
+# --- 6. A location deleted while stock is added to it ----------------------------
+LOC3="$(as_owner "insert into public.part_locations (name) values ('Bin 3') returning id;" | uuid_of)"
+BEFORE6="$(stock "$PART")"
+race "update public.part_locations set deleted_at = now() where id = '$LOC3';" \
+     "select public.adjust_part_stock(gen_random_uuid(), '$PART', 'add', 1, '$LOC3', 'purchased');"
+check '[[ "$A_WAITED" == "true" ]] && succeeded b && refused_with a "Storage location not found."' "a stock addition racing a delete waits for it and is refused"
+check '[[ "$(loc_deleted "$LOC3")" == "true" && "$(in_deleted_location)" == "0" && "$(stock "$PART")" == "$BEFORE6" ]]' "no stock is put in the deleted location"
+
+# --- 7. Stock transferred into a location while it is deleted --------------------
+LOC4="$(as_owner "insert into public.part_locations (name) values ('Bin 4') returning id;" | uuid_of)"
+race "select public.transfer_part_stock(gen_random_uuid(), '$PART', 1, '$LOC', '$LOC4');" \
+     "update public.part_locations set deleted_at = now() where id = '$LOC4';"
+check '[[ "$A_WAITED" == "true" ]] && succeeded b && refused_with a "This location still holds stock"' "a delete racing a transfer into the location waits and is refused"
+check '[[ "$(in_deleted_location)" == "0" ]]' "no stock is in a deleted location"
+
+# --- 8. The same service record deleted twice at once, returning parts ----------
+ENTRY="$(as_owner "select public.save_maintenance_entry(gen_random_uuid(), '$SLED', current_date, 'Belt again', p_parts => '[{\"name\": \"Drive belt\", \"quantity\": 2, \"part_id\": \"$PART\", \"location_id\": \"$LOC\", \"deduct\": true}]') ->> 'entry_id';" | uuid_of)"
+BEFORE8="$(stock "$PART")"
+ENTRY_V="$(query "select version from public.maintenance_entries where id = '$ENTRY'")"
+DELETE_SQL="select public.delete_service_record('$ENTRY', $ENTRY_V, true);"
+race "$DELETE_SQL" "$DELETE_SQL"
+check '[[ "$A_WAITED" == "true" ]] && succeeded a && succeeded b' "two deletes with return at once: the second waits, neither fails"
+check '[[ "$(stock "$PART")" == "$(query "select $BEFORE8 + 2")" ]]' "the parts are returned once"
+check 'grep -q "\"returned\": 0" "$WORK/a"' "the second request returns nothing"
+
+# --- 9. The same service record restored twice at once, deducting again ---------
+RESTORE_SQL="select public.restore_service_record('$ENTRY', true);"
+race "$RESTORE_SQL" "$RESTORE_SQL"
+check '[[ "$A_WAITED" == "true" ]] && succeeded a && succeeded b' "two restores with deduct again at once: the second waits, neither fails"
+check '[[ "$(stock "$PART")" == "$BEFORE8" ]]' "the parts are deducted again once"
+check 'grep -q "\"deducted\": 0" "$WORK/a"' "the second request deducts nothing"
+check '[[ "$(stock "$PART")" == "$(history_balance "$PART")" ]]' "stock still equals its history"
 
 # --- Clean up ---------------------------------------------------------------
 query "delete from public.audit_log where actor_id = '$OWNER';

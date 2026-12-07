@@ -330,8 +330,9 @@ create table public.shopping_items (
   issue_id uuid references public.sled_issues (id) on delete set null,
   ordered_on date,
   received_on date,
-  -- The last receiving request: a retried request is not received twice.
-  last_receive_key uuid,
+  -- Every receiving request (partial deliveries, into stock or installed):
+  -- a retried request, even an older one, is never received twice.
+  receive_keys uuid[] not null default '{}' check (cardinality(receive_keys) <= 500),
   deleted_at timestamptz,
   deleted_by uuid,
   created_at timestamptz not null default now(),
@@ -810,10 +811,16 @@ security definer
 set search_path = ''
 as $$
 begin
-  if p_location_id is not null and not exists (
-    select 1 from public.part_locations l
-    where l.id = p_location_id and l.owner_id = auth.uid() and l.deleted_at is null
-  ) then
+  if p_location_id is null then
+    return;
+  end if;
+  -- Locked until the end of the transaction: a concurrent delete of the
+  -- location waits for this stock change and is then refused (it holds
+  -- stock), and a stock change waiting for a delete finds it deleted.
+  perform 1 from public.part_locations l
+  where l.id = p_location_id and l.owner_id = auth.uid() and l.deleted_at is null
+  for share;
+  if not found then
     raise exception 'Storage location not found.' using errcode = 'P0002';
   end if;
 end;
@@ -1315,7 +1322,7 @@ begin
   if not found then
     raise exception 'Shopping list item not found.' using errcode = 'P0002';
   end if;
-  if v_item.last_receive_key = p_key then
+  if p_key = any (v_item.receive_keys) then
     return jsonb_build_object('item_id', v_item.id, 'status', v_item.status, 'quantity_received', v_item.quantity_received,
                               'duplicate', true);
   end if;
@@ -1357,7 +1364,7 @@ begin
     status = case when i.quantity_received + p_quantity >= i.quantity then 'received' else 'ordered' end,
     received_on = case when i.quantity_received + p_quantity >= i.quantity then coalesce(p_occurred_on, current_date) end,
     part_id = coalesce(i.part_id, v_part_id),
-    last_receive_key = p_key
+    receive_keys = array_append(i.receive_keys, p_key)
   where i.id = v_item.id
   returning * into v_item;
 
@@ -1381,13 +1388,22 @@ security definer
 set search_path = ''
 as $$
 declare
+  v_entry record;
   v_tx record;
   v_to uuid;
   v_count integer := 0;
 begin
-  if not exists (select 1 from public.maintenance_entries e join public.sleds s on s.id = e.sled_id
-                 where e.id = p_entry_id and s.owner_id = auth.uid()) then
+  -- The record is locked: returns and deductions of one record never run at
+  -- the same time, and each sees the other's committed result.
+  select e.deleted_at, s.owner_id into v_entry
+  from public.maintenance_entries e join public.sleds s on s.id = e.sled_id
+  where e.id = p_entry_id
+  for update of e;
+  if not found or v_entry.owner_id is distinct from auth.uid() then
     raise exception 'Only the owner can return parts to inventory.' using errcode = '42501';
+  end if;
+  if v_entry.deleted_at is null then
+    raise exception 'Parts are returned only when their service record is deleted.' using errcode = '55000';
   end if;
   for v_tx in
     select t.* from public.part_transactions t
@@ -1397,7 +1413,10 @@ begin
   loop
     perform private.inventory_lock_part(v_tx.part_id);
     -- Back to where it came from, or Unassigned if that location is deleted.
-    v_to := (select l.id from public.part_locations l where l.id = v_tx.from_location_id and l.deleted_at is null);
+    v_to := null;
+    select l.id into v_to from public.part_locations l
+    where l.id = v_tx.from_location_id and l.deleted_at is null
+    for share;
     perform private.inventory_change(v_tx.part_id, v_to, v_tx.quantity);
     insert into public.part_transactions (
       owner_id, part_id, kind, quantity, to_location_id, reason, notes, entry_id, entry_part_id, reverses_id
@@ -1419,12 +1438,19 @@ security definer
 set search_path = ''
 as $$
 declare
+  v_entry record;
   v_tx record;
   v_count integer := 0;
 begin
-  if not exists (select 1 from public.maintenance_entries e join public.sleds s on s.id = e.sled_id
-                 where e.id = p_entry_id and s.owner_id = auth.uid()) then
+  select e.deleted_at, s.owner_id into v_entry
+  from public.maintenance_entries e join public.sleds s on s.id = e.sled_id
+  where e.id = p_entry_id
+  for update of e;
+  if not found or v_entry.owner_id is distinct from auth.uid() then
     raise exception 'Only the owner can deduct parts from inventory.' using errcode = '42501';
+  end if;
+  if v_entry.deleted_at is not null then
+    raise exception 'Restore the service record before deducting its parts again.' using errcode = '55000';
   end if;
   for v_tx in
     select t.* from public.part_transactions t
@@ -1466,7 +1492,9 @@ begin
   if auth.uid() is null then
     raise exception 'Sign in to delete service records.' using errcode = '42501';
   end if;
-  select e.id, e.deleted_at into v_entry from public.maintenance_entries e where e.id = p_entry_id;
+  -- Locked: a simultaneous delete or restore of the same record waits, then
+  -- sees this one's result (a repeated request changes nothing).
+  select e.id, e.deleted_at into v_entry from public.maintenance_entries e where e.id = p_entry_id for update;
   if not found then
     raise exception 'Service record not found.' using errcode = 'P0002';
   end if;
@@ -1500,7 +1528,7 @@ begin
   if auth.uid() is null then
     raise exception 'Sign in to restore service records.' using errcode = '42501';
   end if;
-  select e.id, e.deleted_at, e.version into v_entry from public.maintenance_entries e where e.id = p_entry_id;
+  select e.id, e.deleted_at, e.version into v_entry from public.maintenance_entries e where e.id = p_entry_id for update;
   if not found then
     raise exception 'Service record not found.' using errcode = 'P0002';
   end if;
@@ -1540,6 +1568,7 @@ as $$
 declare
   v_lines jsonb := coalesce(p_lines, '[]'::jsonb);
   v_line record;
+  v_status text;
   v_count integer := 0;
 begin
   if auth.uid() is null then
@@ -1553,6 +1582,21 @@ begin
   end if;
   if exists (select 1 from public.part_transactions t where t.owner_id = auth.uid() and t.client_request_id = p_key) then
     return jsonb_build_object('issue_id', p_issue_id, 'duplicate', true);
+  end if;
+  -- Parts used on a linked service record are deducted by that record (when
+  -- it was saved); deducting them here too would count them twice.
+  if p_resolved_entry_id is not null and jsonb_array_length(v_lines) > 0 then
+    raise exception 'The linked service record deducts its own parts. Resolve with the record, or deduct parts here without linking one.'
+      using errcode = '22023';
+  end if;
+  -- Only an open issue is resolved (and deducted for); locked, so two
+  -- resolves of the same issue can't both deduct.
+  select i.status into v_status from public.sled_issues i where i.id = p_issue_id for update;
+  if not found then
+    raise exception 'Issue not found.' using errcode = 'P0002';
+  end if;
+  if v_status <> 'open' then
+    raise exception 'This issue is already resolved.' using errcode = '55000';
   end if;
 
   update public.sled_issues i set

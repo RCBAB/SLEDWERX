@@ -12,7 +12,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(162);
+select plan(192);
 
 -- O owner, E editor and V viewer of O's sled S1, X another owner.
 insert into auth.users (id, email, email_confirmed_at) values
@@ -500,6 +500,92 @@ select is((select count(*)::int from public.parts where name in ('Carbide runner
 select throws_ok($$ select public.import_parts(gen_random_uuid(), '[{"name": "Good row", "quantity": "1"}, {"name": "Bad row", "quantity": "-2"}]') $$,
   '22023', null, 'an invalid row refuses the whole import');
 select is((select count(*)::int from public.parts where name = 'Good row'), 0, 'nothing of it is saved');
+
+-- ---------------------------------------------------------------------------
+-- Review findings (2026-12-07)
+-- ---------------------------------------------------------------------------
+-- 1. An older receiving request retried after later partial deliveries
+--    (installed immediately and into stock) is recognized, never received again.
+with i as (insert into public.shopping_items (part_id, name, quantity, status) values (pg_temp.u('belt'), 'Belt batch', 6, 'ordered')
+           returning id) insert into t select 'shop3', id::text from i;
+insert into t select 'r1', gen_random_uuid()::text;
+insert into t select 'r2', gen_random_uuid()::text;
+insert into t select 'shop3_v1', (select version::text from public.shopping_items where id = pg_temp.u('shop3'));
+insert into t select 'belt_before', pg_temp.on_hand('belt')::text;
+select is((public.receive_shopping_item(pg_temp.u('r1'), pg_temp.u('shop3'), pg_temp.v('shop3_v1')::int, 2, 'installed') ->> 'duplicate')::boolean,
+  false, 'first partial delivery: installed immediately');
+insert into t select 'shop3_v2', (select version::text from public.shopping_items where id = pg_temp.u('shop3'));
+select is((public.receive_shopping_item(pg_temp.u('r2'), pg_temp.u('shop3'), pg_temp.v('shop3_v2')::int, 1, 'stock', null, pg_temp.u('shelf'))
+           ->> 'duplicate')::boolean, false, 'second partial delivery: into stock');
+select is((public.receive_shopping_item(pg_temp.u('r1'), pg_temp.u('shop3'), pg_temp.v('shop3_v1')::int, 2, 'installed') ->> 'duplicate')::boolean,
+  true, 'the older installed-immediately request, retried as sent, is recognized');
+select is((public.receive_shopping_item(pg_temp.u('r1'), pg_temp.u('shop3'),
+           (select version from public.shopping_items where id = pg_temp.u('shop3')), 2, 'installed') ->> 'duplicate')::boolean,
+  true, 'and also when retried with the current version (after a reload)');
+select is((public.receive_shopping_item(pg_temp.u('r2'), pg_temp.u('shop3'),
+           (select version from public.shopping_items where id = pg_temp.u('shop3')), 1, 'stock', null, pg_temp.u('shelf')) ->> 'duplicate')::boolean,
+  true, 'an older into-stock request retried after a reload is recognized too');
+select is((select quantity_received from public.shopping_items where id = pg_temp.u('shop3')), 3.00::numeric,
+  'the item counts each delivery once (2 + 1)');
+select is(pg_temp.on_hand('belt') - pg_temp.v('belt_before')::numeric, 1.00::numeric, 'and stock rose once, by the into-stock delivery only');
+
+-- 3. Returning and deducting again: only the owner, only in the right state,
+--    any number of delete/restore cycles stay balanced.
+select lives_ok(format($$ select public.adjust_part_stock(gen_random_uuid(), '%s', 'add', 2, '%s', 'purchased') $$, pg_temp.v('belt'), pg_temp.v('shelf')),
+  'stock for the cycle test');
+insert into t select 'svc2', public.save_maintenance_entry(gen_random_uuid(), pg_temp.u('s1'), current_date, 'Belt again',
+  p_parts => format('[{"name": "Drive belt", "quantity": 1, "part_id": "%s", "location_id": "%s", "deduct": true}]',
+                    pg_temp.v('belt'), pg_temp.v('shelf'))::jsonb) ->> 'entry_id';
+insert into t select 'belt_cycle', pg_temp.on_hand('belt')::text;
+select throws_ok(format($$ select private.inventory_return_entry('%s') $$, pg_temp.v('svc2')), '55000', null,
+  'parts of an active service record can''t be returned');
+select is(private.inventory_rededuct_entry(pg_temp.u('svc2')), 0, 'an active record with nothing returned has nothing to deduct again');
+select is((public.delete_service_record(pg_temp.u('svc2'), (select version from public.maintenance_entries where id = pg_temp.u('svc2')), false)
+           ->> 'returned')::int, 0, 'deleted without returning');
+select throws_ok(format($$ select private.inventory_rededuct_entry('%s') $$, pg_temp.v('svc2')), '55000', null,
+  'parts of a deleted service record can''t be deducted again');
+select pg_temp.as_user('26000000-0000-0000-0000-000000000002');
+select throws_ok(format($$ select private.inventory_return_entry('%s') $$, pg_temp.v('svc2')), '42501', null,
+  'an editor of the shared sled can''t return the owner''s parts');
+select throws_ok(format($$ select public.restore_service_record('%s', true) $$, pg_temp.v('svc2')), '42501', null,
+  'or deduct them again');
+select pg_temp.as_user('26000000-0000-0000-0000-000000000004');
+select throws_ok(format($$ select private.inventory_return_entry('%s') $$, pg_temp.v('svc2')), '42501', null,
+  'nor can another owner');
+select pg_temp.as_user('26000000-0000-0000-0000-000000000001');
+select is(public.restore_service_record(pg_temp.u('svc2'), true) ->> 'deducted', '0', 'restore: nothing was returned, so nothing to deduct');
+select is(public.delete_service_record(pg_temp.u('svc2'), (select version from public.maintenance_entries where id = pg_temp.u('svc2')), true) ->> 'returned',
+  '1', 'then delete and return');
+select is(pg_temp.on_hand('belt') - pg_temp.v('belt_cycle')::numeric, 1.00::numeric, 'the deduction is back in stock');
+select is(public.restore_service_record(pg_temp.u('svc2'), true) ->> 'deducted', '1', 'cycle 2: restore and deduct again');
+select is(public.delete_service_record(pg_temp.u('svc2'), (select version from public.maintenance_entries where id = pg_temp.u('svc2')), true) ->> 'returned',
+  '1', 'cycle 2: delete and return');
+select is(public.restore_service_record(pg_temp.u('svc2'), true) ->> 'deducted', '1', 'cycle 3: restore and deduct again');
+select is(public.delete_service_record(pg_temp.u('svc2'), (select version from public.maintenance_entries where id = pg_temp.u('svc2')), true) ->> 'returned',
+  '1', 'cycle 3: delete and return');
+select is(public.delete_service_record(pg_temp.u('svc2'), 0, true) ->> 'returned', '0', 'a repeated delete returns nothing');
+select is(pg_temp.on_hand('belt') - pg_temp.v('belt_cycle')::numeric, 1.00::numeric, 'after three cycles, exactly one belt is back');
+select ok(pg_temp.balanced('belt'), 'and stock still equals its history');
+
+-- 4. An issue resolved with a service record that deducted parts can't
+--    deduct them again; a resolved issue can't be resolved (and deducted) twice.
+with i as (insert into public.sled_issues (sled_id, title) values (pg_temp.u('s1'), 'Belt slipping') returning id)
+  insert into t select 'issue2', id::text from i;
+insert into t select 'svc3', public.save_maintenance_entry(gen_random_uuid(), pg_temp.u('s1'), current_date, 'Fixed slipping belt',
+  p_parts => format('[{"name": "Drive belt", "quantity": 1, "part_id": "%s", "location_id": "%s", "deduct": true}]',
+                    pg_temp.v('belt'), pg_temp.v('shelf'))::jsonb) ->> 'entry_id';
+insert into t select 'belt_issue', pg_temp.on_hand('belt')::text;
+select throws_ok(format($$ select public.resolve_issue_with_parts(gen_random_uuid(), '%s', 1, current_date, null, '%s',
+  '[{"part_id": "%s", "location_id": "%s", "quantity": 1}]') $$, pg_temp.v('issue2'), pg_temp.v('svc3'), pg_temp.v('belt'), pg_temp.v('shelf')),
+  '22023', null, 'resolving with a service record refuses extra deductions (the record already deducted its parts)');
+select is((select status from public.sled_issues where id = pg_temp.u('issue2')), 'open', 'nothing changed: the issue is still open');
+select is((public.resolve_issue_with_parts(gen_random_uuid(), pg_temp.u('issue2'), 1, current_date, null, pg_temp.u('svc3')) ->> 'deducted')::int,
+  0, 'resolving with the service record alone deducts nothing');
+select throws_ok(format($$ select public.resolve_issue_with_parts(gen_random_uuid(), '%s', %s, current_date, null, null,
+  '[{"part_id": "%s", "location_id": "%s", "quantity": 1}]') $$, pg_temp.v('issue2'),
+  (select version from public.sled_issues where id = pg_temp.u('issue2')), pg_temp.v('belt'), pg_temp.v('shelf')),
+  '55000', null, 'a resolved issue can''t be resolved again with more deductions');
+select is(pg_temp.on_hand('belt'), pg_temp.v('belt_issue')::numeric, 'the belt was deducted once, by the service record');
 
 -- ---------------------------------------------------------------------------
 -- Recently Deleted for parts

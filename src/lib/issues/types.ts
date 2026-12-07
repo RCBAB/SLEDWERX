@@ -1,5 +1,7 @@
 /** Issue log (Phase 6.1). */
 
+import { formatDate, formatMiles } from "@/lib/sleds/format";
+
 export const PRIORITIES = ["critical", "high", "medium", "low"] as const;
 export type IssuePriority = (typeof PRIORITIES)[number];
 export type IssueStatus = "open" | "resolved";
@@ -65,4 +67,13 @@ export function issueSummary(open: Issue[]): string | null {
 /** An unresolved Critical issue means the sled isn't ready to ride. */
 export function hasCriticalIssue(open: Issue[]): boolean {
   return open.some((i) => i.status === "open" && i.priority === "critical");
+}
+
+/** "Reported Dec 7, 2026 · 1,050 mi · 2 photos" (open) or "Resolved … · service" (resolved). */
+export function issueDetailLine(issue: Issue): string {
+  const head =
+    issue.status === "open"
+      ? `Reported ${formatDate(issue.reportedOn)}${issue.odometer != null ? ` · ${formatMiles(issue.odometer)}` : ""}`
+      : `Resolved ${formatDate(issue.resolvedOn)}${issue.resolvedEntry ? ` · ${issue.resolvedEntry.title}` : ""}`;
+  return head + (issue.photos.length ? ` · ${issue.photos.length} photo${issue.photos.length === 1 ? "" : "s"}` : "");
 }

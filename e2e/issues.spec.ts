@@ -159,11 +159,12 @@ test("report, view, edit and resolve issues on the sled page", async ({ page }) 
   await expect(openIssues(page)).toHaveCount(1);
 });
 
-test("Garage Board: open issues, up to three per sled, and the ready-to-ride warning", async ({ page }) => {
+test("Garage Board: every open issue by priority, each opening its details, and the ready-to-ride warning", async ({ page }) => {
   await signUp(page, uniqueEmail("iss-board"));
   await addSled(page, { make: "Ski-Doo", model: "Summit", year: "2023", odometer: "800", nickname: "Summit" });
   await page.goto("/garage/board");
   await expect(garageSled(page, "Summit").getByTestId("ride-warning")).toHaveCount(0);
+  await expect(garageSled(page, "Summit").getByTestId("active-issues")).toHaveCount(0);
 
   for (const [title, priority] of [
     ["Seat cover torn", "Low"],
@@ -174,22 +175,34 @@ test("Garage Board: open issues, up to three per sled, and the ready-to-ride war
     await reportIssue(page, garageSled(page, "Summit"), "Summit", { title, priority });
   }
   const sled = garageSled(page, "Summit");
+  // No critical issue: every open issue is still listed, most urgent first, and the sled stays Ready.
+  const panel = sled.getByTestId("active-issues");
+  await expect(panel).toHaveAttribute("data-critical", "false");
   await expect(sled.getByTestId("issue-summary")).toHaveText("4 open issues · 1 high");
-  await expect(sled.getByTestId("board-issues").getByTestId("issue-row")).toHaveCount(3);
-  await expect(sled.getByTestId("board-issues").getByTestId("issue-title").first()).toHaveText("Track squeak");
-  await sled.getByRole("button", { name: "and 1 more open issue" }).click();
-  const all = page.getByRole("dialog", { name: "Open issues" });
-  await expect(all.getByTestId("issue-row")).toHaveCount(4);
-  await all.getByRole("button", { name: "Close" }).click();
+  await expect(sled.getByTestId("sled-status")).toHaveAttribute("data-status", "ready");
+  await expect(panel.getByTestId("issue-row")).toHaveCount(4);
+  await expect(panel.getByTestId("issue-priority")).toHaveText(["High", "Medium", "Medium", "Low"]);
+  await expect(panel.getByTestId("issue-title").first()).toHaveText("Track squeak");
+  const low = await openIssue(page, sled, "Seat cover torn");
+  await low.getByRole("button", { name: "Close" }).click();
+  await expect(low).toBeHidden();
 
   // A critical issue: not ready to ride (maintenance status is unchanged).
   await reportIssue(page, sled, "Summit", { title: "Brake failure", priority: "Critical" });
   await expect(sled.getByTestId("ride-warning")).toHaveText("Not ready to ride: critical issue “Brake failure”");
+  await expect(panel).toHaveAttribute("data-critical", "true");
+  await expect(panel.getByTestId("issue-priority")).toHaveText(["Critical", "High", "Medium", "Medium", "Low"]);
   await expect(sled.getByTestId("sled-overall")).toHaveAttribute("data-tone", "neutral");
 
   // Compact shows the same; resolving the critical issue clears the warning.
   await garage(page).getByRole("group", { name: "Layout" }).getByRole("button", { name: "Compact" }).click();
   await expect(sled.getByTestId("ride-warning")).toBeVisible();
+  // Each issue in the panel opens its details.
+  await issueRow(panel, "Brake failure").getByRole("button").click();
+  const fromWarning = page.getByRole("dialog", { name: "Brake failure" });
+  await expect(fromWarning.getByTestId("issue-detail")).toBeVisible();
+  await fromWarning.getByRole("button", { name: "Close" }).click();
+  await expect(fromWarning).toBeHidden();
   const dialog = await openIssue(page, sled, "Brake failure");
   await dialog.getByRole("button", { name: "Resolve" }).click();
   const resolve = page.getByRole("dialog", { name: "Resolve issue" });
@@ -199,6 +212,7 @@ test("Garage Board: open issues, up to three per sled, and the ready-to-ride war
   await expect(issueRow(sled, "Brake failure")).toHaveCount(0);
   await expect(sled.getByTestId("ride-warning")).toHaveCount(0);
   await expect(sled.getByTestId("issue-summary")).toHaveText("4 open issues · 1 high");
+  await expect(panel.getByTestId("issue-row")).toHaveCount(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

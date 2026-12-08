@@ -1,8 +1,9 @@
 # Parts Inventory: implementation plan (Observation #2, Migration 20)
 
-**Status: approved 2026-12-07 with the clarifications below (D4, D12).
-Migration 20 is in development and local testing; nothing is applied to
-production.** Parts Fiche integration starts only after Parts Inventory is
+**Status (2026-12-08): Stage 1 complete.** Migrations 20 and 21 are applied
+to production; Stage 1 with its refinements (4a) passed hands-on testing and
+is merged. Stage 2 is in progress. (Plan approved 2026-12-07 with the
+clarifications D4 and D12.) Parts Fiche integration starts only after Parts Inventory is
 complete and approved.
 
 Purpose: know what spare parts I have, how many, where they are, and which
@@ -202,8 +203,8 @@ inventory with other users.
 | Step | Content |
 |---|---|
 | 1 | Plan approved (2026-12-07) |
-| 2 | Migration 20 with database tests, tested locally and presented for approval; you then apply it in the SQL Editor |
-| 3 | Stage 1 interface on a preview for hands-on testing: inventory, locations, stock actions, matching, Quick/Detailed entry, low stock (at or below the minimum), shopping list and receiving, Log service integration (including delete/return, and the service record restore view with optional deduct again, D4) |
+| 2 | **Done (2026-12-08):** Migration 20 with database tests, tested locally and presented for approval; you then apply it in the SQL Editor |
+| 3 | **Done (2026-12-08):** Stage 1 interface on a preview for hands-on testing: inventory, locations, stock actions, matching, Quick/Detailed entry, low stock (at or below the minimum), shopping list and receiving, Log service integration (including delete/return, and the service record restore view with optional deduct again, D4) |
 | 4 | Stage 2 on a preview, immediately after Stage 1 is approved: issue Parts Needed and deduction, Mark Done / Complete Package, CSV import |
 
 No fixed dates: each step starts when the previous one is approved, and each

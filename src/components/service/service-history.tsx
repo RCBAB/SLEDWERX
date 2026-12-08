@@ -18,6 +18,7 @@ export function ServiceHistory({
   role,
   userId,
   resolvedIssues,
+  inventoryStatus,
 }: {
   sledId: string;
   records: ServiceRecord[];
@@ -25,6 +26,8 @@ export function ServiceHistory({
   userId: string;
   /** Issues each record resolved (Phase 6.1): shown on the record, not copied into it. */
   resolvedIssues?: Map<string, { id: string; title: string }[]>;
+  /** Parts each record deducted from inventory and still holds (owner only). */
+  inventoryStatus?: Map<string, { deducted: number; returned: number }>;
 }) {
   if (!records.length) {
     return <p className="mt-4 text-muted">No services logged yet.</p>;
@@ -54,6 +57,7 @@ export function ServiceHistory({
                   record={record}
                   can={serviceCapabilities(role, record.createdBy, userId)}
                   issues={resolvedIssues?.get(record.id) ?? []}
+                  deducted={inventoryStatus?.get(record.id)?.deducted ?? 0}
                 />
               </li>
             ))}
@@ -69,11 +73,13 @@ function ServiceItem({
   record,
   can,
   issues,
+  deducted,
 }: {
   sledId: string;
   record: ServiceRecord;
   can: ReturnType<typeof serviceCapabilities>;
   issues: { id: string; title: string }[];
+  deducted: number;
 }) {
   return (
     <details className="group rounded-2xl border border-white/10 bg-surface/70 open:bg-surface" data-testid="service-record">
@@ -194,7 +200,7 @@ function ServiceItem({
               </Link>
             ) : null}
             {can.canDelete ? (
-              <DeleteServiceButton sledId={sledId} entryId={record.id} version={record.version} title={record.title} />
+              <DeleteServiceButton sledId={sledId} entryId={record.id} version={record.version} title={record.title} deducted={deducted} />
             ) : null}
           </div>
         </div>

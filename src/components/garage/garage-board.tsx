@@ -14,6 +14,7 @@ import { useRefreshOnReturn } from "@/components/board/use-refresh-on-return";
 import { SledPhoto } from "@/components/sleds/sled-photo";
 import { ActiveIssues, IssueOpenerProvider } from "@/components/issues/critical-warning";
 import { SledIssues } from "@/components/issues/issues";
+import { SledOrders } from "@/components/parts/sled-orders";
 import { SuspensionSummary } from "@/components/suspension/suspension-summary";
 import { StatusBadge } from "@/components/sleds/status-badge";
 import { UpdateMetersButton } from "@/components/sleds/update-meters";
@@ -536,6 +537,7 @@ function SledCard(props: SledProps) {
           <Meters entry={entry} big={big} />
         </div>
         <ActiveIssues issues={entry.issues} big={big} />
+        <SledOrders orders={entry.orders} big={big} />
         <OverallStatus rows={rows} big={big} />
         {rows.length ? (
           <ul className="space-y-2" data-testid="garage-tasks">
@@ -613,6 +615,7 @@ function SledTable(props: SledProps) {
         </div>
         <OverallStatus rows={rows} big={big} />
         <ActiveIssues issues={entry.issues} big={big} className="basis-full" />
+        <SledOrders orders={entry.orders} big={big} className="basis-full" />
       </div>
       {rows.length ? (
         <table className="block w-full card-detail [overflow-wrap:normal] @3xl:table" data-testid="garage-tasks">

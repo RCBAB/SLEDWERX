@@ -2,12 +2,15 @@ import { Bike, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { SledOrders } from "@/components/parts/sled-orders";
 import { DeletedSleds } from "@/components/sleds/deleted-sleds";
 import { SledCard } from "@/components/sleds/sled-card";
 import { Alert } from "@/components/ui/alert";
 import { ButtonLink } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/session";
 import { sledsWithCriticalIssues } from "@/lib/issues/queries";
+import { listSledOrders } from "@/lib/parts/queries";
+import type { SledOrder } from "@/lib/parts/types";
 import { sledDescription, sledIdentity } from "@/lib/sleds/format";
 import { listDeletedSleds, listSleds, type SledListItem } from "@/lib/sleds/queries";
 import { createClient } from "@/lib/supabase/server";
@@ -48,7 +51,11 @@ async function SledList({ searchParams }: Pick<PageProps<"/garage">, "searchPara
   const justRestored = sleds.find((sled) => sled.id === query.restored);
 
   // Sleds with an open Critical issue show "Not ready" instead of "Ready".
-  const critical = await sledsWithCriticalIssues(sleds.map((sled) => sled.id));
+  const [critical, orders] = await Promise.all([
+    sledsWithCriticalIssues(sleds.map((sled) => sled.id)),
+    // The owner's own shopping list only (informational).
+    listSledOrders(sleds.filter((sled) => sled.ownerId === user.id).map((sled) => sled.id)),
+  ]);
   const greeting = profile?.display_name ? `Welcome, ${profile.display_name}.` : "Welcome to your garage.";
   const owned = sleds.filter((sled) => sled.ownerId === user.id);
   const shared = sleds.filter((sled) => sled.ownerId !== user.id);
@@ -94,7 +101,7 @@ async function SledList({ searchParams }: Pick<PageProps<"/garage">, "searchPara
         </section>
       ) : (
         <>
-          <SledGrid title="Your snowmobiles" sleds={owned} critical={critical} />
+          <SledGrid title="Your snowmobiles" sleds={owned} critical={critical} orders={orders} />
           <ButtonLink href="/garage/new" size="lg" className="mt-6 w-full sm:hidden">
             <Plus aria-hidden className="size-4" />
             Add snowmobile
@@ -108,7 +115,17 @@ async function SledList({ searchParams }: Pick<PageProps<"/garage">, "searchPara
   );
 }
 
-function SledGrid({ title, sleds, critical }: { title: string; sleds: SledListItem[]; critical: Set<string> }) {
+function SledGrid({
+  title,
+  sleds,
+  critical,
+  orders,
+}: {
+  title: string;
+  sleds: SledListItem[];
+  critical: Set<string>;
+  orders?: Map<string, SledOrder[]>;
+}) {
   const id = `grid-${title.toLowerCase().replace(/\s+/g, "-")}`;
   return (
     <section className="mt-8" aria-labelledby={id}>
@@ -118,7 +135,9 @@ function SledGrid({ title, sleds, critical }: { title: string; sleds: SledListIt
       <ul className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {sleds.map((sled) => (
           <li key={sled.id} className="min-w-0">
-            <SledCard sled={sled} criticalIssue={critical.has(sled.id)} />
+            <SledCard sled={sled} criticalIssue={critical.has(sled.id)}>
+              {orders?.get(sled.id)?.length ? <SledOrders orders={orders.get(sled.id) ?? []} /> : null}
+            </SledCard>
           </li>
         ))}
       </ul>

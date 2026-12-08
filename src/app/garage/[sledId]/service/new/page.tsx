@@ -6,6 +6,7 @@ import { ServiceForm } from "@/components/service/service-form";
 import { BackLink } from "@/components/sleds/back-link";
 import { FormSkeleton } from "@/components/sleds/skeletons";
 import { requireUser } from "@/lib/auth/session";
+import { listServicePartOptions } from "@/lib/parts/queries";
 import { listPackages, taskOptionsForSled } from "@/lib/service/queries";
 import { sledName } from "@/lib/sleds/format";
 import { sledCapabilities } from "@/lib/sleds/permissions";
@@ -31,7 +32,12 @@ async function NewService({ params }: Pick<PageProps<"/garage/[sledId]/service/n
   // Viewers can't log services (the database refuses too).
   if (!sledCapabilities(sled.role).canLogService) redirect(`/garage/${sled.id}`);
 
-  const [taskOptions, packages] = await Promise.all([taskOptionsForSled(sled), listPackages(user.id)]);
+  // Inventory is the owner's own (only they can take parts from it).
+  const [taskOptions, packages, inventoryParts] = await Promise.all([
+    taskOptionsForSled(sled),
+    listPackages(user.id),
+    sled.role === "owner" ? listServicePartOptions() : Promise.resolve([]),
+  ]);
 
   return (
     <>
@@ -45,6 +51,7 @@ async function NewService({ params }: Pick<PageProps<"/garage/[sledId]/service/n
           readings={[...sled.readings].reverse()}
           current={{ odometer: sled.meters.odometer?.value ?? null, engineHours: sled.meters.engineHours?.value ?? null }}
           canRemoveMileage={sledCapabilities(sled.role).canEdit}
+          inventoryParts={inventoryParts}
         />
       </div>
     </>

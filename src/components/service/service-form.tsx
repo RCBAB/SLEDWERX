@@ -23,10 +23,12 @@ import {
   type TaskRow,
 } from "@/lib/service/form";
 import type { RangeReading } from "@/lib/service/meter-range";
+import { conditionLabel, formatQuantity, type ServicePartOption } from "@/lib/parts/types";
 import type { MaintenancePackage, ServiceRecord, TaskOption } from "@/lib/service/queries";
 import { useLocalToday, useTimeZone } from "@/lib/sleds/use-local-today";
 import { randomUuid } from "@/lib/uuid";
 
+import { AddFromInventory } from "./inventory-picker";
 import { ServiceMeterFields, useServiceMeters } from "./mileage";
 
 type Props = {
@@ -37,11 +39,15 @@ type Props = {
   readings: RangeReading[];
   current: { odometer: number | null; engineHours: number | null };
   canRemoveMileage: boolean;
+  /** The owner's inventory, for "Add from inventory" (new records only). */
+  inventoryParts?: ServicePartOption[];
+  /** Editing a record that deducted inventory: show that edits don't change stock. */
+  inventoryDeducted?: boolean;
 };
 
 const sectionTitle = "mb-4 text-sm font-semibold uppercase tracking-[0.2em] text-muted";
 
-export function ServiceForm({ sledId, record, taskOptions, packages, readings, current, canRemoveMileage }: Props) {
+export function ServiceForm({ sledId, record, taskOptions, packages, readings, current, canRemoveMileage, inventoryParts, inventoryDeducted }: Props) {
   const router = useRouter();
   const today = useLocalToday();
   const timeZone = useTimeZone();
@@ -325,6 +331,12 @@ export function ServiceForm({ sledId, record, taskOptions, packages, readings, c
         <div className="space-y-3" data-testid="service-parts">
           {parts.map((part, index) => (
             <div key={part.key} className="rounded-xl border border-white/10 bg-black/10 p-3" data-testid="part-row">
+              {part.inventory ? (
+                <p className="mb-2 text-sm text-sky-300" data-testid="inventory-line">
+                  From inventory · {part.inventory.label}
+                  {part.inventory.deduct ? " · will be deducted" : " · not deducted"}
+                </p>
+              ) : null}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-[2fr_1.3fr_0.7fr_1fr_auto]">
                 <Field label="Part" name={`partName${index}`} value={part.name} maxLength={200} onChange={(e) => updatePart(part.key, { name: e.target.value })} className="col-span-2 sm:col-span-1" />
                 <Field label="Part number (optional)" name={`partNumber${index}`} value={part.partNumber} maxLength={120} onChange={(e) => updatePart(part.key, { partNumber: e.target.value })} className="col-span-2 sm:col-span-1" />
@@ -349,10 +361,43 @@ export function ServiceForm({ sledId, record, taskOptions, packages, readings, c
             </div>
           ))}
         </div>
-        <Button type="button" variant="secondary" className="mt-3" onClick={() => setParts((rows) => [...rows, newPartRow()])}>
-          <Plus aria-hidden className="size-4" />
-          Add part
-        </Button>
+        <div className="flex flex-wrap gap-3">
+          <Button type="button" variant="secondary" className="mt-3" onClick={() => setParts((rows) => [...rows, newPartRow()])}>
+            <Plus aria-hidden className="size-4" />
+            Add part
+          </Button>
+          {!editing && inventoryParts?.length ? (
+            <AddFromInventory
+              parts={inventoryParts}
+              onAdd={({ part, locationId, quantity, deduct }) => {
+                const where = part.stock.find((s) => (s.locationId ?? "") === locationId);
+                setParts((rows) => [
+                  ...rows.filter((r) => r.name.trim() || r.partNumber.trim() || r.unitCost.trim()),
+                  {
+                    ...newPartRow(),
+                    // The condition stays with the service record (e.g. "Drive belt (Used)").
+                    name: part.condition ? `${part.name} (${conditionLabel(part.condition)})` : part.name,
+                    partNumber: part.primaryNumber ?? "",
+                    brand: part.manufacturer ?? "",
+                    quantity,
+                    unitCost: part.unitPrice == null ? "" : String(part.unitPrice),
+                    inventory: {
+                      partId: part.id,
+                      locationId,
+                      deduct,
+                      label: `${part.condition ? `${conditionLabel(part.condition)}, ` : ""}${where?.location ?? "Unassigned"} (${formatQuantity(where?.quantity ?? 0)} on hand)`,
+                    },
+                  },
+                ]);
+              }}
+            />
+          ) : null}
+        </div>
+        {inventoryDeducted ? (
+          <p className="mt-3 rounded-xl border border-sky-400/30 bg-sky-400/10 p-3 text-sm" data-testid="inventory-edit-notice">
+            Inventory was deducted for this record; changes here don&rsquo;t change stock. Use Add Stock or Remove Stock on the part&rsquo;s page to correct it.
+          </p>
+        ) : null}
       </fieldset>
 
       <fieldset>

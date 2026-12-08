@@ -19,6 +19,8 @@ export type PartRow = {
   supplier: string;
   quantity: string;
   unitCost: string;
+  /** From inventory (new records): the part, the location to take it from ("" = Unassigned), and whether to deduct. */
+  inventory?: { partId: string; locationId: string; deduct: boolean; label: string };
 };
 
 export function newTaskRow(task: Omit<ServiceTaskInput, "id">): TaskRow {
@@ -48,7 +50,7 @@ export function partsPayload(rows: PartRow[]): string {
   return JSON.stringify(
     rows
       .filter((r) => r.name.trim() || r.unitCost.trim() || r.partNumber.trim())
-      .map(({ id, name, partNumber, brand, supplier, quantity, unitCost }) => ({
+      .map(({ id, name, partNumber, brand, supplier, quantity, unitCost, inventory }) => ({
         ...(id ? { id } : {}),
         name,
         partNumber,
@@ -56,6 +58,7 @@ export function partsPayload(rows: PartRow[]): string {
         supplier,
         quantity,
         unitCost,
+        ...(inventory ? { partId: inventory.partId, locationId: inventory.locationId, deduct: inventory.deduct } : {}),
       })),
   );
 }

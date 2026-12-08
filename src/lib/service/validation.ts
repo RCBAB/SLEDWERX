@@ -54,6 +54,11 @@ export const partItemSchema = z.object({
       .transform((n) => Math.round(n * 100) / 100),
   ),
   unitCost: money("Unit cost"),
+  // From the owner's inventory (Migration 20): deducted from locationId
+  // (blank = Unassigned) when deduct is set. New records only.
+  partId: z.preprocess(blankToUndefined, uuid.optional()),
+  locationId: z.preprocess(blankToUndefined, uuid.optional()),
+  deduct: z.boolean().default(false),
 });
 
 /** JSON from a hidden form field, parsed into a list. */

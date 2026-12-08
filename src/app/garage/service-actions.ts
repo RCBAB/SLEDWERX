@@ -82,7 +82,25 @@ function tasksForDatabase(tasks: ServiceTaskInput[], usable: Set<string>, names:
   });
 }
 
-function partsForDatabase(parts: { id?: string; name: string; partNumber?: string; brand?: string; supplier?: string; quantity: number; unitCost?: number }[]) {
+type PartInput = {
+  id?: string;
+  name: string;
+  partNumber?: string;
+  brand?: string;
+  supplier?: string;
+  quantity: number;
+  unitCost?: number;
+  partId?: string;
+  locationId?: string;
+  deduct?: boolean;
+};
+
+/**
+ * Part lines as the database expects them. New records may take lines from
+ * inventory (part_id) and deduct them; edits never change stock (D4), so the
+ * inventory keys are sent only when the record is created.
+ */
+function partsForDatabase(parts: PartInput[], { inventory = false } = {}) {
   return parts.map((p) => ({
     ...(p.id ? { id: p.id } : {}),
     name: p.name,
@@ -91,6 +109,9 @@ function partsForDatabase(parts: { id?: string; name: string; partNumber?: strin
     supplier: p.supplier ?? null,
     quantity: p.quantity,
     unit_cost: p.unitCost ?? null,
+    ...(inventory && p.partId
+      ? { part_id: p.partId, ...(p.deduct ? { deduct: true, location_id: p.locationId ?? null } : {}) }
+      : {}),
   }));
 }
 
@@ -131,7 +152,7 @@ export async function createService(_prev: ServiceActionState, formData: FormDat
     p_other_cost: input.otherCost,
     p_reading: serviceReading(input) ?? undefined,
     p_tasks: tasksForDatabase(input.tasks, usable, names),
-    p_parts: partsForDatabase(input.parts),
+    p_parts: partsForDatabase(input.parts, { inventory: true }),
   });
   if (error || !data) {
     const message = sledErrorMessage(error, "service record");
@@ -256,4 +277,48 @@ export async function deleteService(_prev: ServiceActionState, formData: FormDat
 
   refresh();
   return { ok: true, savedAt: Date.now() };
+}
+
+// ---------------------------------------------------------------------------
+// Delete a record that deducted inventory (D4): return the parts, or not
+// ---------------------------------------------------------------------------
+export async function deleteServiceRecord(_prev: ServiceActionState, formData: FormData): Promise<ServiceActionState> {
+  const sledId = idFrom(formData, "sledId");
+  const entryId = idFrom(formData, "entryId");
+  await signedInUser(sledId ? `/garage/${sledId}` : "/garage");
+  const version = Number(formData.get("version"));
+  const returnParts = formData.get("inventory") === "return";
+  if (!sledId || !entryId || !Number.isInteger(version)) return { error: "Service record not found." };
+  if (!["return", "keep"].includes(String(formData.get("inventory")))) {
+    return { error: "Choose whether to return the parts to inventory." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_service_record", {
+    p_entry_id: entryId,
+    p_version: version,
+    p_return_parts: returnParts,
+  });
+  if (error) return { error: sledErrorMessage(error, "service record") };
+  refresh();
+  return { ok: true, savedAt: Date.now() };
+}
+
+// ---------------------------------------------------------------------------
+// Restore from Recently Deleted, optionally deducting returned parts again
+// ---------------------------------------------------------------------------
+export async function restoreServiceRecord(_prev: ServiceActionState, formData: FormData): Promise<ServiceActionState> {
+  const sledId = idFrom(formData, "sledId");
+  const entryId = idFrom(formData, "entryId");
+  await signedInUser(sledId ? `/garage/${sledId}` : "/garage");
+  if (!sledId || !entryId) return { error: "Service record not found." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("restore_service_record", {
+    p_entry_id: entryId,
+    p_deduct_again: formData.get("deductAgain") === "on",
+  });
+  if (error || !data) return { error: sledErrorMessage(error, "service record") };
+  refresh();
+  return { ok: true, entryId, savedAt: Date.now() };
 }

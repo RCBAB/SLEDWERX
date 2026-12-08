@@ -6,6 +6,7 @@ import { ServiceForm } from "@/components/service/service-form";
 import { BackLink } from "@/components/sleds/back-link";
 import { FormSkeleton } from "@/components/sleds/skeletons";
 import { requireUser } from "@/lib/auth/session";
+import { serviceInventoryStatus } from "@/lib/parts/queries";
 import { getServiceRecord, listPackages, taskOptionsForSled } from "@/lib/service/queries";
 import { sledName } from "@/lib/sleds/format";
 import { serviceCapabilities } from "@/lib/sleds/permissions";
@@ -34,7 +35,11 @@ async function EditService({ params }: Pick<PageProps<"/garage/[sledId]/service/
   // Viewers, and mechanics on other people's records, can't edit (the database refuses too).
   if (!can.canEdit) redirect(`/garage/${sled.id}#service-history`);
 
-  const [taskOptions, packages] = await Promise.all([taskOptionsForSled(sled), listPackages(user.id)]);
+  const [taskOptions, packages, inventory] = await Promise.all([
+    taskOptionsForSled(sled),
+    listPackages(user.id),
+    serviceInventoryStatus([record.id]),
+  ]);
 
   return (
     <>
@@ -49,6 +54,7 @@ async function EditService({ params }: Pick<PageProps<"/garage/[sledId]/service/
           readings={[...sled.readings].reverse()}
           current={{ odometer: sled.meters.odometer?.value ?? null, engineHours: sled.meters.engineHours?.value ?? null }}
           canRemoveMileage={can.canRemoveMileage}
+          inventoryDeducted={(inventory.get(record.id)?.deducted ?? 0) > 0}
         />
       </div>
     </>

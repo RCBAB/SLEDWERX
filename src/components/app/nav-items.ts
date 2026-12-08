@@ -1,4 +1,4 @@
-import { Bike, LayoutDashboard, ListChecks, type LucideIcon } from "lucide-react";
+import { Bike, LayoutDashboard, ListChecks, Package, type LucideIcon } from "lucide-react";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon };
 
@@ -7,4 +7,5 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/garage", label: "My Snowmobiles", icon: Bike },
   { href: "/garage/board", label: "Garage Board", icon: LayoutDashboard },
   { href: "/garage/library", label: "Tasks & packages", icon: ListChecks },
+  { href: "/garage/parts", label: "Parts", icon: Package },
 ];

@@ -286,6 +286,36 @@ test("shopping list for a snowmobile: parts on order, received into an existing 
   await page.goto("/garage/parts/shopping");
   await page.getByText(/^Received and installed \(1\)/).click();
   await expect(page.getByTestId("shopping-received")).toContainText("installed");
+
+  // Delete the part: its condition records go with it (one Recently Deleted row);
+  // Restore brings them all back with their stock, which can still be used.
+  await openPart(page, "Carbide runner");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page).toHaveURL(/\/garage\/parts$/);
+  await expect(page.getByText("0 parts")).toBeVisible();
+  const deletedParts = page.getByTestId("inventory-recently-deleted");
+  await deletedParts.locator("summary").click();
+  await expect(deletedParts.locator("summary")).toHaveText(/Recently deleted \(1\)/);
+  await page.goto(`/garage/${sledId}/service/new`);
+  await expect(page.getByRole("button", { name: "Add from inventory" })).toHaveCount(0);
+
+  await page.goto("/garage/parts");
+  await deletedParts.locator("summary").click();
+  await deletedParts.getByRole("button", { name: "Restore" }).click();
+  await expect(page.getByText("1 part", { exact: true })).toBeVisible();
+  await openPart(page, "Carbide runner");
+  await expect(onHand(page)).toHaveText("3");
+  const usedStock = page.locator('[data-testid="part-condition"][data-condition="used"]');
+  await expect(usedStock).toContainText("2");
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  const remove = page.getByRole("dialog", { name: "Remove Stock" });
+  await remove.getByText("Used (2)", { exact: true }).click();
+  await remove.getByText("Installed", { exact: true }).click();
+  await remove.getByRole("button", { name: "Remove Stock" }).click();
+  await expect(remove).toBeHidden();
+  await expect(onHand(page)).toHaveText("2");
+  await expect(usedStock).toContainText("1");
 });
 
 test("service records: add from inventory, edit notice, delete with return, restore and deduct again", async ({ page }) => {

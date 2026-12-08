@@ -33,7 +33,7 @@ export function Segmented<T extends string>({
   return (
     <fieldset className="min-w-0">
       <legend className={cn("mb-1.5 text-sm font-medium text-foreground/90", legendHidden && "sr-only")}>{legend}</legend>
-      <div className={cn("grid gap-2", options.length === 2 ? "grid-cols-2" : "grid-cols-3")}>
+      <div className={cn("grid gap-2", options.length === 2 ? "grid-cols-2" : options.length === 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3")}>
         {options.map((option) => (
           <label
             key={option.value}

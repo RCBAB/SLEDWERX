@@ -1,7 +1,7 @@
 import { Pencil } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { InventoryPhotos } from "@/components/parts/inventory-photos";
@@ -15,9 +15,10 @@ import { cn } from "@/components/ui/cn";
 import { Alert } from "@/components/ui/alert";
 import { ButtonLink } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/session";
-import { getPart, listLocationOptions, listOwnedSleds } from "@/lib/parts/queries";
+import { getPart, groupRootOf, listLocationOptions, listOwnedSleds } from "@/lib/parts/queries";
 import {
-  CONDITION_LABEL,
+  conditionBreakdown,
+  conditionLabel,
   formatQuantity,
   NUMBER_KIND_LABEL,
   REASON_LABEL,
@@ -53,6 +54,9 @@ async function Part({ params, searchParams }: Pick<PageProps<"/garage/parts/[par
   const query = await searchParams;
   const user = await requireUser(`/garage/parts/${partId}`);
   if (!sledIdSchema.safeParse(partId).success) notFound();
+  // A condition record opens its part's card.
+  const rootId = await groupRootOf(partId);
+  if (rootId && rootId !== partId) redirect(`/garage/parts/${rootId}`);
   const [part, locations, sleds] = await Promise.all([getPart(partId), listLocationOptions(), listOwnedSleds(user.id)]);
   if (!part) notFound();
   const notice = typeof query.saved === "string" ? NOTICES[query.saved] : undefined;
@@ -73,7 +77,7 @@ async function Part({ params, searchParams }: Pick<PageProps<"/garage/parts/[par
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <StockBadge status={part.status} />
-            {part.condition ? <Badge>{CONDITION_LABEL[part.condition]}</Badge> : null}
+            {part.members.length < 2 && part.condition ? <Badge>{conditionLabel(part.condition)}</Badge> : null}
             {part.category ? <Badge>{part.category}</Badge> : null}
           </div>
           <h1 id="part-name" className="font-display text-4xl font-extrabold uppercase italic leading-none tracking-tight sm:text-5xl">
@@ -102,7 +106,30 @@ async function Part({ params, searchParams }: Pick<PageProps<"/garage/parts/[par
               {part.minQuantity != null ? <span className="ml-2 text-sm text-muted">min {formatQuantity(part.minQuantity)}</span> : null}
             </p>
           </div>
-          {part.stock.length ? (
+          {part.members.length > 1 || part.condition ? (
+            <div className="space-y-3" data-testid="part-conditions">
+              {conditionBreakdown(part).map(({ member, label }) => (
+                <div key={member.id} className="rounded-xl border border-white/10" data-testid="part-condition" data-condition={member.condition ?? ""}>
+                  <p className="flex items-baseline justify-between px-3 pt-2">
+                    <span className="font-semibold">{label}</span>
+                    <span className="font-display text-xl font-bold tabular-nums">{formatQuantity(member.onHand)}</span>
+                  </p>
+                  {member.stock.length ? (
+                    <ul className="divide-y divide-white/10 pb-1">
+                      {member.stock.map((s) => (
+                        <li key={s.locationId ?? "unassigned"} className="flex items-center justify-between px-3 py-1.5 text-sm">
+                          <span className="card-detail">{s.location}</span>
+                          <span className="tabular-nums">{formatQuantity(s.quantity)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="px-3 pb-2 text-sm text-muted">None in stock.</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : part.stock.length ? (
             <ul className="divide-y divide-white/10 rounded-xl border border-white/10" data-testid="part-stock">
               {part.stock.map((s) => (
                 <li key={s.locationId ?? "unassigned"} className="flex items-center justify-between px-3 py-2">
@@ -114,7 +141,7 @@ async function Part({ params, searchParams }: Pick<PageProps<"/garage/parts/[par
           ) : (
             <p className="text-sm text-muted">None in stock.</p>
           )}
-          <StockActions partId={part.id} partName={part.name} stock={part.stock} locations={locations} />
+          <StockActions part={part} locations={locations} />
         </div>
       </section>
 
@@ -124,10 +151,18 @@ async function Part({ params, searchParams }: Pick<PageProps<"/garage/parts/[par
           <dl className="grid grid-cols-2 gap-3 text-sm">
             <Detail label="Manufacturer" value={part.manufacturer} />
             <Detail label="Category" value={part.category} />
-            <Detail label="Condition" value={part.condition ? CONDITION_LABEL[part.condition] : null} />
-            <Detail label="Unit price" value={part.unitPrice != null ? formatUsd(part.unitPrice) : null} />
+            {part.members.length > 1 ? (
+              part.members.map((m) => (
+                <Detail key={m.id} label={`Unit price, ${conditionLabel(m.condition)}`} value={m.unitPrice != null ? formatUsd(m.unitPrice) : null} />
+              ))
+            ) : (
+              <>
+                <Detail label="Condition" value={part.condition ? conditionLabel(part.condition) : null} />
+                <Detail label="Unit price" value={part.unitPrice != null ? formatUsd(part.unitPrice) : null} />
+              </>
+            )}
             <Detail label="Minimum quantity" value={part.minQuantity != null ? formatQuantity(part.minQuantity) : null} />
-            <Detail label="Stock value" value={part.unitPrice != null ? formatUsd(part.unitPrice * part.onHand) : null} />
+            <Detail label="Stock value" value={stockValue(part.members)} />
           </dl>
           {part.notes ? <p className="whitespace-pre-wrap text-sm">{part.notes}</p> : null}
         </div>
@@ -183,7 +218,7 @@ async function Part({ params, searchParams }: Pick<PageProps<"/garage/parts/[par
         {part.history.length ? (
           <ul className={cn(card, "mt-4 divide-y divide-white/10")} data-testid="part-history">
             {part.history.map((h) => (
-              <HistoryRow key={h.id} row={h} />
+              <HistoryRow key={h.id} row={h} showCondition={part.members.length > 1 || part.condition != null} />
             ))}
           </ul>
         ) : (
@@ -203,7 +238,13 @@ function Detail({ label, value }: { label: string; value: string | null }) {
   );
 }
 
-function HistoryRow({ row }: { row: PartTransaction }) {
+/** Priced records only; null when no condition has a price. */
+function stockValue(members: { unitPrice: number | null; onHand: number }[]): string | null {
+  const priced = members.filter((m) => m.unitPrice != null);
+  return priced.length ? formatUsd(priced.reduce((sum, m) => sum + (m.unitPrice ?? 0) * m.onHand, 0)) : null;
+}
+
+function HistoryRow({ row, showCondition }: { row: PartTransaction; showCondition: boolean }) {
   const incoming = row.kind === "add" || row.kind === "receive" || row.kind === "return";
   const sign = row.kind === "transfer" ? "" : incoming ? "+" : "−";
   const where = row.kind === "transfer" ? `${row.from} → ${row.to}` : incoming ? row.to : row.from;
@@ -212,6 +253,7 @@ function HistoryRow({ row }: { row: PartTransaction }) {
       <div className="min-w-0">
         <p className="card-title font-semibold">
           {TRANSACTION_LABEL[row.kind]}
+          {showCondition ? <span className="font-normal"> · {conditionLabel(row.condition)}</span> : null}
           {row.reason && row.kind !== "install" && row.kind !== "receive" ? <span className="font-normal text-muted"> · {REASON_LABEL[row.reason]}</span> : null}
         </p>
         <p className="card-detail text-muted">
@@ -227,7 +269,7 @@ function HistoryRow({ row }: { row: PartTransaction }) {
           {row.shoppingItemId ? (
             <>
               {" · "}
-              <Link href="/garage/parts/shopping" className="underline-offset-4 hover:underline">
+              <Link href={`/garage/parts/shopping#item-${row.shoppingItemId}`} className="underline-offset-4 hover:underline">
                 Shopping list
               </Link>
             </>

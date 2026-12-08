@@ -92,6 +92,8 @@ export const partSchema = z
     allowDuplicate: checkbox,
     // Quick Add sends only the primary number (the rest of the form keeps what is stored).
     quick: checkbox,
+    // Editing a part with condition records: each record's unit price.
+    memberPrices: jsonList(z.object({ id: uuid, unitPrice: optionalAmount("Unit price") }), "condition prices", 4),
   })
   .superRefine((value, ctx) => {
     if (value.numbers.filter((n) => n.kind === "primary").length > 1) {
@@ -116,6 +118,18 @@ export const stockChangeSchema = z
     path: ["reason"],
   });
 
+/** Add stock of a condition to a part (its condition record is created when needed). */
+export const groupStockSchema = z.object({
+  groupId: uuid,
+  condition: z.preprocess((v) => v ?? "", z.enum(["", ...CONDITIONS], { error: "Choose a condition." })),
+  idempotencyKey: z.uuid({ error: "Reload the page and try again." }),
+  quantity,
+  locationId: optionalUuid,
+  reason: z.enum(ADD_REASONS, { error: "Choose a reason." }),
+  notes: optionalText(2000, "Notes"),
+  occurredOn: pastOrToday,
+});
+
 export const transferSchema = z
   .object({
     partId: uuid,
@@ -139,14 +153,19 @@ export const locationSchema = z.object({
   notes: optionalText(2000, "Notes"),
 });
 
-export const shoppingItemSchema = z.object({
-  partId: optionalUuid,
-  name: requiredText(200, "Name"),
-  partNumber: optionalText(120, "Part number"),
-  quantity,
-  notes: optionalText(2000, "Notes"),
-  allowDuplicate: checkbox,
-});
+export const shoppingItemSchema = z
+  .object({
+    partId: optionalUuid,
+    name: requiredText(200, "Name"),
+    partNumber: optionalText(120, "Part number"),
+    quantity,
+    notes: optionalText(2000, "Notes"),
+    allowDuplicate: checkbox,
+    // Replenish garage inventory, or for one of the owner's snowmobiles.
+    purpose: z.enum(["inventory", "sled"]).default("inventory"),
+    sledId: optionalUuid,
+  })
+  .refine((v) => v.purpose !== "sled" || v.sledId, { error: "Choose the snowmobile.", path: ["sledId"] });
 
 export const receiveSchema = z
   .object({
@@ -158,7 +177,11 @@ export const receiveSchema = z
     // "existing" (partId), or "new" (create a part named newPartName first).
     target: z.enum(["existing", "new"]).default("existing"),
     partId: optionalUuid,
+    // Into an existing part: the condition of what arrived.
+    condition: z.preprocess((v) => v ?? "new", z.enum(["", ...CONDITIONS], { error: "Choose a condition." })),
     newPartName: optionalText(200, "Part name"),
+    // Set after the duplicate-number warning: create a separate part anyway.
+    allowDuplicate: checkbox,
     locationId: optionalUuid,
     occurredOn: pastOrToday,
   })

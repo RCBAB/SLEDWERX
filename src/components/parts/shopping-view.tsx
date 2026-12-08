@@ -2,12 +2,13 @@
 
 import { PackageCheck, Plus } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 
 import {
   addShoppingItem,
   deleteShoppingItem,
   receiveShoppingItem,
+  setShoppingInstalled,
   setShoppingStatus,
   type PartsActionState,
 } from "@/app/garage/parts/actions";
@@ -18,19 +19,41 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, SelectField, TextareaField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { formatQuantity, SHOPPING_STATUS_LABEL, type LocationOption, type ShoppingItem, type ShoppingStatus } from "@/lib/parts/types";
+import {
+  CONDITION_CHOICES,
+  conditionLabel,
+  formatQuantity,
+  SHOPPING_STATUS_LABEL,
+  type ConditionChoice,
+  type LocationOption,
+  type OwnedSled,
+  type PartCondition,
+  type ShoppingItem,
+  type ShoppingStatus,
+} from "@/lib/parts/types";
 import { formatDate } from "@/lib/sleds/format";
 import { useLocalToday, useTimeZone } from "@/lib/sleds/use-local-today";
 
 import { Badge, LocationSelect, useRequestKey } from "./shared";
 import { card } from "./styles";
 
-type PartOption = { id: string; name: string; primaryNumber: string | null };
+type PartOption = { id: string; name: string; primaryNumber: string | null; condition: PartCondition | null };
 
 const OPEN: ShoppingStatus[] = ["need_to_order", "ordered"];
 
 /** The shopping list by status, with Mark ordered / Receive / Cancel. */
-export function ShoppingView({ items, parts, locations }: { items: ShoppingItem[]; parts: PartOption[]; locations: LocationOption[] }) {
+export function ShoppingView({
+  items,
+  parts,
+  locations,
+  sleds,
+}: {
+  items: ShoppingItem[];
+  parts: PartOption[];
+  locations: LocationOption[];
+  sleds: OwnedSled[];
+}) {
+  const today = useLocalToday();
   const [adding, setAdding] = useState(false);
   const [receiving, setReceiving] = useState<ShoppingItem | null>(null);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
@@ -43,6 +66,19 @@ export function ShoppingView({ items, parts, locations }: { items: ShoppingItem[
   }
 
   const group = (status: ShoppingStatus) => items.filter((i) => i.status === status);
+  const awaiting = items.filter((i) => i.status === "received" && !i.installedOn);
+  const installed = items.filter((i) => i.status === "received" && i.installedOn);
+  const removeButton = (item: ShoppingItem) => (
+    <Button
+      type="button"
+      variant="ghost"
+      onClick={() => {
+        if (window.confirm(`Remove “${item.name}” from the list?`)) void run(deleteShoppingItem(item.id, item.version));
+      }}
+    >
+      Remove
+    </Button>
+  );
 
   return (
     <div className="space-y-8">
@@ -92,29 +128,48 @@ export function ShoppingView({ items, parts, locations }: { items: ShoppingItem[
         </section>
       ))}
 
-      {(["received", "cancelled"] as const).map((status) =>
-        group(status).length ? (
-          <details key={status} className={cn(card, "p-4")}>
+      <section aria-labelledby="shop-awaiting">
+        <h2 id="shop-awaiting" className="font-display text-2xl font-bold uppercase tracking-wide">
+          Received — awaiting installation ({awaiting.length})
+        </h2>
+        {awaiting.length ? (
+          <ul className={cn(card, "mt-3 divide-y divide-white/10")} data-testid="shopping-awaiting">
+            {awaiting.map((item) => (
+              <ItemRow key={item.id} item={item}>
+                <Button type="button" size="md" onClick={() => run(setShoppingInstalled(item.id, item.version, today), `${item.name} marked as installed.`)}>
+                  Mark installed
+                </Button>
+                {removeButton(item)}
+              </ItemRow>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 text-sm text-muted">Nothing here.</p>
+        )}
+      </section>
+
+      {[
+        { key: "received", label: "Received and installed", list: installed },
+        { key: "cancelled", label: SHOPPING_STATUS_LABEL.cancelled, list: group("cancelled") },
+      ].map(({ key, label, list }) =>
+        list.length ? (
+          <details key={key} className={cn(card, "p-4")}>
             <summary className="cursor-pointer text-sm font-semibold uppercase tracking-[0.2em] text-muted">
-              {SHOPPING_STATUS_LABEL[status]} ({group(status).length})
+              {label} ({list.length})
             </summary>
-            <ul className="mt-3 divide-y divide-white/10" data-testid={`shopping-${status}`}>
-              {group(status).map((item) => (
+            <ul className="mt-3 divide-y divide-white/10" data-testid={`shopping-${key}`}>
+              {list.map((item) => (
                 <ItemRow key={item.id} item={item}>
-                  {status === "cancelled" ? (
+                  {key === "cancelled" ? (
                     <Button type="button" variant="secondary" onClick={() => run(setShoppingStatus(item.id, item.version, "need_to_order"))}>
                       Back to Need to order
                     </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => {
-                      if (window.confirm(`Remove “${item.name}” from the list?`)) void run(deleteShoppingItem(item.id, item.version));
-                    }}
-                  >
-                    Remove
-                  </Button>
+                  ) : (
+                    <Button type="button" variant="secondary" onClick={() => run(setShoppingInstalled(item.id, item.version, null))}>
+                      Not installed yet
+                    </Button>
+                  )}
+                  {removeButton(item)}
                 </ItemRow>
               ))}
             </ul>
@@ -126,6 +181,7 @@ export function ShoppingView({ items, parts, locations }: { items: ShoppingItem[
         {adding ? (
           <AddItemForm
             parts={parts}
+            sleds={sleds}
             onDone={(message) => {
               setAdding(false);
               setNotice({ tone: "success", text: message });
@@ -153,7 +209,7 @@ export function ShoppingView({ items, parts, locations }: { items: ShoppingItem[
 function ItemRow({ item, children }: { item: ShoppingItem; children: React.ReactNode }) {
   const remaining = item.quantity - item.quantityReceived;
   return (
-    <li className="space-y-2 px-4 py-3">
+    <li id={`item-${item.id}`} className="scroll-mt-24 space-y-2 px-4 py-3 target:bg-accent/10" data-testid="shopping-item">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="min-w-0">
           <p className="card-title font-semibold">
@@ -170,10 +226,19 @@ function ItemRow({ item, children }: { item: ShoppingItem; children: React.React
               item.partNumber,
               item.orderedOn && item.status !== "need_to_order" ? `ordered ${formatDate(item.orderedOn)}` : null,
               item.receivedOn ? `received ${formatDate(item.receivedOn)}` : null,
+              item.installedOn ? `installed ${formatDate(item.installedOn)}` : null,
             ]
               .filter(Boolean)
               .join(" · ")}
           </p>
+          {item.sled ? (
+            <p className="card-detail" data-testid="shopping-item-sled">
+              For{" "}
+              <Link href={`/garage/${item.sled.id}`} className="font-semibold underline-offset-4 hover:underline">
+                {item.sled.name}
+              </Link>
+            </p>
+          ) : null}
           {item.issue ? (
             <p className="card-detail">
               For issue{" "}
@@ -208,8 +273,9 @@ function ItemRow({ item, children }: { item: ShoppingItem; children: React.React
   );
 }
 
-function AddItemForm({ parts, onDone }: { parts: PartOption[]; onDone: (message: string) => void }) {
+function AddItemForm({ parts, sleds, onDone }: { parts: PartOption[]; sleds: OwnedSled[]; onDone: (message: string) => void }) {
   const [partId, setPartId] = useState("");
+  const [purpose, setPurpose] = useState<"inventory" | "sled">("inventory");
   const [allowDuplicate, setAllowDuplicate] = useState(false);
   const selected = parts.find((p) => p.id === partId);
   const [state, action] = useActionState<PartsActionState, FormData>(async (prev, formData) => {
@@ -223,6 +289,31 @@ function AddItemForm({ parts, onDone }: { parts: PartOption[]; onDone: (message:
     <form action={action} className="space-y-4" noValidate>
       <input type="hidden" name="allowDuplicate" value={allowDuplicate ? "on" : ""} />
       {state.error && !state.fieldErrors ? <Alert tone="error">{state.error}</Alert> : null}
+      <Segmented<"inventory" | "sled">
+        legend="Purpose"
+        name="purpose"
+        value={purpose}
+        onChange={setPurpose}
+        big
+        options={[
+          { value: "inventory", label: "Replenish garage inventory" },
+          { value: "sled", label: "For a specific snowmobile" },
+        ]}
+      />
+      {purpose === "sled" ? (
+        sleds.length ? (
+          <SelectField label="Snowmobile" name="sledId" defaultValue={v?.sledId ?? (sleds.length === 1 ? sleds[0].id : "")} error={errors.sledId?.[0]}>
+            <option value="">Choose a snowmobile…</option>
+            {sleds.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </SelectField>
+        ) : (
+          <p className="text-sm text-muted">Add a snowmobile to your garage first.</p>
+        )
+      ) : null}
       <SelectField label="Part from your inventory (optional)" name="partId" value={partId} onChange={(e) => setPartId(e.target.value)}>
         <option value="">A new part, not in inventory</option>
         {parts.map((p) => (
@@ -269,6 +360,16 @@ function ReceiveForm({
   const remaining = item.quantity - item.quantityReceived;
   const [mode, setMode] = useState<Mode>("stock");
   const [target, setTarget] = useState<Target>(item.partId ? "existing" : "new");
+  const [partId, setPartId] = useState(item.partId ?? "");
+  // Into an existing part: its own condition unless another is chosen; a new part: New.
+  const conditionOf = (id: string): ConditionChoice => parts.find((p) => p.id === id)?.condition ?? "";
+  const [condition, setCondition] = useState<ConditionChoice>(item.partId ? conditionOf(item.partId) : "new");
+  const choosePart = (id: string) => {
+    setPartId(id);
+    setCondition(conditionOf(id));
+  };
+  const [allowDuplicate, setAllowDuplicate] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const [state, action] = useActionState<PartsActionState, FormData>(async (prev, formData) => {
     formData.set("idempotencyKey", key.get());
     const result = await receiveShoppingItem(prev, formData);
@@ -282,7 +383,8 @@ function ReceiveForm({
   const v = state.values;
 
   return (
-    <form action={action} className="space-y-4" noValidate>
+    <form ref={formRef} action={action} className="space-y-4" noValidate>
+      <input type="hidden" name="allowDuplicate" value={allowDuplicate ? "on" : ""} />
       <input type="hidden" name="itemId" value={item.id} />
       <input type="hidden" name="version" value={item.version} />
       <input type="hidden" name="timeZone" value={timeZone} />
@@ -313,14 +415,59 @@ function ReceiveForm({
             legend="Part"
             name="target"
             value={target}
-            onChange={setTarget}
+            onChange={(t) => {
+              setTarget(t);
+              setCondition(t === "existing" ? conditionOf(partId) : "new");
+            }}
             options={[
               { value: "existing", label: "Existing part" },
               { value: "new", label: "New part" },
             ]}
           />
+          {state.matches?.length && target === "new" && !allowDuplicate ? (
+            <div className="space-y-3 rounded-xl border border-amber-400/40 bg-amber-400/10 p-4" role="alert" data-testid="duplicate-warning">
+              <p className="font-semibold">Part number {item.partNumber} is already in your inventory.</p>
+              <ul className="space-y-2">
+                {state.matches.map((m) => (
+                  <li key={m.partId} className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="card-detail">
+                      <span className="font-semibold">{m.partName}</span> ·{" "}
+                      {m.records.map((r) => `${conditionLabel(r.condition)} ${formatQuantity(r.onHand)}`).join(" · ")}
+                    </span>
+                    <Button
+                      type="button"
+                      size="md"
+                      onClick={() => {
+                        choosePart(m.partId);
+                        setTarget("existing");
+                      }}
+                    >
+                      Receive into this part
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setAllowDuplicate(true);
+                  setTimeout(() => formRef.current?.requestSubmit(), 0);
+                }}
+              >
+                Create a separate part
+              </Button>
+            </div>
+          ) : null}
+          <Segmented<ConditionChoice>
+            legend="Condition"
+            name="condition"
+            value={condition}
+            onChange={setCondition}
+            options={CONDITION_CHOICES.map((c) => ({ value: c, label: conditionLabel(c || null) }))}
+          />
           {target === "existing" ? (
-            <SelectField label="Add to part" name="partId" defaultValue={v?.partId ?? item.partId ?? ""} error={errors.partId?.[0]}>
+            <SelectField label="Add to part" name="partId" value={partId} onChange={(e) => choosePart(e.target.value)} error={errors.partId?.[0]}>
               <option value="">Choose a part…</option>
               {parts.map((p) => (
                 <option key={p.id} value={p.id}>

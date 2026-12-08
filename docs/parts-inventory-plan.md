@@ -123,11 +123,59 @@ checked for every screen.
 
 ---
 
+## 4a. Stage 1 refinements (after hands-on testing, Migration 21)
+
+Requested 2026-12-08 after the first Stage 1 preview. Migration 21
+(`20261209090000_parts_conditions_and_sled_orders.sql`) is additive only:
+
+- **Duplicate part numbers:** the number comes first in Quick Add and
+  Detailed Entry and is checked as it is typed and again on save (primary and
+  alternate numbers, ignoring case, spaces and hyphens). Matches show each
+  part's conditions, quantities and locations, with "Add stock to this part"
+  (condition and a recommended location, or any other) or "Create a separate
+  part". Editing a part's numbers and receiving into a new part are checked
+  too. A failed check stops the save with a message instead of saving
+  silently. Nothing is ever merged automatically.
+- **New / Used / Rebuilt:** each condition stays its own part record (so
+  stock, history and service deductions are unchanged), linked to the part by
+  `parts.variant_of` and shown on one inventory card with the total and each
+  condition's quantities and locations. Records are grouped only when stock of
+  another condition is added to a part, never because numbers match. Stock is
+  added, removed and moved by condition; the service picker lists New first,
+  then not set, Rebuilt and Used, and the service record's part line keeps
+  the condition ("Drive belt (Used)").
+- **Shopping list purpose:** "Replenish garage inventory" or "For a specific
+  snowmobile" (`shopping_items.sled_id`, the owner's own snowmobiles), without
+  a task or issue; task and issue links are unchanged.
+- **Parts on order:** My Snowmobiles, the Garage Board (Garage Mode and the
+  wall display) and each snowmobile page list Need to order, On order and
+  Received — awaiting installation, each linking to its shopping list item.
+  "Mark installed" (`shopping_items.installed_on`) ends it; cancelled items
+  disappear. Informational only: ride readiness is unchanged. Owner only.
+
+### Stage 2 addition: inventory from the Maintenance Board (not started)
+
+When **Replaced** (or Done on an applicable task) is used on the Maintenance
+Board, the existing completion window offers an optional inventory selection
+and deduction, without going to Log service: several parts, each with its
+condition, quantity and storage location. With no parts selected, completion
+works exactly as today. Part of Stage 2, with Complete Package, issue Parts
+Needed and CSV import.
+
+### Future enhancement: barcode scanning (deferred, not started)
+
+Phone camera barcode scanning in Quick Add and Detailed Entry, deferred until
+Parts Fiche Integration works. The goal is one workflow: scan, look up the
+parts catalog, and find or add the part in the inventory. Not developed now.
+
+---
+
 ## 5. Out of scope (not built)
 
 Parts Fiche/OEM catalog integration, inventory valuation, financial reports,
 cost averaging, suppliers and order tracking, units of measure, barcode
-scanning, automatic merging, sharing inventory with other users.
+scanning (a deferred future enhancement, see 4a), automatic merging, sharing
+inventory with other users.
 
 ---
 

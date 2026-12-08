@@ -30,8 +30,9 @@ async function quickAdd(page: Page, part: { name: string; number?: string; quant
   await page.goto("/garage/parts");
   await page.getByRole("button", { name: "Quick Add" }).click();
   const dialog = page.getByRole("dialog", { name: "Quick Add" });
-  await label(dialog, "Name").fill(part.name);
+  // The number first: it is checked against the inventory as it is typed.
   if (part.number) await label(dialog, "Part number (optional)").fill(part.number);
+  await label(dialog, "Name").fill(part.name);
   await label(dialog, "Quantity").fill(part.quantity);
   if (part.location) await label(dialog, "Location").selectOption({ label: part.location });
   return dialog;
@@ -60,11 +61,20 @@ test("inventory: quick add, duplicate numbers, stock changes, restock alert and 
   await expect(dialog).toBeHidden();
   await expect(page.getByText("2 parts")).toBeVisible();
 
-  // The same number again (any form): add stock to the existing part instead.
+  // The same number again (any form): warned as it is typed, before saving,
+  // with the part's quantity and location; add stock to it instead.
   dialog = await quickAdd(page, { name: "Belt again", number: "4173-00391", quantity: "1", location: "Bin 3" });
-  await dialog.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(dialog.getByTestId("duplicate-warning")).toBeVisible();
-  await dialog.getByRole("button", { name: "Add stock to this part" }).click();
+  const warning = dialog.getByTestId("duplicate-warning");
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText("Drive belt");
+  await expect(warning).toContainText("Shelf A 2");
+  await warning.getByRole("button", { name: "Add stock to this part" }).click();
+  // No details to enter again. Recommended: where it is already stored; any other location can be chosen.
+  const addTo = dialog.getByTestId("add-to-match");
+  await expect(addTo.getByTestId("recommended-locations")).toContainText("Shelf A");
+  await expect(label(addTo, "Quantity")).toHaveValue("1");
+  await label(addTo, "Or choose another location").selectOption({ label: "Bin 3" });
+  await addTo.getByRole("button", { name: "Add stock to Drive belt" }).click();
   await expect(dialog).toBeHidden();
   await page.reload();
   await expect(page.getByText("2 parts")).toBeVisible();
@@ -120,10 +130,42 @@ test("inventory: quick add, duplicate numbers, stock changes, restock alert and 
   await dialog.getByRole("button", { name: "Add to shopping list" }).click();
   await expect(dialog.getByText(/already on your shopping list/)).toBeVisible();
 
-  // Compact view is remembered.
+  // A used spare: stock of another condition joins the same card.
   await page.keyboard.press("Escape");
+  await openPart(page, "Drive belt");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  dialog = page.getByRole("dialog", { name: "Add Stock" });
+  await dialog.getByText("Used", { exact: true }).click();
+  await label(dialog, "Quantity").fill("1");
+  await label(dialog, "Or choose another location").selectOption({ label: "Bin 3" });
+  await dialog.getByRole("button", { name: "Add Stock" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(onHand(page)).toHaveText("3");
+  const used = page.locator('[data-testid="part-condition"][data-condition="used"]');
+  await expect(used).toContainText("Bin 3");
+  await expect(page.getByTestId("part-history")).toContainText("Used");
+  // Removing asks which condition.
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  dialog = page.getByRole("dialog", { name: "Remove Stock" });
+  await expect(dialog.getByText("Used (1)", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // One card; the condition filter finds it.
+  await page.goto("/garage/parts");
+  await expect(page.getByText("2 parts")).toBeVisible();
+  await expect(page.getByTestId("inventory-cards").getByTestId("condition-summary")).toContainText("Used 1");
+  await page.getByRole("button", { name: /Filters/ }).click();
+  await label(page, "Condition").selectOption({ label: "Used" });
+  await expect(page.getByText("1 of 2 parts")).toBeVisible();
+  await label(page, "Condition").selectOption({ label: "Rebuilt" });
+  await expect(page.getByText("0 of 2 parts")).toBeVisible();
+  await label(page, "Condition").selectOption({ label: "Used" });
+
+  // Compact view is remembered (and filtered the same way).
   await page.getByText("Compact", { exact: true }).click();
   await expect(page.getByTestId("inventory-compact")).toBeVisible();
+  await expect(page.getByTestId("inventory-compact").getByTestId("condition-summary")).toContainText("Used 1");
+  await expect(page.getByText("1 of 2 parts")).toBeVisible();
   await expect(async () => {
     await page.reload();
     await expect(page.getByTestId("inventory-compact")).toBeVisible({ timeout: 3_000 });
@@ -171,13 +213,79 @@ test("locations and shopping list: delete guard, partial receiving", async ({ pa
   await receive.getByRole("button", { name: "Receive" }).click();
   await expect(receive).toBeHidden();
   await expect(page.getByTestId("shopping-ordered")).toHaveCount(0);
-  await page.getByText(/^Received \(1\)/).click();
+  await page.getByText(/^Received and installed \(1\)/).click();
   await expect(page.getByTestId("shopping-received")).toContainText("Hyfax");
 
   // The new part has the received stock and the item's number.
   await openPart(page, "Hyfax");
   await expect(onHand(page)).toHaveText("2");
   await expect(page.getByTestId("part-number-list")).toContainText("HX-100");
+});
+
+test("shopping list for a snowmobile: parts on order, received into an existing part, installed", async ({ page }) => {
+  await signUp(page, uniqueEmail("orders"));
+  const sledId = await addSled(page, { make: "Ski-Doo", model: "Summit", year: "2023", odometer: "800" });
+  const dialog = await quickAdd(page, { name: "Carbide runner", number: "CR-9", quantity: "1" });
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  // For a specific snowmobile, without a task or issue.
+  await page.goto("/garage/parts/shopping");
+  await page.getByRole("button", { name: "Add item" }).click();
+  const add = page.getByRole("dialog", { name: "Add to shopping list" });
+  await add.getByText("For a specific snowmobile", { exact: true }).click();
+  await label(add, "Snowmobile").selectOption({ label: "Ski-Doo Summit" });
+  await label(add, "Name").fill("Carbides");
+  await label(add, "Part number (optional)").fill("cr 9");
+  await label(add, "Quantity").fill("2");
+  await add.getByRole("button", { name: "Add to list" }).click();
+  await expect(add).toBeHidden();
+  await expect(page.getByTestId("shopping-item-sled")).toContainText("Ski-Doo Summit");
+
+  // Shown on the snowmobile page, My Snowmobiles and the Garage Board.
+  await page.goto(`/garage/${sledId}`);
+  const order = page.getByTestId("sled-order");
+  await expect(order).toHaveAttribute("data-stage", "need_to_order");
+  await expect(order).toContainText("2 × Carbides");
+  await expect(order).toContainText("cr 9");
+  await page.goto("/garage");
+  await expect(page.getByTestId("sled-order")).toContainText("Need to order");
+  await page.goto("/garage/board");
+  await expect(page.getByTestId("garage-sled").getByTestId("sled-order")).toContainText("Carbides");
+
+  // Ordered → On order; received as a new part: the number is already in the inventory.
+  await page.getByTestId("sled-order").getByRole("link").click();
+  await expect(page).toHaveURL(/\/garage\/parts\/shopping#item-/);
+  await page.getByRole("button", { name: "Mark ordered" }).click();
+  await expect(page.getByTestId("shopping-ordered")).toContainText("Carbides");
+  await page.goto(`/garage/${sledId}`);
+  await expect(page.getByTestId("sled-order")).toHaveAttribute("data-stage", "on_order");
+
+  await page.goto("/garage/parts/shopping");
+  await page.getByTestId("shopping-ordered").getByRole("button", { name: "Receive" }).click();
+  const receive = page.getByRole("dialog", { name: "Receive" });
+  await receive.getByRole("button", { name: "Receive" }).click();
+  const warning = receive.getByTestId("duplicate-warning");
+  await expect(warning).toContainText("Carbide runner");
+  await warning.getByRole("button", { name: "Receive into this part" }).click();
+  await receive.getByText("Used", { exact: true }).click();
+  await receive.getByRole("button", { name: "Receive" }).click();
+  await expect(receive).toBeHidden();
+  await expect(page.getByTestId("shopping-awaiting")).toContainText("Carbides");
+
+  // The existing part has the received Used stock (no new part).
+  await openPart(page, "Carbide runner");
+  await expect(onHand(page)).toHaveText("3");
+  await expect(page.locator('[data-testid="part-condition"][data-condition="used"]')).toContainText("2");
+
+  // Received, awaiting installation, until marked installed (here, on the snowmobile page).
+  await page.goto(`/garage/${sledId}`);
+  await expect(page.getByTestId("sled-order")).toHaveAttribute("data-stage", "awaiting_install");
+  await page.getByTestId("sled-order").getByRole("button", { name: "Mark installed" }).click();
+  await expect(page.getByTestId("sled-orders")).toHaveCount(0);
+  await page.goto("/garage/parts/shopping");
+  await page.getByText(/^Received and installed \(1\)/).click();
+  await expect(page.getByTestId("shopping-received")).toContainText("installed");
 });
 
 test("service records: add from inventory, edit notice, delete with return, restore and deduct again", async ({ page }) => {
@@ -192,6 +300,7 @@ test("service records: add from inventory, edit notice, delete with return, rest
   await page.getByRole("button", { name: "Add from inventory" }).click();
   const picker = page.getByRole("dialog", { name: "Add from inventory" });
   await picker.getByTestId("inventory-picker").getByRole("button", { name: /Oil filter/ }).click();
+  await expect(picker.getByTestId("inventory-sources").getByRole("radio").first()).toBeChecked();
   await label(picker, "Quantity").fill("2");
   await expect(label(picker, "Deduct from inventory")).toBeChecked();
   await picker.getByRole("button", { name: "Add part" }).click();
@@ -230,4 +339,22 @@ test("service records: add from inventory, edit notice, delete with return, rest
   await expect(page.locator("#service-history").getByTestId("service-record")).toHaveCount(1);
   await openPart(page, "Oil filter");
   await expect(onHand(page)).toHaveText("1");
+
+  // A used spare: listed after the regular stock; the line keeps its condition.
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  const stock = page.getByRole("dialog", { name: "Add Stock" });
+  await stock.getByText("Used", { exact: true }).click();
+  await stock.getByRole("button", { name: "Add Stock" }).click();
+  await expect(stock).toBeHidden();
+  await page.goto(`/garage/${sledId}/service/new`);
+  await page.getByRole("button", { name: "Add from inventory" }).click();
+  await picker.getByTestId("inventory-picker").getByRole("button", { name: /Oil filter/ }).click();
+  const sources = picker.getByTestId("inventory-sources").locator("label");
+  await expect(sources).toHaveCount(2);
+  await expect(sources.first()).toContainText("Not set");
+  await expect(sources.last()).toContainText("Used");
+  await sources.last().click();
+  await picker.getByRole("button", { name: "Add part" }).click();
+  await expect(page.getByTestId("inventory-line")).toContainText("Used");
+  await expect(page.getByRole("button", { name: "Remove part Oil filter (Used)" })).toBeVisible();
 });

@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { MaintenanceBoard } from "@/components/board/maintenance-board";
 import { ActiveIssues, IssueOpenerProvider } from "@/components/issues/critical-warning";
 import { SledIssues } from "@/components/issues/issues";
+import { SledOrders } from "@/components/parts/sled-orders";
 import { SuspensionSummary } from "@/components/suspension/suspension-summary";
 import { QuickService } from "@/components/service/quick-service";
 import { DeletedServices } from "@/components/service/deleted-services";
@@ -24,7 +25,8 @@ import type { RangeReading } from "@/lib/service/meter-range";
 import { getBoard } from "@/lib/board/queries";
 import { issuesResolvedByEntry, listSledIssues } from "@/lib/issues/queries";
 import { packageLinks } from "@/lib/packages/queries";
-import { listDeletedServiceRecords, serviceInventoryStatus } from "@/lib/parts/queries";
+import { listDeletedServiceRecords, listSledOrders, serviceInventoryStatus } from "@/lib/parts/queries";
+import type { SledOrder } from "@/lib/parts/types";
 import { hasCriticalIssue } from "@/lib/issues/types";
 import { listPackages, listServiceRecords, taskOptionsForSled } from "@/lib/service/queries";
 import { formatDate, formatHours, formatMiles, sledDescription, sledName } from "@/lib/sleds/format";
@@ -95,9 +97,11 @@ async function SledDashboard({ params, searchParams }: Pick<PageProps<"/garage/[
     getActiveSuspensions([sled.id]),
   ]);
   const canRestoreServices = sled.role === "owner" || sled.role === "editor";
-  const [links, deletedServices] = await Promise.all([
+  const [links, deletedServices, orders] = await Promise.all([
     packageLinks(sled.id),
     canRestoreServices ? listDeletedServiceRecords(sled.id) : Promise.resolve([]),
+    // The owner's shopping list only (informational; never affects readiness).
+    sled.role === "owner" ? listSledOrders([sled.id]) : Promise.resolve(new Map<string, SledOrder[]>()),
   ]);
   // Stock history is the owner's only; others see no inventory status.
   const inventoryStatus =
@@ -143,6 +147,7 @@ async function SledDashboard({ params, searchParams }: Pick<PageProps<"/garage/[
           </h1>
           <p className="mt-2 text-lg text-muted">{sledDescription({ model_year: sled.modelYear, make: sled.make, model: sled.model })}</p>
           <ActiveIssues issues={issues} className="mt-4" />
+          <SledOrders orders={orders.get(sled.id) ?? []} className="mt-4" />
 
           <dl className="mt-6 grid grid-cols-2 gap-4">
             <Meter label="Odometer" reading={sled.meters.odometer} format={formatMiles} testId="current-odometer" />

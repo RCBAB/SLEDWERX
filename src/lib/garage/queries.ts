@@ -2,6 +2,8 @@ import "server-only";
 
 import { getBoards } from "@/lib/board/queries";
 import { listIssues } from "@/lib/issues/queries";
+import { listSledOrders } from "@/lib/parts/queries";
+import type { SledOrder } from "@/lib/parts/types";
 import { getActiveSuspensions } from "@/lib/suspension/queries";
 import type { ActiveSuspension } from "@/lib/suspension/types";
 import type { Issue } from "@/lib/issues/types";
@@ -31,6 +33,8 @@ export type GarageBoardSled = {
   suspension: ActiveSuspension | null;
   taskOptions: TaskOption[];
   readings: RangeReading[];
+  /** Parts on order for this snowmobile (owner only; informational). */
+  orders: SledOrder[];
 };
 
 export type GarageBoardData = {
@@ -65,7 +69,7 @@ export async function getGarageBoard(userId: string): Promise<GarageBoardData> {
   });
   const completable = withRoles.filter((s) => s.can.canLogService).map((s) => s.sled);
 
-  const [boards, options, packages, issues, suspensions] = await Promise.all([
+  const [boards, options, packages, issues, suspensions, orders] = await Promise.all([
     getBoards(sleds.map((s) => s.id)),
     taskOptionsForSleds(completable),
     completable.length ? listPackages(userId) : Promise.resolve([]),
@@ -74,6 +78,7 @@ export async function getGarageBoard(userId: string): Promise<GarageBoardData> {
       "open",
     ),
     getActiveSuspensions(sleds.map((s) => s.id)),
+    listSledOrders(withRoles.filter((s) => s.role === "owner").map((s) => s.sled.id)),
   ]);
 
   const entries = withRoles.map(({ sled: { readings, ...sled }, role, can }) => ({
@@ -87,6 +92,7 @@ export async function getGarageBoard(userId: string): Promise<GarageBoardData> {
     suspension: suspensions.get(sled.id) ?? null,
     taskOptions: options.get(sled.id) ?? [],
     readings,
+    orders: orders.get(sled.id) ?? [],
   }));
 
   return {

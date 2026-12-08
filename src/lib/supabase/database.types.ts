@@ -539,17 +539,29 @@ isOneToOne: false
                   ]
                 },"parts": {
                   Row: {
-                    "category": string | null,"client_request_id": string | null,"condition": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"is_universal": boolean,"manufacturer": string | null,"min_quantity": number | null,"name": string,"notes": string | null,"owner_id": string,"request_line": number,"unit_price": number | null,"updated_at": string,"updated_by": string | null,"version": number
+                    "category": string | null,"client_request_id": string | null,"condition": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"is_universal": boolean,"manufacturer": string | null,"min_quantity": number | null,"name": string,"notes": string | null,"owner_id": string,"request_line": number,"unit_price": number | null,"updated_at": string,"updated_by": string | null,"variant_of": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "category"?: string | null,"client_request_id"?: string | null,"condition"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"is_universal"?: boolean,"manufacturer"?: string | null,"min_quantity"?: number | null,"name": string,"notes"?: string | null,"owner_id"?: string,"request_line"?: number,"unit_price"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "category"?: string | null,"client_request_id"?: string | null,"condition"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"is_universal"?: boolean,"manufacturer"?: string | null,"min_quantity"?: number | null,"name": string,"notes"?: string | null,"owner_id"?: string,"request_line"?: number,"unit_price"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"variant_of"?: string | null,"version"?: number
                   }
                   Update: {
-                    "category"?: string | null,"client_request_id"?: string | null,"condition"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"is_universal"?: boolean,"manufacturer"?: string | null,"min_quantity"?: number | null,"name"?: string,"notes"?: string | null,"owner_id"?: string,"request_line"?: number,"unit_price"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "category"?: string | null,"client_request_id"?: string | null,"condition"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"is_universal"?: boolean,"manufacturer"?: string | null,"min_quantity"?: number | null,"name"?: string,"notes"?: string | null,"owner_id"?: string,"request_line"?: number,"unit_price"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"variant_of"?: string | null,"version"?: number
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "parts_variant_of_fkey"
+      columns: ["variant_of"]
+isOneToOne: false
+      referencedRelation: "part_inventory"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "parts_variant_of_fkey"
+      columns: ["variant_of"]
+isOneToOne: false
+      referencedRelation: "parts"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"profiles": {
                   Row: {
@@ -567,14 +579,14 @@ isOneToOne: false
                   ]
                 },"shopping_items": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"issue_id": string | null,"name": string,"normalized_number": string | null,"notes": string | null,"ordered_on": string | null,"owner_id": string,"part_id": string | null,"part_number": string | null,"plan_id": string | null,"quantity": number,"quantity_received": number,"receive_keys": (string)[],"received_on": string | null,"status": string,"updated_at": string,"updated_by": string | null,"version": number
+                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"installed_on": string | null,"issue_id": string | null,"name": string,"normalized_number": string | null,"notes": string | null,"ordered_on": string | null,"owner_id": string,"part_id": string | null,"part_number": string | null,"plan_id": string | null,"quantity": number,"quantity_received": number,"receive_keys": (string)[],"received_on": string | null,"sled_id": string | null,"status": string,"updated_at": string,"updated_by": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"issue_id"?: string | null,"name": string,"normalized_number"?: never,"notes"?: string | null,"ordered_on"?: string | null,"owner_id"?: string,"part_id"?: string | null,"part_number"?: string | null,"plan_id"?: string | null,"quantity": number,"quantity_received"?: number,"receive_keys"?: (string)[],"received_on"?: string | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"installed_on"?: string | null,"issue_id"?: string | null,"name": string,"normalized_number"?: never,"notes"?: string | null,"ordered_on"?: string | null,"owner_id"?: string,"part_id"?: string | null,"part_number"?: string | null,"plan_id"?: string | null,"quantity": number,"quantity_received"?: number,"receive_keys"?: (string)[],"received_on"?: string | null,"sled_id"?: string | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"issue_id"?: string | null,"name"?: string,"normalized_number"?: never,"notes"?: string | null,"ordered_on"?: string | null,"owner_id"?: string,"part_id"?: string | null,"part_number"?: string | null,"plan_id"?: string | null,"quantity"?: number,"quantity_received"?: number,"receive_keys"?: (string)[],"received_on"?: string | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"installed_on"?: string | null,"issue_id"?: string | null,"name"?: string,"normalized_number"?: never,"notes"?: string | null,"ordered_on"?: string | null,"owner_id"?: string,"part_id"?: string | null,"part_number"?: string | null,"plan_id"?: string | null,"quantity"?: number,"quantity_received"?: number,"receive_keys"?: (string)[],"received_on"?: string | null,"sled_id"?: string | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -606,6 +618,12 @@ isOneToOne: false
       columns: ["plan_id"]
 isOneToOne: false
       referencedRelation: "maintenance_plans"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shopping_items_sled_id_fkey"
+      columns: ["sled_id"]
+isOneToOne: false
+      referencedRelation: "sleds"
       referencedColumns: ["id"]
     }
                   ]

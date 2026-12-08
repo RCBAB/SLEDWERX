@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  conditionBreakdown,
   filterParts,
+  groupParts,
+  orderStage,
+  recommendedLocations,
   formatQuantity,
   inventoryViewFrom,
   NO_FILTERS,
@@ -11,7 +15,7 @@ import {
   withInventoryView,
   type InventoryPart,
 } from "./types";
-import { partSchema, receiveSchema, stockChangeSchema, transferSchema } from "./validation";
+import { groupStockSchema, partSchema, receiveSchema, shoppingItemSchema, stockChangeSchema, transferSchema } from "./validation";
 
 const KEY = "6f9c2a52-3c1e-4b8e-9a0f-2d1c3b4a5e6f";
 const SLED = "0b7f3f1e-1111-4c2d-8e3f-123456789abc";
@@ -29,6 +33,7 @@ function part(overrides: Partial<InventoryPart>): InventoryPart {
     isUniversal: false,
     notes: null,
     version: 1,
+    variantOf: null,
     onHand: 0,
     status: "out",
     primaryNumber: null,
@@ -194,5 +199,71 @@ describe("validation", () => {
     expect(receiveSchema.safeParse({ ...base, mode: "stock", target: "existing" }).success).toBe(false);
     expect(receiveSchema.safeParse({ ...base, mode: "stock", target: "new", newPartName: "Belt" }).success).toBe(true);
     expect(receiveSchema.safeParse({ ...base, mode: "installed" }).success).toBe(true);
+  });
+});
+
+describe("condition groups", () => {
+  const shelf = { locationId: LOC, location: "Shelf A", quantity: 2 };
+  const bin = { locationId: "3d9b5c7e-3333-4f2a-8b1c-fedcbafedcba", location: "Bin 3", quantity: 1 };
+  const parts = [
+    part({ id: "belt", name: "Drive belt", condition: "new", onHand: 2, minQuantity: 2, stock: [shelf], numbers: [{ id: "n", number: "3211180", kind: "primary", note: null }] }),
+    part({ id: "belt-used", name: "Drive belt", condition: "used", variantOf: "belt", onHand: 1, stock: [bin] }),
+    // The same number on an unrelated part: not grouped.
+    part({ id: "other", name: "Other belt", numbers: [{ id: "m", number: "321-1180", kind: "primary", note: null }] }),
+  ];
+
+  it("groups records only through variantOf, with totals", () => {
+    const groups = groupParts(parts);
+    expect(groups.map((g) => g.id)).toEqual(["belt", "other"]);
+    const belt = groups[0];
+    expect(belt.onHand).toBe(3);
+    expect(belt.status).toBe("ok");
+    expect(belt.members.map((m) => m.condition)).toEqual(["new", "used"]);
+    expect(belt.stock.map((s) => [s.location, s.quantity])).toEqual([["Bin 3", 1], ["Shelf A", 2]]);
+    expect(conditionBreakdown(belt).map((b) => b.label)).toEqual(["New", "Used"]);
+  });
+
+  it("filters by condition when any record has it (Cards and Compact use the same list)", () => {
+    const groups = groupParts(parts);
+    expect(filterParts(groups, { ...NO_FILTERS, condition: "used" }).map((g) => g.id)).toEqual(["belt"]);
+    expect(filterParts(groups, { ...NO_FILTERS, condition: "rebuilt" })).toEqual([]);
+    expect(filterParts(groups, { ...NO_FILTERS, condition: "unset" }).map((g) => g.id)).toEqual(["other"]);
+    expect(filterParts(groups, { ...NO_FILTERS, location: bin.locationId }).map((g) => g.id)).toEqual(["belt"]);
+  });
+
+  it("recommends where that condition is stored, then the part's other places", () => {
+    const records = [
+      { condition: "new" as const, stock: [shelf] },
+      { condition: "used" as const, stock: [bin] },
+    ];
+    expect(recommendedLocations(records, "used").map((l) => [l.location, l.quantity])).toEqual([["Bin 3", 1], ["Shelf A", 0]]);
+    expect(recommendedLocations(records, "rebuilt").map((l) => l.location)).toEqual(["Shelf A", "Bin 3"]);
+    expect(recommendedLocations([], "new")).toEqual([]);
+  });
+
+  it("validates adding stock by condition", () => {
+    const base = { groupId: SLED, idempotencyKey: KEY, quantity: "1", reason: "purchased", occurredOn: "2026-01-01" };
+    expect(groupStockSchema.safeParse({ ...base, condition: "used" }).success).toBe(true);
+    expect(groupStockSchema.safeParse({ ...base, condition: "" }).data?.condition).toBe("");
+    expect(groupStockSchema.safeParse({ ...base, condition: "broken" }).success).toBe(false);
+    expect(groupStockSchema.safeParse({ ...base, condition: "new", reason: "sold" }).success).toBe(false);
+  });
+});
+
+describe("shopping list for a snowmobile", () => {
+  it("requires the snowmobile only when ordering for one", () => {
+    const base = { name: "Carbides", quantity: "2" };
+    expect(shoppingItemSchema.safeParse(base).data?.purpose).toBe("inventory");
+    expect(shoppingItemSchema.safeParse({ ...base, purpose: "sled" }).success).toBe(false);
+    expect(shoppingItemSchema.safeParse({ ...base, purpose: "sled", sledId: SLED }).success).toBe(true);
+  });
+
+  it("shows Need to order, On order and Received until installed; never cancelled", () => {
+    const item = { quantity: 4, quantityReceived: 0, installedOn: null };
+    expect(orderStage({ ...item, status: "need_to_order" })).toEqual({ stage: "need_to_order", quantity: 4 });
+    expect(orderStage({ ...item, status: "ordered", quantityReceived: 1 })).toEqual({ stage: "on_order", quantity: 3 });
+    expect(orderStage({ ...item, status: "received", quantityReceived: 4 })).toEqual({ stage: "awaiting_install", quantity: 4 });
+    expect(orderStage({ ...item, status: "received", quantityReceived: 4, installedOn: "2026-01-02" })).toBeNull();
+    expect(orderStage({ ...item, status: "cancelled" })).toBeNull();
   });
 });

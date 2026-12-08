@@ -6,13 +6,26 @@ import type { SledListItem } from "@/lib/sleds/queries";
 import { SledPhoto } from "./sled-photo";
 import { StatusBadge } from "./status-badge";
 
-export function SledCard({ sled, criticalIssue = false }: { sled: SledListItem; criticalIssue?: boolean }) {
+export function SledCard({
+  sled,
+  criticalIssue = false,
+  children,
+}: {
+  sled: SledListItem;
+  criticalIssue?: boolean;
+  /** Shown below the card's link (e.g. parts on order, which link elsewhere). */
+  children?: React.ReactNode;
+}) {
   const name = sledName(sled);
-  return (
+  const link = (
     <Link
       href={`/garage/${sled.id}`}
       data-testid="sled-card"
-      className="group block overflow-hidden rounded-2xl border border-white/10 bg-surface/70 transition-colors hover:border-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      className={
+        children
+          ? "group block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          : "group block overflow-hidden rounded-2xl border border-white/10 bg-surface/70 transition-colors hover:border-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      }
     >
       <SledPhoto url={sled.photoUrl} alt={name} framing={sled.photoFraming} className="aspect-[16/10] w-full" />
       <div className="p-5">
@@ -37,5 +50,12 @@ export function SledCard({ sled, criticalIssue = false }: { sled: SledListItem; 
         </dl>
       </div>
     </Link>
+  );
+  if (!children) return link;
+  return (
+    <div className="overflow-hidden rounded-2xl border border-white/10 bg-surface/70 transition-colors hover:border-accent/50">
+      {link}
+      <div className="px-5 pb-5">{children}</div>
+    </div>
   );
 }

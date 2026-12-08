@@ -23,7 +23,7 @@ import {
   type TaskRow,
 } from "@/lib/service/form";
 import type { RangeReading } from "@/lib/service/meter-range";
-import { formatQuantity, type ServicePartOption } from "@/lib/parts/types";
+import { conditionLabel, formatQuantity, type ServicePartOption } from "@/lib/parts/types";
 import type { MaintenancePackage, ServiceRecord, TaskOption } from "@/lib/service/queries";
 import { useLocalToday, useTimeZone } from "@/lib/sleds/use-local-today";
 import { randomUuid } from "@/lib/uuid";
@@ -375,7 +375,8 @@ export function ServiceForm({ sledId, record, taskOptions, packages, readings, c
                   ...rows.filter((r) => r.name.trim() || r.partNumber.trim() || r.unitCost.trim()),
                   {
                     ...newPartRow(),
-                    name: part.name,
+                    // The condition stays with the service record (e.g. "Drive belt (Used)").
+                    name: part.condition ? `${part.name} (${conditionLabel(part.condition)})` : part.name,
                     partNumber: part.primaryNumber ?? "",
                     brand: part.manufacturer ?? "",
                     quantity,
@@ -384,7 +385,7 @@ export function ServiceForm({ sledId, record, taskOptions, packages, readings, c
                       partId: part.id,
                       locationId,
                       deduct,
-                      label: `${where?.location ?? "Unassigned"} (${formatQuantity(where?.quantity ?? 0)} on hand)`,
+                      label: `${part.condition ? `${conditionLabel(part.condition)}, ` : ""}${where?.location ?? "Unassigned"} (${formatQuantity(where?.quantity ?? 0)} on hand)`,
                     },
                   },
                 ]);

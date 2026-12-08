@@ -16,6 +16,7 @@ import { formatUsd } from "@/lib/service/costs";
 import {
   CONDITION_LABEL,
   CONDITIONS,
+  conditionBreakdown,
   filterParts,
   formatQuantity,
   NO_FILTERS,
@@ -25,6 +26,7 @@ import {
   type InventoryFilters,
   type InventoryPart,
   type InventoryView as View,
+  type PartGroup,
   type LocationOption,
   type OwnedSled,
 } from "@/lib/parts/types";
@@ -41,7 +43,7 @@ export function InventoryView({
   sleds,
   initialView,
 }: {
-  parts: InventoryPart[];
+  parts: PartGroup[];
   locations: LocationOption[];
   sleds: OwnedSled[];
   initialView: View;
@@ -169,6 +171,7 @@ export function InventoryView({
                 {CONDITION_LABEL[c]}
               </option>
             ))}
+            <option value="unset">Not set</option>
           </SelectField>
           <SelectField label="Stock" name="fStatus" value={filters.status} onChange={(e) => set({ status: e.target.value })}>
             <option value="">Any</option>
@@ -199,7 +202,7 @@ export function InventoryView({
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="inventory-cards">
           {shown.map((p) => (
             <li key={p.id}>
-              <PartCard part={p} />
+              <PartCard part={p} condition={filters.condition} />
             </li>
           ))}
         </ul>
@@ -211,6 +214,7 @@ export function InventoryView({
                 <span className="min-w-0 flex-1">
                   <span className="card-title block truncate font-semibold">{p.name}</span>
                   <span className="card-detail block truncate text-muted">{[p.primaryNumber, p.manufacturer, p.stock.map((s) => s.location).join(", ")].filter(Boolean).join(" · ")}</span>
+                  <ConditionSummary group={p} condition={filters.condition} compact />
                 </span>
                 {p.status !== "ok" ? <StockBadge status={p.status} /> : null}
                 <span className="w-14 text-right font-display text-xl font-bold tabular-nums">{formatQuantity(p.onHand)}</span>
@@ -227,7 +231,42 @@ export function InventoryView({
   );
 }
 
-function PartCard({ part }: { part: InventoryPart }) {
+const matchesCondition = (member: InventoryPart, condition: string) =>
+  !condition || (member.condition ?? "") === (condition === "unset" ? "" : condition);
+
+/**
+ * New, Used, Rebuilt and not set, each with its quantity (and on cards its
+ * locations). With a condition filter, that condition stands out.
+ */
+function ConditionSummary({ group, condition, compact }: { group: PartGroup; condition: string; compact?: boolean }) {
+  const lines = conditionBreakdown(group);
+  if (group.members.length < 2 && !group.condition) return null;
+  if (compact) {
+    return (
+      <span className="card-detail block truncate" data-testid="condition-summary">
+        {lines.map(({ member, label }, i) => (
+          <span key={member.id} className={cn(matchesCondition(member, condition) ? "font-semibold text-foreground" : "text-muted")}>
+            {i ? " · " : ""}
+            {label} {formatQuantity(member.onHand)}
+          </span>
+        ))}
+      </span>
+    );
+  }
+  return (
+    <span className="block space-y-0.5 pt-1" data-testid="condition-summary">
+      {lines.map(({ member, label }) => (
+        <span key={member.id} className={cn("card-detail block", matchesCondition(member, condition) ? "" : "opacity-50")}>
+          <span className="font-semibold">{label}</span> <span className="tabular-nums">{formatQuantity(member.onHand)}</span>
+          {member.stock.length ? <span className="text-muted"> · {member.stock.map((s) => `${s.location} ${formatQuantity(s.quantity)}`).join(", ")}</span> : null}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function PartCard({ part, condition }: { part: PartGroup; condition: string }) {
+  const grouped = part.members.length > 1 || part.condition;
   return (
     <Link href={`/garage/parts/${part.id}`} className={cn(card, "flex h-full gap-3 p-4 hover:border-white/25")}>
       {part.photoUrl ? (
@@ -241,16 +280,16 @@ function PartCard({ part }: { part: InventoryPart }) {
       <span className="min-w-0 flex-1 space-y-1">
         <span className="card-title block font-semibold">{part.name}</span>
         {part.primaryNumber ? <span className="card-detail block font-mono text-muted">{part.primaryNumber}</span> : null}
-        <span className="card-detail block text-muted">
-          {[part.manufacturer, part.category, part.condition ? CONDITION_LABEL[part.condition] : null].filter(Boolean).join(" · ")}
-        </span>
+        <span className="card-detail block text-muted">{[part.manufacturer, part.category].filter(Boolean).join(" · ")}</span>
         <span className="flex flex-wrap items-center gap-2 pt-1">
           <span className="font-display text-2xl font-bold tabular-nums">{formatQuantity(part.onHand)}</span>
-          <span className="text-sm text-muted">on hand</span>
+          <span className="text-sm text-muted">{part.members.length > 1 ? "total on hand" : "on hand"}</span>
           {part.status !== "ok" ? <StockBadge status={part.status} /> : null}
-          {part.unitPrice != null ? <span className="text-sm text-muted">· {formatUsd(part.unitPrice)}</span> : null}
+          {part.unitPrice != null && part.members.length < 2 ? <span className="text-sm text-muted">· {formatUsd(part.unitPrice)}</span> : null}
         </span>
-        {part.stock.length ? (
+        {grouped ? (
+          <ConditionSummary group={part} condition={condition} />
+        ) : part.stock.length ? (
           <span className="card-detail block text-muted">{part.stock.map((s) => `${s.location} ${formatQuantity(s.quantity)}`).join(" · ")}</span>
         ) : null}
       </span>

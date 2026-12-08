@@ -12,35 +12,39 @@ import { Field, TextareaField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import {
   ADD_REASONS,
+  conditionLabel,
   formatQuantity,
   REASON_LABEL,
   REMOVE_REASONS,
+  type ConditionChoice,
   type LocationOption,
+  type PartGroup,
   type StockLine,
   type StockReason,
 } from "@/lib/parts/types";
 import { useLocalToday, useTimeZone } from "@/lib/sleds/use-local-today";
 
+import { AddStockForm } from "./add-stock";
 import { LocationSelect, useRequestKey } from "./shared";
 
 type Mode = "add" | "remove" | "transfer";
 const TITLES: Record<Mode, string> = { add: "Add Stock", remove: "Remove Stock", transfer: "Transfer" };
 
-/** Add Stock / Remove Stock / Transfer buttons, large for the garage. */
-export function StockActions({
-  partId,
-  partName,
-  stock,
-  locations,
-}: {
-  partId: string;
-  partName: string;
-  stock: StockLine[];
-  locations: LocationOption[];
-}) {
+/**
+ * Add Stock / Remove Stock / Transfer buttons, large for the garage. Stock
+ * is added, removed and moved by condition (New, Used, Rebuilt, not set).
+ */
+export function StockActions({ part, locations }: { part: PartGroup; locations: LocationOption[] }) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const hasStock = stock.some((s) => s.quantity > 0);
+  const withStock = part.members.filter((m) => m.stock.some((s) => s.quantity > 0));
+  const [memberId, setMemberId] = useState<string | null>(null);
+  const member = withStock.find((m) => m.id === memberId) ?? withStock[0];
+  const grouped = part.members.length > 1 || part.condition != null;
+  const done = (message: string) => {
+    setMode(null);
+    setNotice(message);
+  };
   return (
     <div className="space-y-3">
       {notice ? <Alert tone="success">{notice}</Alert> : null}
@@ -49,38 +53,42 @@ export function StockActions({
           <Plus aria-hidden className="size-5" />
           Add
         </Button>
-        <Button type="button" size="lg" variant="secondary" onClick={() => setMode("remove")} disabled={!hasStock}>
+        <Button type="button" size="lg" variant="secondary" onClick={() => setMode("remove")} disabled={!withStock.length}>
           <Minus aria-hidden className="size-5" />
           Remove
         </Button>
-        <Button type="button" size="lg" variant="secondary" onClick={() => setMode("transfer")} disabled={!hasStock}>
+        <Button type="button" size="lg" variant="secondary" onClick={() => setMode("transfer")} disabled={!withStock.length}>
           <ArrowLeftRight aria-hidden className="size-5" />
           Transfer
         </Button>
       </div>
-      <Sheet open={mode !== null} onClose={() => setMode(null)} title={mode ? TITLES[mode] : ""} description={partName}>
-        {mode === "transfer" ? (
-          <TransferForm
-            partId={partId}
-            stock={stock}
+      <Sheet open={mode !== null} onClose={() => setMode(null)} title={mode ? TITLES[mode] : ""} description={part.name}>
+        {mode === "add" ? (
+          <AddStockForm
+            groupId={part.id}
+            records={part.members}
             locations={locations}
-            onDone={(message) => {
-              setMode(null);
-              setNotice(message);
-            }}
+            defaultCondition={(part.condition ?? "") as ConditionChoice}
+            onDone={done}
           />
-        ) : mode ? (
-          <ChangeForm
-            key={mode}
-            change={mode}
-            partId={partId}
-            stock={stock}
-            locations={locations}
-            onDone={(message) => {
-              setMode(null);
-              setNotice(message);
-            }}
-          />
+        ) : mode && member ? (
+          <div className="space-y-4">
+            {grouped ? (
+              <Segmented<string>
+                legend="Condition"
+                name="memberChoice"
+                value={member.id}
+                onChange={setMemberId}
+                big
+                options={withStock.map((m) => ({ value: m.id, label: `${conditionLabel(m.condition)} (${formatQuantity(m.onHand)})` }))}
+              />
+            ) : null}
+            {mode === "transfer" ? (
+              <TransferForm key={member.id} partId={member.id} stock={member.stock} locations={locations} onDone={done} />
+            ) : (
+              <ChangeForm key={`${mode}-${member.id}`} change={mode} partId={member.id} stock={member.stock} locations={locations} onDone={done} />
+            )}
+          </div>
         ) : null}
       </Sheet>
     </div>

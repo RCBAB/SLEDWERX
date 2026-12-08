@@ -11,7 +11,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, TextareaField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { formatQuantity, type StorageLocation } from "@/lib/parts/types";
+import { CONDITION_LABEL, formatQuantity, type StorageLocation } from "@/lib/parts/types";
 
 import { InventoryPhotos } from "./inventory-photos";
 import { card, sectionTitle } from "./styles";
@@ -94,6 +94,7 @@ function PartsList({ parts }: { parts: StorageLocation["parts"] }) {
             <Link href={`/garage/parts/${p.partId}`} className="flex min-h-11 items-center justify-between gap-3 px-3 py-2 hover:bg-white/5">
               <span className="card-detail min-w-0">
                 <span className="font-semibold">{p.name}</span>
+                {p.condition ? <span> ({CONDITION_LABEL[p.condition]})</span> : null}
                 {p.primaryNumber ? <span className="text-muted"> · {p.primaryNumber}</span> : null}
               </span>
               <span className="font-semibold tabular-nums">{formatQuantity(p.quantity)}</span>

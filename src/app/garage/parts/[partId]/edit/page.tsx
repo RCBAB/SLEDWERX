@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { PartForm } from "@/components/parts/part-form";
 import { BackLink } from "@/components/sleds/back-link";
 import { FormSkeleton } from "@/components/sleds/skeletons";
 import { requireUser } from "@/lib/auth/session";
-import { getPart, listInventory, listLocationOptions, listOwnedSleds } from "@/lib/parts/queries";
+import { getPart, groupRootOf, listInventory, listLocationOptions, listOwnedSleds } from "@/lib/parts/queries";
 import { sledIdSchema } from "@/lib/sleds/validation";
 
 export const metadata: Metadata = { title: "Edit part" };
@@ -25,6 +25,8 @@ async function EditPart({ params }: Pick<PageProps<"/garage/parts/[partId]/edit"
   const { partId } = await params;
   const user = await requireUser(`/garage/parts/${partId}/edit`);
   if (!sledIdSchema.safeParse(partId).success) notFound();
+  const rootId = await groupRootOf(partId);
+  if (rootId && rootId !== partId) redirect(`/garage/parts/${rootId}/edit`);
   const part = await getPart(partId);
   if (!part || part.deletedAt) notFound();
   const [parts, locations, sleds] = await Promise.all([listInventory(), listLocationOptions(), listOwnedSleds(user.id)]);

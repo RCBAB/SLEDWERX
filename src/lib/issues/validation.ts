@@ -35,3 +35,50 @@ export const resolveSchema = z
       ctx.addIssue({ code: "custom", path: ["entryId"], message: "Choose the service record that fixed it." });
     }
   });
+
+const optionalUuid = z.preprocess(blankToUndefined, z.uuid().optional());
+
+/** A Parts Needed line on an issue. */
+export const neededPartSchema = z.object({
+  name: requiredText(200, "Part name"),
+  partNumber: optionalText(120, "Part number"),
+  quantity: z.preprocess(
+    toNumber,
+    z
+      .number({ error: "Enter a quantity." })
+      .refine(Number.isFinite, { error: "Enter a quantity." })
+      .gt(0, { error: "Quantity must be more than 0." })
+      .lt(100_000_000, { error: "Quantity is too large." })
+      .transform((n) => Math.round(n * 100) / 100)
+      .default(1),
+  ),
+  note: optionalText(500, "Note"),
+  // An inventory part (owner only).
+  partId: optionalUuid,
+});
+
+/** Parts deducted when an issue is resolved manually (owner only; optional). */
+export const resolveDeductionsSchema = z.preprocess(
+  (value) => {
+    if (value == null || value === "") return [];
+    try {
+      return typeof value === "string" ? JSON.parse(value) : value;
+    } catch {
+      return null;
+    }
+  },
+  z
+    .array(
+      z.object({
+        partId: z.uuid(),
+        locationId: optionalUuid,
+        quantity: z
+          .number({ error: "Enter a quantity." })
+          .gt(0, { error: "Quantities must be more than 0." })
+          .lt(100_000_000)
+          .transform((n) => Math.round(n * 100) / 100),
+      }),
+      { error: "The parts to deduct could not be read." },
+    )
+    .max(100),
+);

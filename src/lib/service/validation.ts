@@ -62,7 +62,7 @@ export const partItemSchema = z.object({
 });
 
 /** JSON from a hidden form field, parsed into a list. */
-function jsonList<T extends z.ZodType>(item: T, label: string) {
+export function jsonList<T extends z.ZodType>(item: T, label: string) {
   return z.preprocess(
     (value) => {
       if (value == null || value === "") return [];

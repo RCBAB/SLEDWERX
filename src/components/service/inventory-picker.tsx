@@ -1,7 +1,7 @@
 "use client";
 
 import { PackageSearch } from "lucide-react";
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 
 import { Sheet } from "@/components/board/sheet";
 import { Button } from "@/components/ui/button";
@@ -44,14 +44,42 @@ function sourcesOf(group: Group): Source[] {
   return withStock.length ? withStock : group.records.map((part) => ({ part, locationId: "", location: "Unassigned", quantity: 0 }));
 }
 
+/** Stock already chosen on other lines, taken off what the picker offers. */
+export function withoutChosen(parts: ServicePartOption[], chosen: { partId: string; locationId: string; quantity: number; deduct: boolean }[]): ServicePartOption[] {
+  const taken = new Map<string, number>();
+  for (const c of chosen) if (c.deduct) taken.set(`${c.partId}|${c.locationId}`, (taken.get(`${c.partId}|${c.locationId}`) ?? 0) + c.quantity);
+  if (!taken.size) return parts;
+  return parts.map((p) => ({
+    ...p,
+    stock: p.stock.map((s) => ({ ...s, quantity: Math.max(0, s.quantity - (taken.get(`${p.id}|${s.locationId ?? ""}`) ?? 0)) })),
+  }));
+}
+
+/** Enter in a picker field must not submit a form around it. */
+function noSubmit(event: KeyboardEvent<HTMLInputElement>) {
+  if (event.key === "Enter") event.preventDefault();
+}
+
 /**
- * "Add from inventory" when logging a service (the owner's own parts): pick
- * a part, then the condition and place it is taken from (New first; Used and
- * Rebuilt can be chosen), and the quantity. "Deduct from inventory" is on by
- * default; stock changes only when the service is saved.
+ * Choosing one part from inventory: search, then the condition and place it
+ * is taken from (New first; Used and Rebuilt can be chosen), the quantity and
+ * "Deduct from inventory" (on by default when there is stock). Nothing is
+ * saved here: stock changes only when the record it is added to is saved.
  */
-export function AddFromInventory({ parts, onAdd }: { parts: ServicePartOption[]; onAdd: (choice: InventoryChoice) => void }) {
-  const [open, setOpen] = useState(false);
+export function InventoryPicker({
+  parts,
+  onAdd,
+  onChoose,
+  onCancel,
+  big = false,
+}: {
+  parts: ServicePartOption[];
+  onAdd?: (choice: InventoryChoice) => void;
+  /** Choose an inventory card only (its main record), e.g. for Parts Needed. */
+  onChoose?: (part: ServicePartOption) => void;
+  onCancel?: () => void;
+  big?: boolean;
+}) {
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState<Group | null>(null);
   const [source, setSource] = useState<Source | null>(null);
@@ -68,6 +96,7 @@ export function AddFromInventory({ parts, onAdd }: { parts: ServicePartOption[];
   const sources = group ? sourcesOf(group) : [];
 
   function choose(g: Group) {
+    if (onChoose) return onChoose(g.records.find((r) => r.id === g.id) ?? g.records[0]);
     const first = sourcesOf(g)[0] ?? null;
     setGroup(g);
     setSource(first);
@@ -76,111 +105,158 @@ export function AddFromInventory({ parts, onAdd }: { parts: ServicePartOption[];
     setError(null);
   }
 
-  function close() {
-    setOpen(false);
-    setGroup(null);
-    setSource(null);
-    setQuery("");
-  }
-
   function add() {
     if (!source) return;
     const qty = Number(quantity.replace(/,/g, ""));
     if (!Number.isFinite(qty) || qty <= 0) return setError("Enter a quantity.");
     if (deduct && qty > source.quantity) return setError(`Only ${formatQuantity(source.quantity)} on hand there. Choose another, or don't deduct.`);
-    onAdd({ part: source.part, locationId: source.locationId, quantity, deduct });
-    close();
+    onAdd?.({ part: source.part, locationId: source.locationId, quantity, deduct });
+  }
+
+  if (!group) {
+    return (
+      <div className="space-y-3" data-testid="inventory-picker-panel">
+        <Field
+          label="Search inventory"
+          name="inventorySearch"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={noSubmit}
+          placeholder="Name or part number"
+          autoComplete="off"
+        />
+        {shown.length ? (
+          <ul className="max-h-80 divide-y divide-white/10 overflow-y-auto rounded-xl border border-white/10" data-testid="inventory-picker">
+            {shown.map((g) => (
+              <li key={g.id}>
+                <button
+                  type="button"
+                  onClick={() => choose(g)}
+                  className={cn("flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-white/5", big ? "min-h-16" : "min-h-12")}
+                >
+                  <span className="min-w-0">
+                    <span className="card-title block font-semibold">{g.name}</span>
+                    {g.primaryNumber ? <span className="card-detail block text-muted">{g.primaryNumber}</span> : null}
+                    {g.records.some((r) => r.condition) ? (
+                      <span className="card-detail block text-muted">
+                        {g.records.map((r) => `${conditionLabel(r.condition)} ${formatQuantity(r.stock.reduce((sum, s) => sum + s.quantity, 0))}`).join(" · ")}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="shrink-0 text-sm tabular-nums text-muted">{formatQuantity(g.total)} on hand</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted">{parts.length ? "No matching parts." : "Your inventory has no parts yet."}</p>
+        )}
+        {onCancel ? (
+          <Button type="button" variant="secondary" size="lg" className="w-full" onClick={onCancel}>
+            Cancel
+          </Button>
+        ) : null}
+      </div>
+    );
   }
 
   return (
+    <div className="space-y-4" data-testid="inventory-picker-panel">
+      <p className="font-semibold">{group.name}</p>
+      <fieldset>
+        <legend className="mb-1.5 text-sm font-medium">Take from</legend>
+        <div className="space-y-2" data-testid="inventory-sources">
+          {sources.map((s) => {
+            const selected = source?.part.id === s.part.id && source.locationId === s.locationId;
+            return (
+              <label
+                key={`${s.part.id}-${s.locationId}`}
+                className={cn(
+                  "flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-3 py-2",
+                  big ? "min-h-16" : "min-h-12",
+                  selected ? "border-accent bg-accent/15" : "border-white/15 bg-black/10 hover:border-white/30",
+                )}
+              >
+                <span className="flex items-center gap-3">
+                  <input
+                    type="radio"
+                    name="inventorySource"
+                    className="size-5 accent-[var(--color-accent)]"
+                    checked={selected}
+                    onChange={() => {
+                      setSource(s);
+                      setDeduct(s.quantity > 0);
+                      setError(null);
+                    }}
+                  />
+                  <span>
+                    <span className="block font-semibold">{conditionLabel(s.part.condition)}</span>
+                    <span className="card-detail block text-muted">{s.location}</span>
+                  </span>
+                </span>
+                <span className="text-sm tabular-nums">{formatQuantity(s.quantity)} on hand</span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+      <Field
+        label="Quantity"
+        name="inventoryQuantity"
+        inputMode="decimal"
+        value={quantity}
+        onChange={(e) => setQuantity(e.target.value)}
+        onKeyDown={noSubmit}
+        error={error ?? undefined}
+      />
+      <CheckboxField
+        label="Deduct from inventory"
+        name="inventoryDeduct"
+        checked={deduct}
+        onChange={(e) => setDeduct(e.target.checked)}
+        hint="Removed from stock when the record is saved."
+      />
+      <div className="grid grid-cols-2 gap-3">
+        <Button type="button" variant="secondary" size="lg" onClick={() => setGroup(null)}>
+          Back
+        </Button>
+        <Button type="button" size="lg" onClick={add}>
+          Add part
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** "Add from inventory" when logging a service (the owner's own parts), in its own sheet. */
+export function AddFromInventory({ parts, onAdd }: { parts: ServicePartOption[]; onAdd: (choice: InventoryChoice) => void }) {
+  const [open, setOpen] = useState(false);
+  const [session, setSession] = useState(0);
+  return (
     <>
-      <Button type="button" variant="secondary" className="mt-3" onClick={() => setOpen(true)}>
+      <Button
+        type="button"
+        variant="secondary"
+        className="mt-3"
+        onClick={() => {
+          setSession((n) => n + 1);
+          setOpen(true);
+        }}
+      >
         <PackageSearch aria-hidden className="size-4" />
         Add from inventory
       </Button>
-      <Sheet open={open} onClose={close} title="Add from inventory" description={group ? group.name : "Choose a part from your inventory."}>
-        {!group ? (
-          <div className="space-y-3">
-            <Field label="Search" name="inventorySearch" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name or part number" autoComplete="off" />
-            {shown.length ? (
-              <ul className="max-h-80 divide-y divide-white/10 overflow-y-auto rounded-xl border border-white/10" data-testid="inventory-picker">
-                {shown.map((g) => (
-                  <li key={g.id}>
-                    <button type="button" onClick={() => choose(g)} className="flex min-h-12 w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-white/5">
-                      <span className="min-w-0">
-                        <span className="card-title block font-semibold">{g.name}</span>
-                        {g.primaryNumber ? <span className="card-detail block text-muted">{g.primaryNumber}</span> : null}
-                        {g.records.some((r) => r.condition) ? (
-                          <span className="card-detail block text-muted">
-                            {g.records.map((r) => `${conditionLabel(r.condition)} ${formatQuantity(r.stock.reduce((sum, s) => sum + s.quantity, 0))}`).join(" · ")}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="shrink-0 text-sm tabular-nums text-muted">{formatQuantity(g.total)} on hand</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted">No matching parts.</p>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <fieldset>
-              <legend className="mb-1.5 text-sm font-medium">Take from</legend>
-              <div className="space-y-2" data-testid="inventory-sources">
-                {sources.map((s) => {
-                  const selected = source?.part.id === s.part.id && source.locationId === s.locationId;
-                  return (
-                    <label
-                      key={`${s.part.id}-${s.locationId}`}
-                      className={cn(
-                        "flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border px-3 py-2",
-                        selected ? "border-accent bg-accent/15" : "border-white/15 bg-black/10 hover:border-white/30",
-                      )}
-                    >
-                      <span className="flex items-center gap-3">
-                        <input
-                          type="radio"
-                          name="inventorySource"
-                          className="size-5 accent-[var(--color-accent)]"
-                          checked={selected}
-                          onChange={() => {
-                            setSource(s);
-                            setDeduct(s.quantity > 0);
-                            setError(null);
-                          }}
-                        />
-                        <span>
-                          <span className="block font-semibold">{conditionLabel(s.part.condition)}</span>
-                          <span className="card-detail block text-muted">{s.location}</span>
-                        </span>
-                      </span>
-                      <span className="text-sm tabular-nums">{formatQuantity(s.quantity)} on hand</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-            <Field label="Quantity" name="inventoryQuantity" inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value)} error={error ?? undefined} />
-            <CheckboxField
-              label="Deduct from inventory"
-              name="inventoryDeduct"
-              checked={deduct}
-              onChange={(e) => setDeduct(e.target.checked)}
-              hint="Removed from stock when the service is saved."
-            />
-            <div className="grid grid-cols-2 gap-3">
-              <Button type="button" variant="secondary" size="lg" onClick={() => setGroup(null)}>
-                Back
-              </Button>
-              <Button type="button" size="lg" onClick={add}>
-                Add part
-              </Button>
-            </div>
-          </div>
-        )}
+      <Sheet open={open} onClose={() => setOpen(false)} title="Add from inventory" description="Choose a part from your inventory.">
+        {open ? (
+          <InventoryPicker
+            key={session}
+            parts={parts}
+            onAdd={(choice) => {
+              onAdd(choice);
+              setOpen(false);
+            }}
+          />
+        ) : null}
       </Sheet>
     </>
   );

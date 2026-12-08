@@ -2,7 +2,8 @@
 
 **Status (2026-12-08): Stage 1 complete.** Migrations 20 and 21 are applied
 to production; Stage 1 with its refinements (4a) passed hands-on testing and
-is merged. Stage 2 is in progress. (Plan approved 2026-12-07 with the
+is merged. Stage 2 is on a preview for hands-on testing (section 4b); it
+needs no database change. (Plan approved 2026-12-07 with the
 clarifications D4 and D12.) Parts Fiche integration starts only after Parts Inventory is
 complete and approved.
 
@@ -154,14 +155,46 @@ Requested 2026-12-08 after the first Stage 1 preview. Migration 21
   "Mark installed" (`shopping_items.installed_on`) ends it; cancelled items
   disappear. Informational only: ride readiness is unchanged. Owner only.
 
-### Stage 2 addition: inventory from the Maintenance Board (not started)
+### Stage 2 addition: inventory from the Maintenance Board
 
 When **Replaced** (or Done on an applicable task) is used on the Maintenance
 Board, the existing completion window offers an optional inventory selection
 and deduction, without going to Log service: several parts, each with its
 condition, quantity and storage location. With no parts selected, completion
-works exactly as today. Part of Stage 2, with Complete Package, issue Parts
-Needed and CSV import.
+works exactly as today. Delivered in Stage 2 (4b).
+
+## 4b. Stage 2 (preview, 2026-12-08; no database change)
+
+Everything uses the Migration 20 functions already in production.
+
+- **Completion windows** (Mark Done, Replaced and Complete Package; the
+  snowmobile's Maintenance Board and the Garage Board, including Garage
+  Mode): an optional "Parts from inventory" section, owner only. Each part:
+  condition and place (New first), quantity, and "Deduct from inventory"
+  (on by default when in stock). Several parts per completion; the picker
+  offers only what is left after the parts already chosen. The parts are the
+  record's part lines (the part's unit price copied once, D3) and are
+  deducted with the record in one transaction under its key (D10). With no
+  parts chosen, nothing changes.
+- **Issues, Parts Needed:** in the issue's details, lines with name, part
+  number, quantity and note, added by whoever may report issues, edited and
+  removed by whoever may edit the issue; the owner can pick a part from the
+  inventory. For the owner, live availability (In stock / Not enough / Out of
+  stock, matched by linked part or any part number, with where it is) and
+  the shortage, with "Add to shopping list" (the missing quantity, linked to
+  the issue and snowmobile, once). Others see the lines only.
+- **Resolving an issue:** resolved manually, the owner can tick "Deduct" for
+  each needed part in stock (place and quantity), deducted in the same
+  transaction as the resolve, once per key. Nothing is deducted unless
+  ticked; resolving by a linked service record deducts nothing here (the
+  record deducts its own parts, D3/D10). Without ticks the resolve is exactly
+  as before.
+- **CSV import** (Parts > Import CSV, D9): choose or paste a file (template
+  download); loose header names; preview with errors per line, the summary,
+  part numbers already in the inventory (stock added to that card's record of
+  the same condition, or "Create a separate part instead"), repeated numbers
+  in the file and every location that will be created. Nothing is saved
+  until Import; all or nothing; a retried import changes nothing.
 
 ### Future enhancement: barcode scanning (deferred, not started)
 
@@ -205,7 +238,7 @@ inventory with other users.
 | 1 | Plan approved (2026-12-07) |
 | 2 | **Done (2026-12-08):** Migration 20 with database tests, tested locally and presented for approval; you then apply it in the SQL Editor |
 | 3 | **Done (2026-12-08):** Stage 1 interface on a preview for hands-on testing: inventory, locations, stock actions, matching, Quick/Detailed entry, low stock (at or below the minimum), shopping list and receiving, Log service integration (including delete/return, and the service record restore view with optional deduct again, D4) |
-| 4 | Stage 2 on a preview, immediately after Stage 1 is approved: issue Parts Needed and deduction, Mark Done / Complete Package, CSV import |
+| 4 | **On a preview (2026-12-08):** Stage 2: issue Parts Needed and deduction, Mark Done / Replaced / Complete Package, CSV import (4b) |
 
 No fixed dates: each step starts when the previous one is approved, and each
 stage is merged only after your hands-on approval.

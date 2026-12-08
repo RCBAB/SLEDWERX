@@ -1,8 +1,10 @@
 import "server-only";
 
+import { conditionRank, normalizePartNumber, type PartCondition } from "@/lib/parts/types";
 import { PHOTO_URL_TTL } from "@/lib/sleds/constants";
 import { createClient } from "@/lib/supabase/server";
 
+import { sameShoppingLine, type IssueParts, type NeededPart, type NeededSource, type NeededStatus } from "./parts";
 import { ISSUE_PHOTO_BUCKET, sortIssues, type Issue, type IssuePriority, type IssueStatus } from "./types";
 
 // Every query runs as the signed-in user, so Row Level Security decides which
@@ -136,4 +138,78 @@ export async function sledsWithCriticalIssues(sledIds: string[]): Promise<Set<st
     .is("deleted_at", null);
   if (error) throw new Error("Could not load issues.");
   return new Set((data ?? []).map((r) => r.sled_id));
+}
+
+/**
+ * An issue's Parts Needed, for its detail sheet. The sled's owner also gets
+ * live availability from their inventory (issue_parts_availability) and any
+ * open shopping list item for each line; others see the lines only.
+ */
+export async function listIssueParts(issueId: string, userId: string): Promise<IssueParts> {
+  const supabase = await createClient();
+  const { data: issue } = await supabase.from("sled_issues").select("sled_id").eq("id", issueId).maybeSingle();
+  if (!issue) return { lines: [], owner: false };
+  const [{ data: rows, error }, { data: sled }] = await Promise.all([
+    supabase
+      .from("issue_parts_needed")
+      .select("id, version, name, part_number, quantity, note, part_id, created_by")
+      .eq("issue_id", issueId)
+      .is("deleted_at", null)
+      .order("position", { ascending: true })
+      .order("created_at", { ascending: true }),
+    supabase.from("sleds").select("owner_id").eq("id", issue.sled_id).maybeSingle(),
+  ]);
+  if (error) throw new Error("Could not load the parts needed.");
+  const owner = sled?.owner_id === userId;
+  const lines: NeededPart[] = (rows ?? []).map((r) => ({
+    id: r.id,
+    version: r.version,
+    name: r.name,
+    partNumber: r.part_number,
+    quantity: Number(r.quantity),
+    note: r.note,
+    partId: r.part_id,
+    createdBy: r.created_by,
+    availability: null,
+    onList: null,
+  }));
+  if (!owner || !lines.length) return { lines, owner };
+
+  const [availability, shopping] = await Promise.all([
+    supabase.rpc("issue_parts_availability", { p_issue_id: issueId }),
+    supabase
+      .from("shopping_items")
+      .select("name, part_id, normalized_number, status, quantity")
+      .eq("issue_id", issueId)
+      .is("deleted_at", null)
+      .in("status", ["need_to_order", "ordered", "received"]),
+  ]);
+  type Match = { part_id: string; name: string; locations: { location_id: string | null; location: string; quantity: number }[] };
+  const matches = (availability.data ?? []) as unknown as { needed_id: string; on_hand: number; status: string; matches: Match[] }[];
+  const partIds = [...new Set(matches.flatMap((m) => (m.matches ?? []).map((x) => x.part_id)))];
+  const { data: parts } = partIds.length
+    ? await supabase.from("parts").select("id, condition, variant_of").in("id", partIds)
+    : { data: [] as { id: string; condition: string | null; variant_of: string | null }[] };
+  const conditionOf = new Map((parts ?? []).map((p) => [p.id, (p.condition as PartCondition | null) ?? null]));
+
+  for (const line of lines) {
+    const a = matches.find((m) => m.needed_id === line.id);
+    if (a) {
+      const sources: NeededSource[] = (a.matches ?? []).flatMap((m) =>
+        (m.locations ?? []).map((l) => ({
+          partId: m.part_id,
+          name: m.name,
+          condition: conditionOf.get(m.part_id) ?? null,
+          locationId: l.location_id ?? "",
+          location: l.location,
+          quantity: Number(l.quantity),
+        })),
+      );
+      sources.sort((x, y) => conditionRank(x.condition) - conditionRank(y.condition) || y.quantity - x.quantity);
+      line.availability = { status: a.status as NeededStatus, onHand: Number(a.on_hand), sources };
+    }
+    const item = (shopping.data ?? []).find((i) => sameShoppingLine(line, i, normalizePartNumber));
+    if (item) line.onList = { status: item.status as "need_to_order" | "ordered" | "received", quantity: Number(item.quantity) };
+  }
+  return { lines, owner };
 }

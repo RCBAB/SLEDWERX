@@ -12,6 +12,7 @@ import {
   normalizePartNumber,
   withInventoryView,
   type PartCondition,
+  type ServicePartOption,
   type ShoppingStatus,
   type StockLine,
 } from "@/lib/parts/types";
@@ -24,6 +25,7 @@ import {
   stockChangeSchema,
   transferSchema,
 } from "@/lib/parts/validation";
+import { listServicePartOptions } from "@/lib/parts/queries";
 import { sledErrorMessage } from "@/lib/sleds/errors";
 import { futureDateError } from "@/lib/sleds/validation";
 import type { Json } from "@/lib/supabase/database.types";
@@ -766,4 +768,63 @@ export async function saveInventoryView(view: string): Promise<{ ok: boolean }> 
     ? await supabase.from("user_preferences").update({ garage_mode: garageMode }).eq("id", user.id)
     : await supabase.from("user_preferences").insert({ id: user.id, garage_mode: garageMode });
   return { ok: !error };
+}
+
+// ---------------------------------------------------------------------------
+// Inventory for a completion window (Maintenance Board, Garage Board, issue
+// resolve): loaded when it's opened, so the boards don't load the inventory.
+// Only the signed-in user's own parts are visible (RLS).
+// ---------------------------------------------------------------------------
+export async function loadServicePartOptions(): Promise<{ parts: ServicePartOption[]; error?: string }> {
+  const user = await getSessionUser();
+  if (!user) return { parts: [], error: "Sign in again to use your inventory." };
+  try {
+    return { parts: await listServicePartOptions() };
+  } catch {
+    return { parts: [], error: "Your inventory could not be loaded. Try again." };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// CSV import (D9): the browser reads and checks the file and shows the plan;
+// this saves it all or nothing, once per key (import_parts).
+// ---------------------------------------------------------------------------
+const importCell = (max: number) => z.string().max(max).optional();
+const importRowsSchema = z
+  .array(
+    z.object({
+      part_id: z.uuid().optional(),
+      name: z.string().trim().min(1).max(200),
+      part_number: importCell(120),
+      manufacturer: importCell(120),
+      category: importCell(80),
+      condition: z.enum(["", "new", "used", "rebuilt"]).optional(),
+      unit_price: z.string().regex(/^(\d{1,8}(\.\d{1,2})?)?$/).optional(),
+      min_quantity: z.string().regex(/^(\d{1,8}(\.\d{1,2})?)?$/).optional(),
+      quantity: z.string().regex(/^\d{1,8}(\.\d{1,2})?$/),
+      location: importCell(80),
+      notes: importCell(4000),
+    }),
+  )
+  .min(1)
+  .max(500);
+
+export async function importParts(rowsJson: string, key: string): Promise<{ ok?: boolean; error?: string; created?: number; stocked?: number; locationsCreated?: number }> {
+  await signedInUser("/garage/parts/import");
+  if (!z.uuid().safeParse(key).success) return { error: "Reload the page and try again." };
+  let rows: unknown;
+  try {
+    rows = JSON.parse(rowsJson);
+  } catch {
+    return { error: "The import could not be read. Check the file and try again." };
+  }
+  const parsed = importRowsSchema.safeParse(rows);
+  if (!parsed.success) return { error: "Some rows aren't valid. Check the file and try again." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("import_parts", { p_key: key, p_rows: parsed.data as Json });
+  if (error) return { error: sledErrorMessage(error, "import") };
+  const result = (data ?? {}) as { created?: number; stocked?: number; locations_created?: number; duplicate?: boolean };
+  refresh();
+  if (result.duplicate) return { ok: true };
+  return { ok: true, created: result.created ?? 0, stocked: result.stocked ?? 0, locationsCreated: result.locations_created ?? 0 };
 }

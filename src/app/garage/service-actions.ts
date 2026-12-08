@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { getSessionUser } from "@/lib/auth/session";
 import type { ServiceTaskInput } from "@/lib/service/form";
+import { partsForDatabase } from "@/lib/service/part-lines";
 import { taskOptionsForSled } from "@/lib/service/queries";
 import { createServiceSchema, serviceReading, updateServiceSchema } from "@/lib/service/validation";
 import { sledErrorMessage } from "@/lib/sleds/errors";
@@ -80,39 +81,6 @@ function tasksForDatabase(tasks: ServiceTaskInput[], usable: Set<string>, names:
     if (t.taskId && usable.has(t.taskId)) return { ...base, task_id: t.taskId, task_name: names.get(t.taskId) ?? t.name };
     return { ...base, task_name: t.name || names.get(t.taskId ?? "") || "Task" };
   });
-}
-
-type PartInput = {
-  id?: string;
-  name: string;
-  partNumber?: string;
-  brand?: string;
-  supplier?: string;
-  quantity: number;
-  unitCost?: number;
-  partId?: string;
-  locationId?: string;
-  deduct?: boolean;
-};
-
-/**
- * Part lines as the database expects them. New records may take lines from
- * inventory (part_id) and deduct them; edits never change stock (D4), so the
- * inventory keys are sent only when the record is created.
- */
-function partsForDatabase(parts: PartInput[], { inventory = false } = {}) {
-  return parts.map((p) => ({
-    ...(p.id ? { id: p.id } : {}),
-    name: p.name,
-    part_number: p.partNumber ?? null,
-    brand: p.brand ?? null,
-    supplier: p.supplier ?? null,
-    quantity: p.quantity,
-    unit_cost: p.unitCost ?? null,
-    ...(inventory && p.partId
-      ? { part_id: p.partId, ...(p.deduct ? { deduct: true, location_id: p.locationId ?? null } : {}) }
-      : {}),
-  }));
 }
 
 async function usableTasks(sled: { id: string; ownerId: string }) {

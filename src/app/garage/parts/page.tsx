@@ -1,4 +1,4 @@
-import { ClipboardList } from "lucide-react";
+import { ClipboardList, FileUp } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -42,6 +42,10 @@ async function Inventory() {
         <ButtonLink href="/garage/parts/new" variant="secondary" size="lg">
           <ClipboardList aria-hidden className="size-4" />
           Detailed Entry
+        </ButtonLink>
+        <ButtonLink href="/garage/parts/import" variant="secondary" size="lg">
+          <FileUp aria-hidden className="size-4" />
+          Import CSV
         </ButtonLink>
       </div>
       <InventoryView parts={parts} locations={locations} sleds={sleds} initialView={view} />

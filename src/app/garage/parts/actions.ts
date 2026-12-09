@@ -846,8 +846,8 @@ export async function importParts(rowsJson: string, key: string): Promise<{ ok?:
     const recordKey = groupKey(key, row.group_id, condition);
     const record = await conditionRecord(supabase, row.group_id, (condition || null) as PartCondition | null, recordKey);
     if ("error" in record) {
-      await removeImportRecords(supabase, [...groupRecords.values()]);
-      return { error: sledErrorMessage(record.error ?? { code: "42501" }, "import") };
+      const left = await removeImportRecords(supabase, [...groupRecords.values()]);
+      return importFailure(sledErrorMessage(record.error ?? { code: "42501" }, "import"), left);
     }
     groupRecords.set(id, { id: record.id, key: recordKey, price: row.unit_price || undefined });
   }
@@ -867,8 +867,8 @@ export async function importParts(rowsJson: string, key: string): Promise<{ ok?:
   });
   const { data, error } = await supabase.rpc("import_parts", { p_key: key, p_rows: payload as Json });
   if (error) {
-    await removeImportRecords(supabase, [...groupRecords.values()]);
-    return { error: sledErrorMessage(error, "import") };
+    const left = await removeImportRecords(supabase, [...groupRecords.values()]);
+    return importFailure(sledErrorMessage(error, "import"), left);
   }
   const result = (data ?? {}) as { created?: number; stocked?: number; locations_created?: number; duplicate?: boolean };
   refresh();
@@ -876,13 +876,47 @@ export async function importParts(rowsJson: string, key: string): Promise<{ ok?:
   return { ok: true, created: result.created ?? 0, stocked: result.stocked ?? 0, locationsCreated: result.locations_created ?? 0, grouped: groupRecords.size };
 }
 
-/** Removes condition records made by a failed import (only ones it made, still empty). */
-async function removeImportRecords(supabase: Client, records: { id: string; key: string }[]) {
+/**
+ * Removes the condition records a failed import made (only records this
+ * import made and still empty; tried twice). Returns the cards whose record
+ * could not be removed: they hold no stock or history, show as a condition
+ * with 0 on the card, and are reused by the next import or Add Stock of that
+ * condition (one record per condition), never duplicated.
+ */
+async function removeImportRecords(supabase: Client, records: { id: string; key: string }[]): Promise<string[]> {
+  const left: string[] = [];
   for (const r of records) {
-    const { data } = await supabase.from("parts").select("version, client_request_id").eq("id", r.id).maybeSingle();
-    const { data: stock } = await supabase.from("part_stock").select("id").eq("part_id", r.id).limit(1);
-    if (data && data.client_request_id === r.key && !stock?.length) {
-      await supabase.from("parts").update({ deleted_at: new Date().toISOString(), version: data.version }).eq("id", r.id);
+    let removed = false;
+    let name = "a part";
+    for (let attempt = 0; attempt < 2 && !removed; attempt += 1) {
+      const [{ data, error }, { data: stock, error: stockError }] = await Promise.all([
+        supabase.from("parts").select("name, version, client_request_id, deleted_at").eq("id", r.id).maybeSingle(),
+        supabase.from("part_stock").select("id").eq("part_id", r.id).limit(1),
+      ]);
+      if (error || stockError) continue;
+      if (data) name = data.name;
+      // Not made by this import, already removed, or holding stock: leave it alone.
+      if (!data || data.client_request_id !== r.key || data.deleted_at || stock?.length) {
+        removed = true;
+        break;
+      }
+      const { data: updated, error: updateError } = await supabase
+        .from("parts")
+        .update({ deleted_at: new Date().toISOString(), version: data.version })
+        .eq("id", r.id)
+        .select("id")
+        .maybeSingle();
+      removed = !updateError && Boolean(updated);
     }
+    if (!removed) left.push(name);
   }
+  return [...new Set(left)];
+}
+
+/** The import's error, plus any condition record the cleanup couldn't remove. */
+function importFailure(message: string, left: string[]) {
+  if (!left.length) return { error: message };
+  return {
+    error: `${message} Nothing was imported, but an empty condition (0 on hand) could not be removed from ${left.join(", ")}. It holds no stock and is reused if you import or add that condition again.`,
+  };
 }

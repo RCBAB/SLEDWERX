@@ -201,9 +201,15 @@ Everything uses the Migration 20 functions already in production.
   nothing is assumed: the line waits until "Group under <card> as
   <condition>" or "Create a separate part" is chosen. Grouping creates the
   condition record as Add Stock does (numbers and compatibility copied, the
-  row's unit price); if the import then fails, the records it made are
-  removed again. Only matching part numbers are offered for grouping; parts
-  are never grouped by name.
+  row's unit price). If the import then fails (the import itself is one
+  transaction, so its stock, locations and history are never partly saved),
+  the condition records it made are moved to deleted again (only records it
+  made, still empty). Should that cleanup itself fail (tried twice), the
+  error names the card: the leftover is an empty condition (0 on hand, no
+  history) that the next import or Add Stock of that condition reuses, never
+  duplicates (one record per condition, enforced by the database). Only
+  matching part numbers are offered for grouping; parts are never grouped by
+  name. Verified by a browser test that makes the import fail after grouping.
 
 ### Future enhancement: barcode scanning (deferred, not started)
 

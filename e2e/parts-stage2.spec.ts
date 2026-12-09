@@ -267,3 +267,69 @@ test("CSV import: preview with errors, matches and new locations, then import al
   await openPart(page, "Carbide runner");
   await expect(onHand(page)).toHaveText("4");
 });
+
+test("CSV import failure after grouping a condition: the new record is removed and nothing else changes", async ({ page, context }) => {
+  const email = uniqueEmail("s2fail");
+  console.log(`import-failure user: ${email}`);
+  await signUp(page, email);
+  await addLocation(page, "Shelf A");
+  await addPart(page, { name: "Drive belt", number: "417300383", quantity: "2", location: "Shelf A" });
+  await addPart(page, { name: "Spark plug", number: "BR9ECS", quantity: "4", location: "Shelf A" });
+  // An existing Used record on the Drive belt card.
+  await openPart(page, "Drive belt");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  const add = page.getByRole("dialog", { name: "Add Stock" });
+  await add.getByText("Used", { exact: true }).click();
+  await label(add, "Quantity").fill("1");
+  await add.getByRole("button", { name: "Add Stock" }).click();
+  await expect(add).toBeHidden();
+  await expect(onHand(page)).toHaveText("3");
+  const historyBefore = await page.getByTestId("part-history").locator("li").count();
+
+  // Line 2 groups a new Rebuilt condition under Drive belt (created first);
+  // line 3 adds stock to Spark plug, which is deleted before Import, so the
+  // import fails after the Rebuilt record exists.
+  await page.goto("/garage/parts");
+  await page.getByRole("link", { name: "Import CSV" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Import parts" })).toBeVisible();
+  const csv = ["name,part_number,condition,quantity,location", "Drive belt,417-300-383,rebuilt,1,New shelf", "Spark plug,BR9ECS,,3,Shelf A"].join("\n");
+  await page.getByTestId("import-file").setInputFiles({ name: "parts.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  const rows = page.getByTestId("import-row");
+  await expect(rows).toHaveCount(2);
+  await rows.nth(0).getByText("Group under Drive belt as Rebuilt").click();
+  await expect(rows.nth(1)).toHaveAttribute("data-action", "add");
+
+  const other = await context.newPage();
+  await openPart(other, "Spark plug");
+  other.once("dialog", (d) => void d.accept());
+  await other.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(other).toHaveURL(/\/garage\/parts$/);
+
+  await page.getByRole("button", { name: "Import 2 rows" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Restore this part before changing its stock." })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "could not be removed" })).toHaveCount(0);
+
+  // Nothing changed: no Rebuilt record, the same stock and history, no new location.
+  await openPart(other, "Drive belt");
+  await expect(onHand(other)).toHaveText("3");
+  await expect(other.getByTestId("part-condition")).toHaveCount(2);
+  await expect(other.locator('[data-testid="part-condition"][data-condition="rebuilt"]')).toHaveCount(0);
+  await expect(other.locator('[data-testid="part-condition"][data-condition="used"]')).toContainText("1");
+  await expect(other.getByTestId("part-history").locator("li")).toHaveCount(historyBefore);
+  await other.goto("/garage/parts/locations");
+  await expect(other.getByTestId("locations")).not.toContainText("New shelf");
+
+  // Restore the part and import the same preview again: it succeeds once.
+  await other.goto("/garage/parts");
+  const deleted = other.getByTestId("inventory-recently-deleted");
+  await deleted.locator("summary").click();
+  await deleted.getByRole("button", { name: "Restore" }).click();
+  await expect(other.getByText("2 parts")).toBeVisible();
+  await page.getByRole("button", { name: "Import 2 rows" }).click();
+  await expect(page.getByTestId("import-done")).toContainText("1 condition grouped under existing parts, stock added on 2 rows, 1 new location.");
+  await openPart(page, "Drive belt");
+  await expect(onHand(page)).toHaveText("4");
+  await expect(page.locator('[data-testid="part-condition"][data-condition="rebuilt"]')).toContainText("New shelf");
+  await openPart(page, "Spark plug");
+  await expect(onHand(page)).toHaveText("7");
+});

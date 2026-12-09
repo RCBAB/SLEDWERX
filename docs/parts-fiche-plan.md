@@ -1,6 +1,9 @@
 # Parts Fiche Integration: plan
 
-## Version 1: external catalog links (approved 2026-12-09)
+## Version 1: external catalog links (complete, 2026-12-09)
+
+Status: hands-on testing approved 2026-12-09 (both links, manufacturer
+matching, copy, and phone navigation confirmed); merged and live.
 
 **Decision.** Version 1 does not use paid APIs or native OEM data. SledWerx
 links to an external parts catalog for each supported manufacturer and helps
@@ -9,8 +12,8 @@ vendor inquiry drafts below are kept for a possible later version.
 
 | Manufacturer | Catalog link | Check (2026-12-09) |
 | --- | --- | --- |
-| Polaris | https://www.polaris.com/en-us/snowmobiles/parts/ | Live and indexed as Polaris's official "Shop Parts By Assembly Diagram" page. The site blocks automated browsers (Cloudflare), so it was not opened from the development environment; confirm by hand |
-| Arctic Cat | https://www.countrycat.com/arctic-cat-parts | Responds, behind a Cloudflare browser check. It could not be opened from the development environment and was not found in search results; **confirm by hand** that it opens the Arctic Cat parts catalog. A third-party site (arcticcat.com itself has no parts-diagram lookup) |
+| Polaris | https://www.polaris.com/en-us/snowmobiles/parts/ | Live and indexed as Polaris's official "Shop Parts By Assembly Diagram" page. The site blocks automated browsers (Cloudflare), so it was not opened from the development environment; confirmed working in hands-on testing |
+| Arctic Cat | https://www.countrycat.com/arctic-cat-parts | Responds, behind a Cloudflare browser check. It could not be opened from the development environment and was not found in search results; confirmed working in hands-on testing. A third-party site (arcticcat.com itself has no parts-diagram lookup) |
 
 **What it does**
 
@@ -65,7 +68,7 @@ URL in `catalogs.ts`.
 
 ---
 
-## Future: native integration (deferred; research kept)
+## Future enhancement: native OEM integration (deferred; research kept)
 
 The rest of this document is the earlier plan for native integration. It is
 kept for reference and is **not** part of Version 1. Companion documents:

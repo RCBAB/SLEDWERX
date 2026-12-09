@@ -87,7 +87,7 @@ function BottomNavView({ pathname }: { pathname: string | null }) {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-16 flex-col items-center justify-center gap-1 px-1 py-2 text-center text-sm/4 font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+                  "flex min-h-16 flex-col items-center justify-center gap-1 px-0.5 py-2 text-center text-xs/4 font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
                   active ? "text-foreground" : "text-muted",
                 )}
               >

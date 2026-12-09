@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { MaintenanceBoard } from "@/components/board/maintenance-board";
+import { PartsFicheButton } from "@/components/fiche/fiche";
 import { ActiveIssues, IssueOpenerProvider } from "@/components/issues/critical-warning";
 import { SledIssues } from "@/components/issues/issues";
 import { SledOrders } from "@/components/parts/sled-orders";
@@ -171,6 +172,10 @@ async function SledDashboard({ params, searchParams }: Pick<PageProps<"/garage/[
                 quickCheck={can.canLogService ? { rows: board, readings: rangeReadings, current: currentMeters } : undefined}
               />
             ) : null}
+            <PartsFicheButton
+              sledName={name}
+              sled={{ make: sled.make, model: sled.model, modelYear: sled.modelYear, vin: sled.vin }}
+            />
             {can.canEdit ? (
               <ButtonLink href={`/garage/${sled.id}/edit`} variant="secondary" size="lg">
                 <Pencil aria-hidden className="size-4" />

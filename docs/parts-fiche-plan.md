@@ -1,17 +1,79 @@
-# Parts Fiche Integration: implementation plan (draft for review, 2026-12-09)
+# Parts Fiche Integration: plan
 
-Status: **planning only.** No code, no database changes, no vendor contact.
-Companion documents:
+## Version 1: external catalog links (approved 2026-12-09)
 
-- `docs/parts-fiche-research.md`: data sources and feasibility (round 1).
-- `docs/parts-fiche-vendor-inquiries.md`: Track B inquiry drafts.
+**Decision.** Version 1 does not use paid APIs or native OEM data. SledWerx
+links to an external parts catalog for each supported manufacturer and helps
+you find your sled there quickly. The native-integration research and the
+vendor inquiry drafts below are kept for a possible later version.
 
-The primary goal is still **interactive native parts fiche inside SledWerx**,
-if a licence is available at a reasonable cost. Track A is designed as the
-first layer of that build, not as a separate product: nothing in it is thrown
-away when native data arrives.
+| Manufacturer | Catalog link | Check (2026-12-09) |
+| --- | --- | --- |
+| Polaris | https://www.polaris.com/en-us/snowmobiles/parts/ | Live and indexed as Polaris's official "Shop Parts By Assembly Diagram" page. The site blocks automated browsers (Cloudflare), so it was not opened from the development environment; confirm by hand |
+| Arctic Cat | https://www.countrycat.com/arctic-cat-parts | Responds, behind a Cloudflare browser check. It could not be opened from the development environment and was not found in search results; **confirm by hand** that it opens the Arctic Cat parts catalog. A third-party site (arcticcat.com itself has no parts-diagram lookup) |
+
+**What it does**
+
+- **Snowmobile page:** a **Parts Fiche** button opens a sheet with:
+  - the year, model and VIN, each with a **Copy** button;
+  - **Open [Make] parts catalog**, a link chosen from the snowmobile's
+    manufacturer that opens in a new tab;
+  - a note naming the site, and saying there is no affiliation and that no
+    details are sent;
+  - for a manufacturer with no catalog, "No parts catalog is set up for
+    [Make] yet." plus a link to the Parts Fiche page.
+- **Main navigation:** a **Parts Fiche** page lists Arctic Cat and Polaris,
+  each with its catalog link. No snowmobile is needed.
+- **Everyone who can open a snowmobile** gets the button: owners and people
+  it is shared with.
+
+**VIN privacy (unchanged)**
+
+- The VIN appears only on the snowmobile page, which only people with
+  access to that snowmobile can open, the same people who already see it
+  under Details.
+- It is never put in a link or a URL, never sent to the catalog site, and
+  never stored anywhere new.
+- If no VIN is recorded, the sheet shows "Not recorded" and no Copy button.
+
+**Restrictions followed**
+
+- No scraping or automated access to the catalog sites.
+- No embedding: a plain link that opens in a new tab with
+  `rel="noopener noreferrer"`.
+- No paid subscriptions or APIs.
+- No OEM diagrams or catalog data copied.
+- No database change.
+- No barcode scanning.
+
+**Adding a manufacturer:** add one entry to `FICHE_CATALOGS` in
+`src/lib/fiche/catalogs.ts` (make, URL, site, accepted spellings). The
+snowmobile sheet and the Parts Fiche page pick it up automatically.
+
+**Files**
+
+- `src/lib/fiche/catalogs.ts`: the catalog list and make matching (with
+  unit tests).
+- `src/components/fiche/fiche.tsx`: the sheet, Copy rows and catalog link.
+- `src/app/garage/fiche/page.tsx`: the Parts Fiche page.
+- Navigation item in `src/components/app/nav-items.ts`. The phone bottom bar
+  labels are one size smaller, so five items fit at 360 px.
+- `e2e/parts-fiche.spec.ts`: covers phone and desktop.
+
+**Maintenance:** check both links each season. If a site moves, change its
+URL in `catalogs.ts`.
 
 ---
+
+## Future: native integration (deferred; research kept)
+
+The rest of this document is the earlier plan for native integration. It is
+kept for reference and is **not** part of Version 1. Companion documents:
+`docs/parts-fiche-research.md` (data sources and feasibility) and
+`docs/parts-fiche-vendor-inquiries.md` (vendor inquiry drafts, unsent).
+
+
+### Earlier Track A plan (superseded by Version 1)
 
 ## 1. Track A scope
 

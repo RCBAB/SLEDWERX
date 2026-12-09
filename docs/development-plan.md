@@ -24,6 +24,7 @@ designed and its open decisions settled before any implementation starts.
 | 7a | [Maintenance package templates](#7a-maintenance-package-templates) | **Deployed 2026-12-04; in real-world user testing.** Migration 19 applied to production; database (PR #52) and interface (PR B) merged and live. Bugs, usability issues and changes come from actual use |
 | 7b | [Reported issues visibility](#7b-reported-issues-visibility) | Complete: merged (#54) and live 2026-12-07; hands-on testing passed |
 | 7c | [Parts Inventory](parts-inventory-plan.md) | **Complete (2026-12-09).** Stage 1 (2026-12-08): Migrations 20 and 21 applied to production; hands-on testing approved and merged. Stage 2 (2026-12-09): Maintenance Board / Garage Board completion inventory (Mark Done, Replaced, Complete Package), issue Parts Needed with availability, shortages and optional deductions, CSV import with condition grouping (no database change); hands-on testing approved and merged |
+| 7d | [Parts Fiche, Version 1](parts-fiche-plan.md) | **In review (2026-12-09).** External manufacturer catalog links (Arctic Cat, Polaris) from the main navigation and from each snowmobile, with year, model and VIN to copy. No paid data, no database change. Native OEM integration deferred (research kept in the plan) |
 
 Production context (as of 2026-12-09):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
@@ -44,9 +45,9 @@ actual use. Item 7 (sharing) is on hold.
 - The Migration 8 cleanup runs report-only. Deletion and retention are off and
   are a separate decision; they are not a prerequisite for anything below.
 - Parts Inventory (2026-12-09): complete and live (Stages 1 and 2, see
-  [the plan](parts-inventory-plan.md)). Parts Fiche Integration and barcode
-  scanning are next but not started: their requirements are to be agreed
-  before development begins.
+  [the plan](parts-inventory-plan.md)). Parts Fiche Version 1 (external
+  catalog links, item 7d) is built and in review. Barcode scanning is not
+  started: its requirements are to be agreed before development begins.
 
 **Known issues (for later investigation):**
 - The browser test "comparing configurations shows numbers, active status,

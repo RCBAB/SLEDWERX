@@ -1,0 +1,290 @@
+# Parts Fiche Integration: implementation plan (draft for review, 2026-12-09)
+
+Status: **planning only.** No code, no database changes, no vendor contact.
+Companion documents:
+
+- `docs/parts-fiche-research.md`: data sources and feasibility (round 1).
+- `docs/parts-fiche-vendor-inquiries.md`: Track B inquiry drafts.
+
+The primary goal is still **interactive native parts fiche inside SledWerx**,
+if a licence is available at a reasonable cost. Track A is designed as the
+first layer of that build, not as a separate product: nothing in it is thrown
+away when native data arrives.
+
+---
+
+## 1. Track A scope
+
+Track A delivers everything from the approved list that can work **without
+licensed OEM data**:
+
+| Approved function | Track A | Needs Track B |
+| --- | --- | --- |
+| Parts Fiche in the main navigation | Yes | |
+| Parts Fiche from each sled, year and model pre-selected | Yes (pre-filled for the external link and for your own data) | Pre-selected diagrams |
+| Interactive exploded diagrams | External link only | Yes |
+| Search by OEM number and description | Your inventory only | OEM catalog search |
+| Inventory matching (quantity, condition, location) | Yes, against numbers you entered | Against OEM numbers |
+| Add to Inventory, Shopping List, Reported Issues | Yes (reuses Stage 2) | From a diagram |
+| Copy part numbers | Yes | |
+| External OEM site links | Yes, all four makes | |
+| Where Used | Across your own sleds and service history | Across the OEM catalog |
+| Superseded and replacement numbers | Numbers you entered | OEM supersession chains |
+| Matching previous and current numbers | Yes (already in `find_part_matches`) | OEM chains |
+| Automatic verified compatibility | No | Yes |
+
+### 1.1 All four manufacturers for external links
+
+Adding Ski-Doo and Yamaha costs one configuration entry each plus a check
+of their terms. That is insignificant, so the plan includes all four:
+Arctic Cat, Polaris, Ski-Doo (BRP) and Yamaha. Any other make shows "No
+catalog link configured" and still gets every own-data feature.
+
+Note: Yamaha has reportedly left the snowmobile market. Its link still
+helps owners of existing Yamaha sleds. I have not confirmed this in this round.
+
+---
+
+## 2. Terms of use: what was verified (US sites)
+
+| Site | Linking, deep-linking and framing | Verified how |
+| --- | --- | --- |
+| **Polaris** (polaris.com/en-us/terms, Polaris Industries Inc.) | Prohibits "automated tools, programs, algorithms or methods, including those known as scrapers, robots, spiders, or deep-links", and reserves the right to take lawful action to stop them. No clause found that forbids an ordinary manual hyperlink. **Last-updated date not confirmed.** | Search-engine excerpt of the official page. A direct fetch was blocked by this session's network policy. |
+| **Yamaha** (global terms) | Framing that makes Yamaha pages "appear to be part of" the linking site is not accepted. Links must transfer the user completely to Yamaha's page or open a new browser window. Yamaha may demand removal of links. | Excerpt of global.yamaha-motor.com/copyright. The US terms (yamaha-motor.com/terms-and-conditions) were found, but no linking clause appeared in the excerpt. |
+| **BRP / Ski-Doo** (ski-doo.brp.com legal notice) | No explicit linking clause found. Forbids copying or republishing the "architecture or the visual appearance" of BRP sites, and using BRP trademarks in a domain name without written authorization. | Excerpts of BRP legal notices. |
+| **Arctic Cat** (shop.arcticcat.com) | Terms not located. | Not verified. |
+| **Retailers** (Partzilla, Rocky Mountain, etc.) | Not reviewed. | **Excluded** from Track A: an unofficial link adds terms risk for little benefit. |
+
+**Design rules that satisfy the strictest reading of all of the above:**
+
+1. Link only to each manufacturer's **public parts-catalog landing page**,
+   never to a specific assembly or diagram URL. Polaris lists "deep-links"
+   among prohibited *automated* methods, so a hand-placed link is probably
+   fine. Avoiding deep links removes the question entirely.
+2. A plain hyperlink that opens a **new tab** (`target="_blank"
+   rel="noopener noreferrer"`). No iframe, no embedding, no framing, and
+   nothing that copies the manufacturer's page look (Yamaha, BRP).
+3. **No automated access of any kind.** SledWerx never fetches, checks,
+   prefetches or caches OEM pages. Link checks are manual (section 7).
+4. **Text names only.** No manufacturer logos, and no trademark use beyond
+   naming the make (BRP trademark clause).
+5. Show "External site: opens [Make]'s official parts catalog. SledWerx is
+   not affiliated with [Make]." next to the link.
+6. Since the deep link is not used, the sled panel shows **year, model and
+   VIN with copy buttons**, so you can pick them on the OEM site quickly.
+
+**Still open (recommended before coding):** read the full Polaris US, Yamaha
+US, BRP and Arctic Cat terms pages and record each last-updated date. I
+could not fetch them from this session because the network policy blocks
+those hosts. Either you check them in a browser, or you approve adding those
+hosts to this environment's allowed list so I can read them.
+
+---
+
+## 3. Architecture: built for native integration later
+
+```
+src/lib/fiche/
+  manufacturers.ts   # make registry: canonical names, aliases, catalog URL, terms notes, verifiedOn
+  provider.ts        # FicheProvider interface + capability flags
+  providers/
+    external-link.ts # Track A provider: capabilities = { link: true }
+    (licensed.ts)    # Track B, later: capabilities = { diagrams, search, supersessions, fitment }
+  match.ts           # OEM number(s) -> your inventory (wraps find_part_matches)
+  sled-context.ts    # sled -> { make, year, model, vin, normalized make }
+```
+
+**Provider interface** (TypeScript, illustrative):
+
+```ts
+type FicheCapabilities = {
+  link: boolean; diagrams: boolean; search: boolean;
+  supersessions: boolean; fitment: boolean;
+};
+interface FicheProvider {
+  id: string;                      // "external-link", later e.g. "licensed"
+  capabilities(make: string): FicheCapabilities;
+  catalogLink?(ctx: SledContext): { url: string; label: string } | null;
+  // Track B methods, unimplemented in Track A:
+  assemblies?(ctx: SledContext): Promise<Assembly[]>;
+  diagram?(assemblyId: string): Promise<Diagram>;          // image + hotspots + part rows
+  searchParts?(query: string, ctx?: SledContext): Promise<OemPart[]>;
+  supersessionChain?(number: string): Promise<string[]>;
+}
+```
+
+The **UI renders by capability**, not by provider:
+
+- If `diagrams` is false, the sled panel shows the external link card.
+- If it is true, the panel shows the diagram viewer.
+
+Every **OEM part row**, whether it came from a diagram, an OEM search or
+your own search, uses one shared `PartRow` component that offers:
+
+- the inventory match (on-hand quantity, condition, location);
+- Copy number;
+- Add to Inventory, Shopping List or Issue (reusing the Stage 2 actions
+  and `InventoryPicker` patterns).
+
+Track A builds `PartRow`, `match.ts`, the routes and the actions. Track B
+adds only the provider and a diagram viewer that renders `PartRow`s. That
+is what keeps the work from being duplicated.
+
+**Make normalization:**
+
+- `manufacturers.ts` maps the free-text `sleds.make` to a canonical make
+  ("Arctic Cat", "Arcticcat", "Textron Arctic Cat" all become `arctic-cat`;
+  "Ski-Doo", "Skidoo" and "BRP" become `ski-doo`).
+- Unknown makes return null and the app degrades gracefully.
+- No database change is needed.
+
+**Routes:**
+
+- `/garage/fiche`: the Parts Fiche page in the main navigation. Pick a
+  sled, or year/make/model, then search.
+- `/garage/fiche?sled=<id>`: opened from a sled's page, with the context
+  pre-selected.
+- A "Parts Fiche" button on each sled page and in the sled menu.
+- Navigation: add `{ href: "/garage/fiche", label: "Parts Fiche" }` to
+  `NAV_ITEMS` (`src/components/app/nav-items.ts`), after Parts.
+
+---
+
+## 4. Track A screens
+
+**Parts Fiche page (sled selected)**
+
+1. **Sled header:** year, make, model, VIN (each with a Copy button), plus a
+   switcher to choose another sled.
+2. **OEM catalog card:** "Open Polaris parts catalog ↗", the disclaimer, and
+   "select 2019 / Indy 550 on the Polaris site".
+3. **Search box:** part number (normalized match on all number kinds,
+   including supersedes and superseded-by) or description. It searches
+   your inventory for this sled first, then all of your inventory, and
+   labels each group.
+4. **"Parts for this sled":** your parts fitted to this sled
+   (`part_sled_fits`), or matching its year/make/model
+   (`part_vehicle_fits`). Each row shows on hand, conditions and locations.
+5. **"Installed on this sled":** parts recorded in service entries.
+   (Where Used, sled view.)
+6. **Number not found:** offers Copy, "Add to Shopping List for this sled",
+   "Add to an issue's Parts Needed" and "Create inventory part". Each opens
+   the existing form with the number pre-filled as an *OEM number (entered)*.
+
+**On the part detail page:**
+
+- a "Where Used" section: sleds fitted, vehicle fits, and service installs
+  across your garage;
+- an "Open [Make] catalog" link for each fitted make.
+
+All data access goes through the existing RLS-protected queries and RPCs, so
+garage permissions are unchanged.
+
+---
+
+## 5. Manually entered data versus verified OEM data
+
+**Principle:** nothing is ever labelled *verified* unless it came from a
+licensed OEM source through a provider. Your own data and OEM data are
+**stored separately and never silently merged.**
+
+**Track A (no migration):**
+
+- Every number and fit in SledWerx today was entered by you, either
+  manually or by CSV import. The UI labels them that way:
+  - the "OEM" kind displays as **"OEM number (entered)"**;
+  - fits display as **"Fits (your record)"**.
+- No *Verified* badge appears anywhere in Track A.
+- A short help note explains: "Numbers and compatibility you enter are not
+  checked against manufacturer data."
+
+**When Track B starts (one future migration, for approval then; not now):**
+
+- **Licensed OEM data** goes into separate provider-cache tables:
+  `fiche_parts`, `fiche_assemblies`, `fiche_fitment` and
+  `fiche_supersessions`. Each row records `provider`, `source_ref`,
+  `fetched_at` and `expires_at`, as the licence allows.
+- These tables are read-only to users and are **not** garage-owned data.
+- If the licence forbids storing data, the cache is skipped and data is
+  read live.
+- **Provenance on your data:** add `source` (`user` | `import` | `oem`),
+  `source_provider`, `source_ref` and `verified_at` to `part_numbers` and
+  `part_vehicle_fits`.
+  - Existing rows default to `user`.
+  - A row becomes `oem` only when you **adopt** a number or fit from an
+    OEM part row ("Add OEM number to this part"). It then keeps a reference
+    to the provider record.
+  - If you later edit that row, it reverts to `user`.
+- **Badges:**
+  - **Verified OEM** (from provider data, with the date);
+  - **Entered by you**;
+  - **Imported**;
+  - **Conflict**: your fit or number disagrees with OEM data. This is
+    shown, never auto-corrected.
+- **Automatic verified compatibility** is computed from provider fitment at
+  read time and displayed separately from your fits.
+
+---
+
+## 6. Effort estimates
+
+The estimates assume development in this repository with the existing test
+setup (Vitest, pgTAP and Playwright e2e, plus CI) and the same review flow
+as Stage 2. Ranges cover unknowns. The costs in section 6.2 are what
+vendors must quote.
+
+### 6.1 Track A: external links and your own data
+
+| Item | Estimate |
+| --- | --- |
+| Manufacturer registry, make normalization, external-link provider, provider interface | 0.5 day |
+| Parts Fiche route and nav, sled context, sled-page entry point | 1 day |
+| Search (number and description), `PartRow` with inventory match, copy, add-to actions (reusing Stage 2) | 1–1.5 days |
+| Where Used (part page and sled view), "entered" labelling | 0.5–1 day |
+| Unit and e2e tests, preview, testing guide, docs | 1 day |
+| **Total** | **4–5 days** |
+| Database changes | **None** |
+| Ongoing maintenance | About 1–2 hours a season: click-check the four links, re-read the terms once a year, update `verifiedOn` |
+
+### 6.2 Track B options
+
+| | B1: native via licensed API (e.g. DataSmart) | B2: embeddable licensed catalog (widget) |
+| --- | --- | --- |
+| What it is | SledWerx calls the vendor API and renders its own diagrams and part rows | The vendor's catalog widget is embedded in the Parts Fiche page |
+| Meets the "interactive native" goal | Fully | Partly: interactive, but the vendor's UI; matching only through what the widget exposes (for example an add-to-cart callback carrying the part number) |
+| Build effort | **15–25 days**: API client and auth; caching within the licence; mapping your sleds' free-text models to catalog models (the hardest part); diagram viewer with hotspots; supersession chains; verified fitment; provenance migration and adopt flow; tests | **3–6 days**: embed and config, mapping the callback to `PartRow` actions, provenance labels, tests. Depends on what the widget allows |
+| Database changes | One migration (section 5), approved first | Possibly provenance fields only |
+| Infrastructure | Vendor API key as a server-only Vercel secret. Images served from the vendor CDN if allowed (Supabase Free storage is 1 GB, database 500 MB, so bulk caching of diagrams is not viable). Server-side proxying to keep the key off the client. No new services expected; confirm vendor rate limits | Vendor script on one page (Content-Security-Policy update); no keys in the client unless the vendor requires it |
+| Ongoing maintenance | About 2–6 hours a month: API or version changes, model-mapping fixes for new model years, cache expiry, renewals | About 1 hour a month: widget updates, renewals |
+| Recurring cost | Vendor quote (unknown; see the inquiries) | Vendor quote (unknown) |
+
+**Model mapping is the key technical risk for B1.**
+
+- `sleds.model` is free text, for example "Indy 550".
+- Catalogs key on exact model codes, for example a 2024 "ZR 600 ES 129"
+  has a separate code per colour and market.
+- The plan: on first use, let you pick the catalog model once per sled,
+  then store the mapping.
+- Storing that mapping needs a small table in the Track B migration. It is
+  not a change to `sleds`.
+
+---
+
+## 7. Delivery steps (when you approve coding)
+
+1. **Confirm the terms.** Read the four full terms pages and record their
+   dates. Confirm each landing-page URL by hand.
+2. **Track A build** on a short branch: no migration; tests; preview;
+   testing guide. Then hands-on review and merge, as with Stage 2.
+3. **Track B** runs in parallel: you send the inquiries, compare quotes
+   against section 6.2, then choose B1, B2 or neither.
+4. If you choose B1 or B2: propose the provenance and cache migration for
+   approval, then build the provider on the Track A foundations.
+
+**Out of scope for Track A** (no new infrastructure):
+
+- scraping;
+- automated link checking;
+- retailer links;
+- barcode scanning;
+- any new tables.

@@ -11,6 +11,9 @@ links as the fallback.
 
 ---
 
+Round 2 (Track A plan and Track B inquiries): see `docs/parts-fiche-plan.md`
+and `docs/parts-fiche-vendor-inquiries.md`.
+
 ## 1. Summary
 
 1. **No manufacturer offers a public parts API.** Polaris, Arctic Cat, BRP
@@ -25,8 +28,9 @@ links as the fallback.
    It is a monthly subscription aimed at dealers. Price, eligibility for a
    non-dealer personal app, and licence terms are unknown.
 3. **Scraping retailer or OEM sites is not an option.** Polaris's terms of use
-   (Canadian version confirmed; US version to verify) prohibit scrapers,
-   robots, spiders and **deep-links**. Retailer fiche sites (Partzilla, Rocky
+   (Canadian version confirmed; US version confirmed from an excerpt of
+   polaris.com/en-us/terms, last-updated date not yet confirmed) prohibit
+   scrapers, robots, spiders and **deep-links**. Retailer fiche sites (Partzilla, Rocky
    Mountain ATV/MC, Fortnine, Megazip) offer no public API. Third-party
    scrapers for them exist, but they are unlicensed.
 4. **Much of the approved functionality does not need OEM data.** About half

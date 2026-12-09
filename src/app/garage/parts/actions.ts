@@ -1,5 +1,7 @@
 "use server";
 
+import { createHash } from "node:crypto";
+
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -790,17 +792,20 @@ export async function loadServicePartOptions(): Promise<{ parts: ServicePartOpti
 // this saves it all or nothing, once per key (import_parts).
 // ---------------------------------------------------------------------------
 const importCell = (max: number) => z.string().max(max).optional();
+const importAmount = z.string().regex(/^(\d{1,8}(\.\d{1,2})?)?$/);
 const importRowsSchema = z
   .array(
     z.object({
       part_id: z.uuid().optional(),
+      // A condition grouped under this inventory card (created before the import).
+      group_id: z.uuid().optional(),
       name: z.string().trim().min(1).max(200),
       part_number: importCell(120),
       manufacturer: importCell(120),
       category: importCell(80),
       condition: z.enum(["", "new", "used", "rebuilt"]).optional(),
-      unit_price: z.string().regex(/^(\d{1,8}(\.\d{1,2})?)?$/).optional(),
-      min_quantity: z.string().regex(/^(\d{1,8}(\.\d{1,2})?)?$/).optional(),
+      unit_price: importAmount.optional(),
+      min_quantity: importAmount.optional(),
       quantity: z.string().regex(/^\d{1,8}(\.\d{1,2})?$/),
       location: importCell(80),
       notes: importCell(4000),
@@ -809,7 +814,13 @@ const importRowsSchema = z
   .min(1)
   .max(500);
 
-export async function importParts(rowsJson: string, key: string): Promise<{ ok?: boolean; error?: string; created?: number; stocked?: number; locationsCreated?: number }> {
+/** A stable key for one grouped condition of one import (so a retry finds the same record). */
+function groupKey(key: string, groupId: string, condition: string) {
+  const h = createHash("sha256").update(`${key}|import-group|${groupId}|${condition}`).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${((parseInt(h[16], 16) & 3) | 8).toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+export async function importParts(rowsJson: string, key: string): Promise<{ ok?: boolean; error?: string; created?: number; stocked?: number; locationsCreated?: number; grouped?: number }> {
   await signedInUser("/garage/parts/import");
   if (!z.uuid().safeParse(key).success) return { error: "Reload the page and try again." };
   let rows: unknown;
@@ -821,10 +832,57 @@ export async function importParts(rowsJson: string, key: string): Promise<{ ok?:
   const parsed = importRowsSchema.safeParse(rows);
   if (!parsed.success) return { error: "Some rows aren't valid. Check the file and try again." };
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("import_parts", { p_key: key, p_rows: parsed.data as Json });
-  if (error) return { error: sledErrorMessage(error, "import") };
+
+  // Conditions grouped under an existing card: their records are made first,
+  // exactly as Add Stock makes them (numbers and compatibility copied). If the
+  // import then fails, the records this request made are removed again, so
+  // an import still changes nothing unless it all succeeds.
+  const groupRecords = new Map<string, { id: string; key: string; price?: string }>();
+  for (const row of parsed.data) {
+    if (!row.group_id || row.part_id) continue;
+    const condition = row.condition ?? "";
+    const id = `${row.group_id}|${condition}`;
+    if (groupRecords.has(id)) continue;
+    const recordKey = groupKey(key, row.group_id, condition);
+    const record = await conditionRecord(supabase, row.group_id, (condition || null) as PartCondition | null, recordKey);
+    if ("error" in record) {
+      await removeImportRecords(supabase, [...groupRecords.values()]);
+      return { error: sledErrorMessage(record.error ?? { code: "42501" }, "import") };
+    }
+    groupRecords.set(id, { id: record.id, key: recordKey, price: row.unit_price || undefined });
+  }
+  // A new condition record takes the row's unit price.
+  for (const r of groupRecords.values()) {
+    if (!r.price) continue;
+    const { data: made } = await supabase.from("parts").select("version, client_request_id, unit_price").eq("id", r.id).maybeSingle();
+    if (made && made.client_request_id === r.key && made.unit_price == null) {
+      await supabase.from("parts").update({ unit_price: Number(r.price), version: made.version }).eq("id", r.id);
+    }
+  }
+
+  const payload = parsed.data.map(({ group_id, ...row }) => {
+    if (!group_id || row.part_id) return row;
+    const record = groupRecords.get(`${group_id}|${row.condition ?? ""}`)!;
+    return { part_id: record.id, name: row.name, quantity: row.quantity, location: row.location };
+  });
+  const { data, error } = await supabase.rpc("import_parts", { p_key: key, p_rows: payload as Json });
+  if (error) {
+    await removeImportRecords(supabase, [...groupRecords.values()]);
+    return { error: sledErrorMessage(error, "import") };
+  }
   const result = (data ?? {}) as { created?: number; stocked?: number; locations_created?: number; duplicate?: boolean };
   refresh();
   if (result.duplicate) return { ok: true };
-  return { ok: true, created: result.created ?? 0, stocked: result.stocked ?? 0, locationsCreated: result.locations_created ?? 0 };
+  return { ok: true, created: result.created ?? 0, stocked: result.stocked ?? 0, locationsCreated: result.locations_created ?? 0, grouped: groupRecords.size };
+}
+
+/** Removes condition records made by a failed import (only ones it made, still empty). */
+async function removeImportRecords(supabase: Client, records: { id: string; key: string }[]) {
+  for (const r of records) {
+    const { data } = await supabase.from("parts").select("version, client_request_id").eq("id", r.id).maybeSingle();
+    const { data: stock } = await supabase.from("part_stock").select("id").eq("part_id", r.id).limit(1);
+    if (data && data.client_request_id === r.key && !stock?.length) {
+      await supabase.from("parts").update({ deleted_at: new Date().toISOString(), version: data.version }).eq("id", r.id);
+    }
+  }
 }

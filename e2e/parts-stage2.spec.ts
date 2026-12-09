@@ -229,20 +229,39 @@ test("CSV import: preview with errors, matches and new locations, then import al
     "Drive belt,417-300-383,Ski-Doo,,,2,shelf a",
     'Spark plug,BR9ECS,NGK,new,"$8.50",8,Parts drawer',
     "Carbide runner,,Woody's,used,,4,",
+    "Drive belt,417300383,Ski-Doo,used,60,1,Shelf A",
+    "Rebuilt belt,417 300 383,Ski-Doo,rebuilt,,1,",
   ].join("\n");
   await page.getByTestId("import-file").setInputFiles({ name: "parts.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
   const rows = page.getByTestId("import-row");
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(5);
   await expect(rows.nth(0)).toHaveAttribute("data-action", "add");
   await expect(rows.nth(0).getByTestId("import-match")).toContainText("Drive belt");
   await expect(rows.nth(1)).toHaveAttribute("data-action", "new");
   await expect(page.getByTestId("import-new-locations")).toContainText("Parts drawer");
   await expect(page.getByTestId("import-new-locations")).not.toContainText("shelf a");
-  await page.getByRole("button", { name: "Import 3 rows" }).click();
-  await expect(page.getByTestId("import-done")).toContainText("Imported: 2 new parts, stock added on 3 rows, 1 new location.");
 
+  // The same number in a condition the card doesn't have: nothing is assumed.
+  await expect(rows.nth(3)).toHaveAttribute("data-action", "choose");
+  await expect(rows.nth(4)).toHaveAttribute("data-action", "choose");
+  await expect(page.getByTestId("import-summary")).toContainText("2 to choose");
+  await expect(page.getByRole("button", { name: "Import 5 rows" })).toBeDisabled();
+  await rows.nth(3).getByText("Group under Drive belt as Used").click();
+  await rows.nth(4).getByText("Create a separate part").click();
+  await expect(rows.nth(3)).toHaveAttribute("data-action", "group");
+  await expect(rows.nth(4)).toHaveAttribute("data-action", "new");
+  await page.getByRole("button", { name: "Import 5 rows" }).click();
+  await expect(page.getByTestId("import-done")).toContainText(
+    "Imported: 3 new parts, 1 condition grouped under existing parts, stock added on 5 rows, 1 new location.",
+  );
+
+  // Grouped: one card, Not set 3 and Used 1 (with the row's price).
   await openPart(page, "Drive belt");
-  await expect(onHand(page)).toHaveText("3");
+  await expect(onHand(page)).toHaveText("4");
+  await expect(page.locator('[data-testid="part-condition"][data-condition="used"]')).toContainText("1");
+  await expect(page.getByText("$60.00").first()).toBeVisible();
+  await openPart(page, "Rebuilt belt");
+  await expect(onHand(page)).toHaveText("1");
   await openPart(page, "Spark plug");
   await expect(onHand(page)).toHaveText("8");
   await openPart(page, "Carbide runner");

@@ -172,7 +172,16 @@ export function readImport(csv: string): ReadImport {
 }
 
 /** What happens to a row: stock added to an existing part, or a new part. */
-export type ImportAction = { kind: "add"; partId: string; partName: string } | { kind: "new" };
+export type ImportAction =
+  | { kind: "add"; partId: string; partName: string }
+  /** A condition the card doesn't have yet, grouped under it (as Quick Add and Detailed Entry offer). */
+  | { kind: "group"; groupId: string; partName: string }
+  | { kind: "new" }
+  /** The number is on a card without this condition: the person chooses group or separate. */
+  | { kind: "choose" };
+
+/** Per line: create a separate part, or group a new condition under the matching card. */
+export type ImportChoice = "new" | "group";
 
 export type PlannedRow = ImportRow & {
   /** The inventory card with this part number, if any. */
@@ -187,15 +196,17 @@ export type ImportPlan = { rows: PlannedRow[]; newLocations: string[]; valid: bo
 /**
  * The plan for valid rows against the current inventory. A part number that
  * is already in the inventory adds stock to that card's record of the same
- * condition; when the card has no record of that condition, the row creates
- * a separate part (add it as that condition from the part's page instead).
- * A row can be switched to "new part" with overrides.
+ * condition (or, if chosen, creates a separate part). When the card has no
+ * record of that condition, nothing is assumed: the person chooses to group
+ * the condition under that card or to create a separate part, as Quick Add
+ * and Detailed Entry offer. Rows without a matching number are new parts;
+ * nothing is grouped by name.
  */
 export function planImport(
   rows: ImportRow[],
   groups: PartGroup[],
   locationNames: string[],
-  overrides: Record<number, "new"> = {},
+  choices: Record<number, ImportChoice> = {},
 ): ImportPlan {
   const byNumber = new Map<string, PartGroup>();
   for (const g of groups) {
@@ -214,7 +225,14 @@ export function planImport(
     const sameAsLine = key ? (seen.get(key) ?? null) : null;
     if (key && !seen.has(key)) seen.set(key, row.line);
     const match = group ? { groupId: group.id, name: group.name, recordId: record?.id ?? null, condition: row.condition } : null;
-    const action: ImportAction = match?.recordId && overrides[row.line] !== "new" ? { kind: "add", partId: match.recordId, partName: group!.name } : { kind: "new" };
+    const choice = choices[row.line];
+    let action: ImportAction = { kind: "new" };
+    if (match && group) {
+      if (choice === "new") action = { kind: "new" };
+      else if (match.recordId) action = { kind: "add", partId: match.recordId, partName: group.name };
+      else if (choice === "group") action = { kind: "group", groupId: group.id, partName: group.name };
+      else action = { kind: "choose" };
+    }
     return { ...row, match, sameAsLine, action };
   });
   const known = new Set(locationNames.map((n) => n.trim().toLowerCase()));
@@ -226,25 +244,41 @@ export function planImport(
       newLocations.push(name);
     }
   }
-  return { rows: planned, newLocations, valid: planned.length > 0 && planned.every((r) => !r.errors.length) };
+  return {
+    rows: planned,
+    newLocations,
+    valid: planned.length > 0 && planned.every((r) => !r.errors.length && r.action.kind !== "choose"),
+  };
 }
 
-/** The rows as import_parts takes them (existing parts: stock and location only). */
+/**
+ * The rows for the import: existing records get stock and location only; a
+ * grouped condition names its card and condition (the server creates that
+ * condition record first, as Add Stock does); new parts carry every field.
+ */
 export function importPayload(plan: ImportPlan) {
-  return plan.rows.map((r) =>
-    r.action.kind === "add"
-      ? { part_id: r.action.partId, name: r.name, quantity: String(r.quantity), location: r.location }
-      : {
-          name: r.name,
-          part_number: r.partNumber,
-          manufacturer: r.manufacturer,
-          category: r.category,
-          condition: r.condition ?? "",
-          unit_price: r.unitPrice == null ? "" : String(r.unitPrice),
-          min_quantity: r.minQuantity == null ? "" : String(r.minQuantity),
-          quantity: String(r.quantity),
-          location: r.location,
-          notes: r.notes,
-        },
-  );
+  return plan.rows.map((r) => {
+    if (r.action.kind === "add") return { part_id: r.action.partId, name: r.name, quantity: String(r.quantity), location: r.location };
+    if (r.action.kind === "group")
+      return {
+        group_id: r.action.groupId,
+        name: r.name,
+        condition: r.condition ?? "",
+        unit_price: r.unitPrice == null ? "" : String(r.unitPrice),
+        quantity: String(r.quantity),
+        location: r.location,
+      };
+    return {
+      name: r.name,
+      part_number: r.partNumber,
+      manufacturer: r.manufacturer,
+      category: r.category,
+      condition: r.condition ?? "",
+      unit_price: r.unitPrice == null ? "" : String(r.unitPrice),
+      min_quantity: r.minQuantity == null ? "" : String(r.minQuantity),
+      quantity: String(r.quantity),
+      location: r.location,
+      notes: r.notes,
+    };
+  });
 }

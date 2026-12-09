@@ -81,11 +81,21 @@ describe("validating an import", () => {
 describe("the import plan", () => {
   const csv = "name,part_number,condition,quantity,location\nDrive belt,417300383,used,1,Shelf A\nDrive belt,417 300 383,rebuilt,1,shelf a\nPlug,BR9ECS,,4,Drawer\nPlug 2,br9-ecs,,2,\n";
 
-  it("adds stock to the matching card's record of the same condition, else creates a part", () => {
+  it("adds stock to the card's record of the same condition; a missing condition waits for a choice", () => {
     const plan = planImport(readImport(csv).rows, groups, ["Shelf A"]);
-    expect(plan.rows.map((r) => r.action)).toEqual([{ kind: "add", partId: "belt-used", partName: "Drive belt" }, { kind: "new" }, { kind: "new" }, { kind: "new" }]);
+    expect(plan.rows.map((r) => r.action)).toEqual([{ kind: "add", partId: "belt-used", partName: "Drive belt" }, { kind: "choose" }, { kind: "new" }, { kind: "new" }]);
     expect(plan.rows[1].match).toMatchObject({ groupId: "belt-new", recordId: null });
-    expect(plan.valid).toBe(true);
+    expect(plan.valid).toBe(false);
+  });
+
+  it("groups a missing condition under the card, or creates a separate part, only when chosen", () => {
+    const rows = readImport(csv).rows;
+    const grouped = planImport(rows, groups, [], { 3: "group" });
+    expect(grouped.rows[1].action).toEqual({ kind: "group", groupId: "belt-new", partName: "Drive belt" });
+    expect(grouped.valid).toBe(true);
+    expect(planImport(rows, groups, [], { 3: "new" }).rows[1].action).toEqual({ kind: "new" });
+    // "group" means nothing without a matching card: unrelated parts are never grouped.
+    expect(planImport(rows, groups, [], { 4: "group" }).rows[2].action).toEqual({ kind: "new" });
   });
 
   it("flags repeated numbers in the file and lists only new locations (ignoring case)", () => {
@@ -102,8 +112,9 @@ describe("the import plan", () => {
   });
 
   it("sends existing parts as stock only, new parts with every field", () => {
-    const payload = importPayload(planImport(readImport(csv).rows, groups, []));
+    const payload = importPayload(planImport(readImport(csv).rows, groups, [], { 3: "group" }));
     expect(payload[0]).toEqual({ part_id: "belt-used", name: "Drive belt", quantity: "1", location: "Shelf A" });
+    expect(payload[1]).toEqual({ group_id: "belt-new", name: "Drive belt", condition: "rebuilt", unit_price: "", quantity: "1", location: "shelf a" });
     expect(payload[2]).toMatchObject({ name: "Plug", part_number: "BR9ECS", condition: "", quantity: "4", unit_price: "" });
   });
 });

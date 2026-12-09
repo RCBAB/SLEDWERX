@@ -191,10 +191,19 @@ Everything uses the Migration 20 functions already in production.
   as before.
 - **CSV import** (Parts > Import CSV, D9): choose or paste a file (template
   download); loose header names; preview with errors per line, the summary,
-  part numbers already in the inventory (stock added to that card's record of
-  the same condition, or "Create a separate part instead"), repeated numbers
-  in the file and every location that will be created. Nothing is saved
-  until Import; all or nothing; a retried import changes nothing.
+  repeated numbers in the file and every location that will be created.
+  Nothing is saved until Import; all or nothing; a retried import changes
+  nothing.
+- **CSV import and conditions (refinement after hands-on testing, consistent
+  with Quick Add and Detailed Entry):** a part number already in the
+  inventory adds stock to that card's record of the same condition, or
+  "Create a separate part". When the card has no record of that condition,
+  nothing is assumed: the line waits until "Group under <card> as
+  <condition>" or "Create a separate part" is chosen. Grouping creates the
+  condition record as Add Stock does (numbers and compatibility copied, the
+  row's unit price); if the import then fails, the records it made are
+  removed again. Only matching part numbers are offered for grouping; parts
+  are never grouped by name.
 
 ### Future enhancement: barcode scanning (deferred, not started)
 

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Suspense } from "react";
 
 import { AccountMenu } from "@/components/app/account-menu";
+import { FreeDrawLink } from "@/components/draw/free-draw-link";
 import { BottomNav, SideNav } from "@/components/app/nav";
 import { GarageModeToggle } from "@/components/keyboard/garage-mode";
 import { Logo } from "@/components/ui/logo";
@@ -20,6 +21,7 @@ export default function GarageLayout({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-2 border-b border-white/10 bg-background/90 px-4 backdrop-blur sm:px-6 xl:px-10">
           <Logo href="/garage" className="shrink-0 lg:invisible" />
           <div className="flex items-center gap-2">
+            <FreeDrawLink />
             <GarageModeToggle />
             <Suspense fallback={<div className="h-9 w-24 animate-pulse rounded-lg bg-white/5" />}>
               <AccountMenu />

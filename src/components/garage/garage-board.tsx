@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ClipboardList, Keyboard, LayoutGrid, Maximize, Minimize, Monitor, Package, Plus, Rows3, Settings2, X } from "lucide-react";
+import { Check, ClipboardList, Keyboard, LayoutGrid, Maximize, Minimize, Monitor, Package, Palette, Plus, Rows3, Settings2, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useState, useTransition } from "react";
 
@@ -30,6 +30,7 @@ import { sledSummary, type SledTone } from "@/lib/garage/summary";
 import type { MaintenancePackage } from "@/lib/service/queries";
 import { formatHours, formatMiles, sledDescription, sledName } from "@/lib/sleds/format";
 import { ROLE_LABELS } from "@/lib/sleds/permissions";
+import { freeDrawHref } from "@/lib/draw/return-to";
 
 import { useWallDisplay, WallClock } from "./wall";
 
@@ -127,6 +128,20 @@ export function GarageBoard({ data, initialWall }: { data: GarageBoardData; init
           </div>
           {wall.active ? (
             <>
+              <div role="group" aria-label="Garage Mode" className="inline-flex rounded-lg border border-white/15 bg-white/5 p-1">
+                <span aria-current="page" className="inline-flex h-12 items-center gap-2 rounded-md bg-primary px-4 text-base font-semibold text-white">
+                  <LayoutGrid aria-hidden className="size-5" />
+                  Board
+                </span>
+                <Link
+                  href={freeDrawHref("/garage/board?display=wall")}
+                  className="inline-flex h-12 items-center gap-2 rounded-md px-4 text-base font-semibold text-muted hover:text-foreground"
+                  data-testid="wall-free-draw"
+                >
+                  <Palette aria-hidden className="size-5" />
+                  Free Draw
+                </Link>
+              </div>
               <Button type="button" variant="secondary" size="lg" className="h-14" aria-pressed={garageMode.keyboard} onClick={toggleKeyboard}>
                 <Keyboard aria-hidden className="size-5" />
                 Keyboard: {garageMode.keyboard ? "On" : "Off"}

@@ -25,6 +25,7 @@ designed and its open decisions settled before any implementation starts.
 | 7b | [Reported issues visibility](#7b-reported-issues-visibility) | Complete: merged (#54) and live 2026-12-07; hands-on testing passed |
 | 7c | [Parts Inventory](parts-inventory-plan.md) | **Complete (2026-12-09).** Stage 1 (2026-12-08): Migrations 20 and 21 applied to production; hands-on testing approved and merged. Stage 2 (2026-12-09): Maintenance Board / Garage Board completion inventory (Mark Done, Replaced, Complete Package), issue Parts Needed with availability, shortages and optional deductions, CSV import with condition grouping (no database change); hands-on testing approved and merged |
 | 7d | [Parts Fiche, Version 1](parts-fiche-plan.md) | **Complete (2026-12-09).** External manufacturer catalog links (Arctic Cat, Polaris) from the main navigation and from each snowmobile, with year, model and VIN to copy; hands-on testing approved and merged. No paid data, no database change. Native OEM integration is a deferred future enhancement (research kept in the plan) |
+| 7e | [Free Draw (Garage Mode)](free-draw-plan.md) | **In review (2026-12-09).** A drawing board for kids in Garage Mode: pencil, marker, highlighter, eraser, fill, shapes, stamps, undo/redo, backgrounds, one-touch Save, an on-device gallery, PNG download. Drawings are stored only in this browser (IndexedDB); no database change, no cloud storage, no dependencies. Awaiting hands-on testing and approval |
 
 Production context (as of 2026-12-09):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
@@ -47,8 +48,10 @@ actual use. Item 7 (sharing) is on hold.
 - Parts Inventory (2026-12-09): complete and live (Stages 1 and 2, see
   [the plan](parts-inventory-plan.md)). Parts Fiche Version 1 (external
   catalog links, item 7d) is complete and live; native OEM integration is
-  deferred. Barcode scanning is not
-  started: its requirements are to be agreed before development begins.
+  deferred.
+- Free Draw (2026-12-09, item 7e): built and in review. Quick Part Number
+  Lookup and Barcode/QR Scanning (research on branch
+  `claude/lookup-scan-research-1796849735`) are paused until Free Draw is approved.
 
 **Known issues (for later investigation):**
 - The browser test "comparing configurations shows numbers, active status,

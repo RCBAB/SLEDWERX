@@ -49,10 +49,10 @@ helps owners of existing Yamaha sleds. I have not confirmed this in this round.
 
 | Site | Linking, deep-linking and framing | Verified how |
 | --- | --- | --- |
-| **Polaris** (polaris.com/en-us/terms, Polaris Industries Inc.) | Prohibits "automated tools, programs, algorithms or methods, including those known as scrapers, robots, spiders, or deep-links", and reserves the right to take lawful action to stop them. No clause found that forbids an ordinary manual hyperlink. **Last-updated date not confirmed.** | Search-engine excerpt of the official page. A direct fetch was blocked by this session's network policy. |
-| **Yamaha** (global terms) | Framing that makes Yamaha pages "appear to be part of" the linking site is not accepted. Links must transfer the user completely to Yamaha's page or open a new browser window. Yamaha may demand removal of links. | Excerpt of global.yamaha-motor.com/copyright. The US terms (yamaha-motor.com/terms-and-conditions) were found, but no linking clause appeared in the excerpt. |
-| **BRP / Ski-Doo** (ski-doo.brp.com legal notice) | No explicit linking clause found. Forbids copying or republishing the "architecture or the visual appearance" of BRP sites, and using BRP trademarks in a domain name without written authorization. | Excerpts of BRP legal notices. |
-| **Arctic Cat** (shop.arcticcat.com) | Terms not located. | Not verified. |
+| **Polaris** (polaris.com/en-us/terms, Polaris Industries Inc.) | Prohibits "automated tools, programs, algorithms or methods, including those known as scrapers, robots, spiders, or deep-links", and reserves the right to take lawful action to stop them. No clause found that forbids an ordinary manual hyperlink. **Last-updated date not confirmed.** | Search-engine excerpt only. The page sits behind Cloudflare bot protection, which refused the request even with the host allowed. I did not try to bypass it. **Please read it in a browser.** |
+| **Yamaha US** (yamaha-motor.com/terms-and-conditions, Yamaha Motor Corporation, U.S.A.) | **No clause on inbound links, deep-linking or framing.** Access is granted for "personal, noncommercial use". You may not "copy, republish or rebroadcast any part of the Website". Marks "may not be used without the express written authorization". **No date shown.** The global Yamaha terms (global.yamaha-motor.com) add: no framing that makes pages "appear to be part of" another site, and links must open the page fully or in a new window. | **Full page read** (US). Global terms from an excerpt. |
+| **BRP / Ski-Doo** (ski-doo.brp.com/us/en/legal-notice.html, Bombardier Recreational Products Inc.) | **Last updated 05/23/2023.** No clause on inbound links or framing. "no one has permission to copy or republish, in any form, the architecture or the visual appearance of the BRP web sites". Material may be downloaded only "for your personal, non-commercial home use". No use or registration of BRP marks in company, product or domain names without written authorization. | **Full page read.** The Ski-Doo shop terms (ski-doo-shop.brp.com) are behind bot protection and were not read. |
+| **Arctic Cat** (arcticcat.com/terms, Arctic Cat Inc., Thief River Falls, MN) | **Effective and last updated November 25, 2026.** No clause on inbound links or framing. Section 3 bars automated access ("crawlers, spiders, scrapers, bots, automated browsers…"), including to "access underlying APIs, data services, or machine-readable endpoints as a substitute for an authorized product or data feed". Section 13: marks "may not be used in a manner suggesting sponsorship, endorsement, affiliation, or authorization without permission". | **Full page read.** Note: **arcticcat.com has no parts-diagram lookup.** "Parts & Accessories" leads to a gear/accessories page, and shop.arcticcat.com now redirects to arcticcat.com (the earlier replacement-parts URL returns 404). The Arctic Cat link target should therefore be the **Find a Dealer** or **Owners** page, unless a fiche appears there later. |
 | **Retailers** (Partzilla, Rocky Mountain, etc.) | Not reviewed. | **Excluded** from Track A: an unofficial link adds terms risk for little benefit. |
 
 **Design rules that satisfy the strictest reading of all of the above:**
@@ -73,11 +73,16 @@ helps owners of existing Yamaha sleds. I have not confirmed this in this round.
 6. Since the deep link is not used, the sled panel shows **year, model and
    VIN with copy buttons**, so you can pick them on the OEM site quickly.
 
-**Still open (recommended before coding):** read the full Polaris US, Yamaha
-US, BRP and Arctic Cat terms pages and record each last-updated date. I
-could not fetch them from this session because the network policy blocks
-those hosts. Either you check them in a browser, or you approve adding those
-hosts to this environment's allowed list so I can read them.
+**Verification status (2026-12-09):**
+
+- Yamaha US, BRP/Ski-Doo and Arctic Cat terms were read in full.
+- None of them has a clause restricting ordinary inbound links.
+- All of them restrict copying, framing or appearance copying, automated
+  access, and trademark use implying affiliation. The design rules above
+  comply with each.
+- **Still open:** Polaris US. Its page blocks automated readers, so please
+  read it once in a browser and note the date. This is needed before
+  coding.
 
 ---
 

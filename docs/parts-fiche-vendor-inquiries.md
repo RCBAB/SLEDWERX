@@ -16,84 +16,117 @@ Status: **drafts only. Nothing has been sent.**
 | --- | --- | --- |
 | ARI/Dealer Spike personal, developer, hobbyist, startup or low-volume pricing | **None found.** DataSmart is sold as a monthly subscription. Its own page describes the ideal customer as a business building a custom eCommerce site with a UI designer and ongoing database and IT support. No price is published. Third-party figures are unverified and conflict: $549–$1,149/month plus a $1,000 setup fee for Dealer Spike OEM website programs, and $400–$1,800/month plus $2,500–$5,000 setup for bundles. Neither figure is DataSmart alone. | Low: must ask |
 | Arctic Cat **and** Polaris snowmobile catalogs currently supported by DataSmart | Dealer Spike states 125+ manufacturers. A public list confirming Arctic Cat snowmobile and Polaris snowmobile, with model-year range, was not found. Dealer websites that use Dealer Spike or ARI-style "Parts-Finder" pages show **2026 Arctic Cat snowmobile diagrams**, which suggests Arctic Cat data is still being distributed. | Medium for current years, unknown for older models |
-| Older sleds | **Polaris:** official catalog has zoomable assembly diagrams, and notes that "some older parts displayed … are no longer available". A Polaris help article limits one assembly-diagram lookup to 2025+ models. **Arctic Cat:** official shop (shop.arcticcat.com) sells snowmobile replacement and service parts by SKU. Its diagram lookup and earliest year are not confirmed. A free archive (BLW) covers Arctic Cat 1970–2018 but has no licence for reuse. | Low: must ask |
-| API or embeddable catalog | **DataSmart:** API feed (diagrams, numbers, supersessions, fitment, images). An embeddable dealer-site catalog widget also appears to exist in Dealer Spike's eCatalog line; its name, terms and availability to non-dealers are not confirmed. **Polaris and Arctic Cat:** no public API or embed found. | Medium (DataSmart API); low (embed) |
+| Older sleds | **Polaris:** official catalog has zoomable assembly diagrams, and notes that "some older parts displayed … are no longer available". A Polaris help article limits one assembly-diagram lookup to 2025+ models. **Arctic Cat:** arcticcat.com (checked 2026-12-09) has **no parts-diagram lookup**. Parts & Accessories leads to gear and accessories, and the former shop.arcticcat.com parts pages now redirect or return 404. Parts appear to be supplied through dealers. A free archive (BLW) covers Arctic Cat 1970–2018 but has no licence for reuse. | Low: must ask |
+| API or embeddable catalog | **DataSmart:** API feed (diagrams, numbers, supersessions, fitment, images). **PartStream** is Dealer Spike's embeddable catalog (see section 1.1). Its price and availability to non-dealers are not confirmed. Zapscript offers an API at $210/month, but its data licence is unverified (section 3b). **Polaris and Arctic Cat:** no public API or embed found. | Medium (DataSmart API); low (embed) |
 | Inventory matching and direct parts selection permitted | Not stated publicly by any vendor. | Unknown: must ask |
 | Arctic Cat ownership | Textron paused production in January 2025 and sold the business to an investor group in April 2025. The current parts-data owner and distributor is unconfirmed. | Medium |
 
 ---
 
-## 1. Dealer Spike (formerly ARI): DataSmart and any embeddable catalog
+## 1. Dealer Spike (formerly ARI): DataSmart, PartStream (priority inquiry)
 
-**Suggested route:** the contact or sales form on dealerspike.com (DataSmart
-product page), or the phone number listed on ARI's DataSmart page. Ask for
-the OEM data / eCatalog team.
+### 1.1 What the public sources answer
 
-> **Subject:** DataSmart licensing inquiry: low-volume, non-dealer use
-> (Arctic Cat and Polaris snowmobiles)
+| Question | Finding | Confidence |
+| --- | --- | --- |
+| Can DataSmart be bought without a Dealer Spike website or e-commerce package? | **Probably, yes.** DataSmart is sold as its own "simple monthly subscription" API feed, aimed at "dealers who need catalog content for their customized web presence" (meaning dealers who do *not* use a Dealer Spike site). It is listed as a separate product under eCatalog Solutions. **Not confirmed:** whether a buyer must be an authorized OEM dealer. OEM content is usually licensed to dealers, and this is the most likely obstacle. | Medium (standalone); unknown (eligibility) |
+| Is there an embeddable, lower-cost catalog? | **Yes, it exists: PartStream.** It is an embeddable interactive parts lookup that Dealer Spike describes as working on an *existing* website, with search by model, part number or description, plus diagrams with add-to-cart. Setup uses an "Application Key". Its stated ideal customer has "ongoing IT support and your manufacturer's pricing files", which again suggests dealers. **No price published**, so whether it costs less than DataSmart is unknown. It covers the diagrams, but inventory matching depends on whether its add-to-cart event can be handed to SledWerx instead of a shop cart. | Medium (exists); unknown (price, non-dealer use) |
+| Personal, developer, hobbyist, startup or low-volume pricing | **None found** for any Dealer Spike product. | Must ask |
+| Avoiding a full dealership package | DataSmart (API) and PartStream (embed) are both sold as individual products. PartSmart is a separate dealer parts-counter application. The drafts ask explicitly for a standalone quote and state that no website, CRM or DMS is wanted. | Ask to confirm |
+
+### 1.2 Contact routes (verify before use)
+
+| Route | Details | Source |
+| --- | --- | --- |
+| **Book a Demo / sales form (recommended)** | https://www.dealerspike.com/book-a-demo/ | Dealer Spike site (via search) |
+| DataSmart product page | https://www.dealerspike.com/product/datasmart/ | Dealer Spike site |
+| PartStream product page | https://www.dealerspike.com/product/partstream/ | Dealer Spike site |
+| eCatalog Solutions overview | https://www.dealerspike.com/solution/ecatalog-solutions/ | Dealer Spike site |
+| Phone (ARI DataSmart page) | 800.248.1955 | Listed on ARI's DataSmart page (arinet.com) in a search summary. **Not confirmed** on the current Dealer Spike site. |
+| Phone (third-party listing) | 800-288-5917 | Company-data aggregator only. **Unverified.** |
+
+In the form, ask for the **eCatalog / OEM data (DataSmart) team**, not
+website sales.
+
+I could not open dealerspike.com directly: it is not on this session's
+allowed hosts, and you approved only the four manufacturer sites. The URLs
+above come from search results.
+
+### 1.3 Inquiry draft (complete, ready to edit)
+
+> **Subject:** Standalone DataSmart / PartStream quote: low-volume, non-dealer
+> use (Arctic Cat and Polaris snowmobiles)
 >
 > Hello,
 >
-> I'm evaluating DataSmart, or an embeddable Dealer Spike parts catalog, for
-> a small web application that helps snowmobile owners track maintenance,
-> parts inventory and repairs. It is not a dealership and does not sell
-> parts. It is currently [personal / non-commercial use by a single
-> owner], with possible commercial expansion later.
+> I'm requesting pricing and licensing information for **DataSmart** and,
+> as an alternative, **PartStream**, purchased **on their own**. I'm not
+> looking for a dealer website, CRM, DMS, marketing or e-commerce package.
 >
-> Could you please answer the following:
+> **About the use:** a small web application that helps snowmobile owners
+> track maintenance, repairs and their own spare-parts inventory. It is not
+> a dealership and does not sell parts. It is currently [personal,
+> non-commercial use by a single owner / a small number of users], with
+> possible commercial expansion later. Expected volume is very low: [about
+> N catalog lookups per month].
 >
-> **Eligibility and products**
-> 1. Is DataSmart, or another Dealer Spike product, available to a
->    non-dealer software developer? Do you offer personal-use, developer,
->    hobbyist, startup or low-volume pricing?
-> 2. Is DataSmart delivered as an API? If so, could you share the
->    documentation or a sample, the authentication method and rate limits?
-> 3. Do you offer an embeddable, licensed parts catalog (a widget or
->    iframe) as an alternative to the API? What can the host application
->    receive from it (for example the selected part number, quantity and
->    model) through a callback or event?
+> **A. Eligibility and products**
+> 1. Can DataSmart be licensed independently of Dealer Spike's website and
+>    e-commerce products? Can PartStream?
+> 2. Are either available to a **non-dealer** software developer? Is proof
+>    of an OEM dealer agreement required for Arctic Cat or Polaris content?
+> 3. Do you offer personal-use, developer, hobbyist, startup or low-volume
+>    pricing, or a trial or sandbox?
+> 4. For DataSmart: please share the API documentation or a sample
+>    response, the authentication method, rate limits and the data format.
+> 5. For PartStream: can it be embedded in a site that has no shopping
+>    cart? When a user selects a part, what does the host page receive
+>    (part number, description, quantity, model and assembly)? Can the
+>    host handle that event itself instead of a cart?
 >
-> **Coverage**
-> 4. Are **Arctic Cat** snowmobile catalogs currently supported, including
+> **B. Coverage**
+> 6. Are **Arctic Cat snowmobile** catalogs currently supported, including
 >    after the 2025 ownership change? Which model years are covered, and
 >    how far back do older models go?
-> 5. Are **Polaris** snowmobile catalogs currently supported? Which model
+> 7. Are **Polaris snowmobile** catalogs currently supported? Which model
 >    years, and how far back?
-> 6. Is the following included for each: exploded assembly diagrams with
+> 8. For each, does the content include exploded assembly diagrams with
 >    hotspot coordinates, part numbers and descriptions, superseded and
->    replacement numbers, year/make/model fitment ("where used"), and
->    images? Can BRP (Ski-Doo) and Yamaha snowmobiles be added later, and
+>    replacement numbers, year/make/model fitment ("where used") and part
+>    images? How often is it updated?
+> 9. Can **Ski-Doo (BRP)** and **Yamaha** snowmobiles be added later, and
 >    at what cost?
 >
-> **Permitted use**
-> 7. May the licensed data be matched against the user's own parts
->    inventory (for example, showing "you have 2 on the shelf" next to an
->    OEM part)?
-> 8. May users select parts directly from a diagram to add them to their
->    own inventory, shopping list or repair notes, without a purchase
->    through a dealer cart?
-> 9. May part numbers be shown to, copied by and saved by end users in
->    their own records?
-> 10. What are the restrictions on storing or caching data (diagrams, part
+> **C. Permitted use**
+> 10. May catalog data be matched against the user's own parts inventory
+>     (for example, showing quantity on hand next to an OEM part)?
+> 11. May users select parts directly from a diagram to add them to their
+>     own inventory, shopping list or repair notes, with no purchase
+>     through a dealer cart?
+> 12. May part numbers be displayed, copied and saved by end users in
+>     their own records after the subscription ends?
+> 13. What are the restrictions on storing or caching data (diagrams, part
 >     records, fitment)? What retention period and refresh requirements
 >     apply? May images be served from your CDN?
 >
-> **Pricing** (specific figures, please)
-> 11. Initial setup or onboarding fees.
-> 12. Monthly and annual subscription prices, and any annual discount.
-> 13. Minimum contract term and commitment.
-> 14. API usage charges (per call, tiers, overage).
-> 15. Per-manufacturer licensing fees: Arctic Cat, Polaris, and later BRP
->     and Yamaha.
-> 16. Personal-use versus commercial-use licensing, and the price
+> **D. Pricing** (specific figures for each product, please)
+> 14. Initial setup or onboarding fees.
+> 15. Monthly and annual subscription prices, and any annual discount.
+> 16. Minimum contract term and commitment, and the cancellation terms.
+> 17. API usage charges: per call, tiers, overage.
+> 18. Per-manufacturer licensing fees: Arctic Cat and Polaris now; BRP and
+>     Yamaha later.
+> 19. Personal-use versus commercial-use licensing, and the price
 >     difference.
-> 17. Terms and pricing if the application later becomes commercial (for
+> 20. Terms and pricing if the application later becomes commercial (for
 >     example multiple users or paid subscriptions).
-> 18. Any additional infrastructure requirements on my side (hosting,
->     security reviews, IP allow-listing, a minimum technical setup).
+> 21. Any additional infrastructure or security requirements on my side
+>     (hosting, IP allow-listing, security review, SSL or domain
+>     requirements).
 >
-> Could you also send your standard licence agreement or data terms for
-> review? I'm not ready to purchase yet; I'm comparing options.
+> Please also send your standard licence agreement or data terms for
+> review. I'm comparing options and not ready to purchase yet. A written
+> reply by email is preferred.
 >
 > Thank you,
 > [Name]
@@ -154,8 +187,11 @@ to its licensed EPC provider. That answer is useful too.
 
 ## 3. Arctic Cat (current owner): parts catalog data or licensing
 
-**Suggested route:** Arctic Cat owner or customer support, via arcticcat.com
-or shop.arcticcat.com. Ask who now owns and distributes the parts catalog
+**Suggested route:** the Arctic Cat Contact Us or Customer Care page on
+arcticcat.com. The site's terms (updated November 25, 2026) name Arctic Cat
+Inc., Legal Affairs, 601 Brooks Avenue, Thief River Falls, MN 56701, and
+link a Legal Contact Form. Those terms refer to "an authorized product or
+data feed", so ask specifically about one. Ask who now owns and distributes the parts catalog
 data after the 2025 sale.
 
 > **Subject:** Inquiry: authorized access to Arctic Cat snowmobile parts
@@ -195,6 +231,52 @@ data after the 2025 sale.
 >    - terms for future commercial expansion;
 >    - storage and caching restrictions;
 >    - any infrastructure or security requirements.
+>
+> Thank you,
+> [Name]
+> [Contact email]
+
+---
+
+## 3b. Other providers worth contacting
+
+| Provider | What it offers | Coverage | Cost (public) | Concerns | Contact |
+| --- | --- | --- | --- | --- | --- |
+| **Snap-on Business Solutions: PMPro** | Dealer electronic parts catalog (EPC); data updated weekly "as provided by OEM". Sold "at the dealer level … single or multiple datasets" or funded by the OEM | Polaris (PMPro page); Arctic Cat/Textron and BRP (EPC page) | Not published | No API or embed found; it is a lookup application for dealers. Ask whether a data licence or a single-user non-dealer seat exists | sbs.snapon.com (PMPro and EPC pages) |
+| **Zapscript: PowerCatalog** | OEM parts catalog **via API** (access key for the paid period, plus a WordPress plugin); also sold as a **SQL database with images** | Snowmobiles: Polaris, Arctic Cat, Ski-Doo, Yamaha | **$210/month** rental (its own pages) | **Data source and OEM authorization are not stated.** If the data was scraped from OEM or dealer sites, using it could breach those sites' terms (see `docs/parts-fiche-plan.md`, section 2). Ask for written confirmation of the licence chain before any purchase | zapscript.net (contact form) |
+| **Polaris / Arctic Cat directly** | Drafts 2 and 3 above. Polaris gives catalog (fiche) data to its dealers' software partners (the Lightspeed DMS partner page cites "EPC Publishing") | n/a | n/a | They are likely to refer you to their licensed EPC partners. That is useful confirmation of who is authorized | See drafts 2 and 3 |
+
+Not recommended:
+
+- **Lightspeed, CDK and other DMS vendors:** full dealership systems.
+- **Western Power Sports and Powersports Support:** aftermarket distributor
+  data, not OEM fiche.
+- **Scraper APIs** (for example Apify actors for retailer sites):
+  unlicensed.
+
+### Short inquiry for Zapscript (draft)
+
+> **Subject:** PowerCatalog licensing question: snowmobile catalogs
+>
+> Hello,
+>
+> I'm evaluating PowerCatalog for a small, non-commercial snowmobile
+> maintenance application (not a parts seller). Before any purchase, could
+> you confirm:
+>
+> 1. Where the Polaris and Arctic Cat (and Ski-Doo and Yamaha) snowmobile
+>    data comes from, and whether you hold a licence from the manufacturers
+>    or an authorized distributor to redistribute it. Can you provide
+>    written confirmation?
+> 2. Model-year coverage for each brand, including older models.
+> 3. Whether the data includes diagrams with hotspot coordinates,
+>    supersessions and fitment.
+> 4. The terms of use: may data be matched against a user's own inventory,
+>    may it be cached and for how long, and are personal and commercial
+>    uses licensed differently?
+> 5. Pricing: rental ($210/month as listed), purchase price of the SQL
+>    database, setup fees, minimum term, usage limits and per-brand
+>    pricing.
 >
 > Thank you,
 > [Name]

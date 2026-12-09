@@ -1,11 +1,11 @@
 # Parts Inventory: implementation plan (Observation #2, Migration 20)
 
-**Status (2026-12-08): Stage 1 complete.** Migrations 20 and 21 are applied
-to production; Stage 1 with its refinements (4a) passed hands-on testing and
-is merged. Stage 2 is on a preview for hands-on testing (section 4b); it
-needs no database change. (Plan approved 2026-12-07 with the
-clarifications D4 and D12.) Parts Fiche integration starts only after Parts Inventory is
-complete and approved.
+**Status (2026-12-09): complete.** Migrations 20 and 21 are applied to
+production. Stage 1 with its refinements (4a) and Stage 2 (4b, no database
+change) passed hands-on testing and are merged. (Plan approved 2026-12-07
+with the clarifications D4 and D12.) Parts Fiche integration and barcode
+scanning are not started; their requirements will be agreed separately
+before development begins.
 
 Purpose: know what spare parts I have, how many, where they are, and which
 snowmobiles they fit. The plan reuses the existing service records, issue log,
@@ -163,7 +163,7 @@ and deduction, without going to Log service: several parts, each with its
 condition, quantity and storage location. With no parts selected, completion
 works exactly as today. Delivered in Stage 2 (4b).
 
-## 4b. Stage 2 (preview, 2026-12-08; no database change)
+## 4b. Stage 2 (complete 2026-12-09; no database change)
 
 Everything uses the Migration 20 functions already in production.
 
@@ -253,7 +253,7 @@ inventory with other users.
 | 1 | Plan approved (2026-12-07) |
 | 2 | **Done (2026-12-08):** Migration 20 with database tests, tested locally and presented for approval; you then apply it in the SQL Editor |
 | 3 | **Done (2026-12-08):** Stage 1 interface on a preview for hands-on testing: inventory, locations, stock actions, matching, Quick/Detailed entry, low stock (at or below the minimum), shopping list and receiving, Log service integration (including delete/return, and the service record restore view with optional deduct again, D4) |
-| 4 | **On a preview (2026-12-08):** Stage 2: issue Parts Needed and deduction, Mark Done / Replaced / Complete Package, CSV import (4b) |
+| 4 | **Done (2026-12-09):** Stage 2: issue Parts Needed and deduction, Mark Done / Replaced / Complete Package, CSV import (4b) |
 
 No fixed dates: each step starts when the previous one is approved, and each
 stage is merged only after your hands-on approval.

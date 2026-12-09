@@ -215,6 +215,8 @@ export function GarageBoard({ data, initialWall }: { data: GarageBoardData; init
             readings={sheetSled.readings}
             current={currentMeters(sheetSled)}
             tasks={sheet.tasks}
+            inventory={sheetSled.role === "owner"}
+            big={big}
             onDone={close}
           />
         ) : null}
@@ -258,6 +260,8 @@ export function GarageBoard({ data, initialWall }: { data: GarageBoardData; init
             packages={data.packages}
             readings={sheetSled.readings}
             current={currentMeters(sheetSled)}
+            inventory={sheetSled.role === "owner"}
+            big={big}
             onDone={close}
           />
         ) : null}

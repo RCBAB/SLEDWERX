@@ -23,14 +23,16 @@ designed and its open decisions settled before any implementation starts.
 | 8 | [Remaining deferred features](#8-remaining-deferred-features) | Not started |
 | 7a | [Maintenance package templates](#7a-maintenance-package-templates) | **Deployed 2026-12-04; in real-world user testing.** Migration 19 applied to production; database (PR #52) and interface (PR B) merged and live. Bugs, usability issues and changes come from actual use |
 | 7b | [Reported issues visibility](#7b-reported-issues-visibility) | Complete: merged (#54) and live 2026-12-07; hands-on testing passed |
-| 7c | [Parts Inventory](parts-inventory-plan.md) | **Stage 1 complete (2026-12-08):** Migrations 20 and 21 applied to production; Stage 1 (with the refinements) hands-on testing approved and merged. **Stage 2 in progress:** Maintenance Board / Complete Package inventory, issue Parts Needed, CSV import |
+| 7c | [Parts Inventory](parts-inventory-plan.md) | **Complete (2026-12-09).** Stage 1 (2026-12-08): Migrations 20 and 21 applied to production; hands-on testing approved and merged. Stage 2 (2026-12-09): Maintenance Board / Garage Board completion inventory (Mark Done, Replaced, Complete Package), issue Parts Needed with availability, shortages and optional deductions, CSV import with condition grouping (no database change); hands-on testing approved and merged |
 
-Production context (as of 2026-12-08):
+Production context (as of 2026-12-09):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
   Production only). Migrations 1–21 are applied (20: Parts Inventory;
   21: part conditions, shopping list snowmobiles and installed dates).
-- Parts Inventory Stage 1 is live: inventory, conditions, locations, stock
-  actions, shopping list, parts on order, Log Service integration.
+- Parts Inventory is complete and live: inventory, conditions, locations,
+  stock actions, shopping list, parts on order, Log Service integration,
+  inventory in the Maintenance Board / Garage Board completion windows,
+  issue Parts Needed, and CSV import.
 - Maintenance Packages (Item 7a) are live and in real-world user testing.
 - Sharing invitations and email delivery are not available in production
   (sharing is on hold; nothing from it is applied).
@@ -41,9 +43,10 @@ testing; follow-up work is bugs, usability issues and changes reported from
 actual use. Item 7 (sharing) is on hold.
 - The Migration 8 cleanup runs report-only. Deletion and retention are off and
   are a separate decision; they are not a prerequisite for anything below.
-- Parts Inventory (2026-12-08): Stage 1 complete and live; Stage 2 in
-  progress (see [the plan](parts-inventory-plan.md)). Parts Fiche
-  Integration and barcode scanning follow Parts Inventory; not started.
+- Parts Inventory (2026-12-09): complete and live (Stages 1 and 2, see
+  [the plan](parts-inventory-plan.md)). Parts Fiche Integration and barcode
+  scanning are next but not started: their requirements are to be agreed
+  before development begins.
 
 **Known issues (for later investigation):**
 - The browser test "comparing configurations shows numbers, active status,

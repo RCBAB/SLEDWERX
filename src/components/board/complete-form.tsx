@@ -3,8 +3,10 @@
 import { useActionState, useRef, useState } from "react";
 
 import { completeTasks, type BoardActionState } from "@/app/garage/board-actions";
+import { InventoryLinesSection, useInventoryLines } from "@/components/service/inventory-lines";
 import { ServiceMeterFields, useServiceMeters } from "@/components/service/mileage";
 import { Alert } from "@/components/ui/alert";
+import { cn } from "@/components/ui/cn";
 import { CheckboxField, SelectField, TextareaField } from "@/components/ui/field";
 import { FormActions } from "@/components/ui/form-actions";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -26,6 +28,10 @@ export type CompletionContext = {
   packages: MaintenancePackage[];
   readings: RangeReading[];
   current: { odometer: number | null; engineHours: number | null };
+  /** The owner: offer optional parts from inventory (inventory is private to its owner). */
+  inventory?: boolean;
+  /** Garage Mode / wall display: larger targets. */
+  big?: boolean;
 };
 
 export type TaskRef = { taskId?: string; name: string };
@@ -51,6 +57,8 @@ export function CompleteForm({
   title,
   readings,
   current,
+  inventory = false,
+  big = false,
   onDone,
 }: CompletionContext & { tasks: TaskRef[]; title?: string; onDone: () => void }) {
   const today = useLocalToday();
@@ -65,9 +73,14 @@ export function CompleteForm({
     return result;
   }, {});
   const errors = state.fieldErrors ?? {};
+  // Optional inventory parts (Stage 2). The picker replaces the form while
+  // it's open (a sibling: forms can't be nested); the form keeps its values.
+  const parts = useInventoryLines();
 
   return (
-    <form action={action} className="space-y-5" noValidate>
+    <>
+    {parts.picker}
+    <form action={action} className={cn("space-y-5", parts.picking && "hidden")} noValidate>
       <input type="hidden" name="sledId" value={sledId} />
       <input type="hidden" name="timeZone" value={timeZone} />
       <input type="hidden" name="tasks" value={JSON.stringify(tasks)} />
@@ -91,10 +104,14 @@ export function CompleteForm({
         error={errors.notes?.[0]}
         hint="Saved with this service record."
       />
+      {inventory ? (
+        <InventoryLinesSection lines={parts.lines} onRemove={parts.remove} onAdd={() => void parts.startPicking()} loading={parts.loading} error={parts.error} big={big} />
+      ) : null}
       <FormActions>
         <SubmitButton pendingText="Saving…">Save</SubmitButton>
       </FormActions>
     </form>
+    </>
   );
 }
 
@@ -150,7 +167,7 @@ export function PackageForm(props: CompletionContext & { onDone: () => void }) {
       ) : null}
       {ticked.length ? (
         <CompleteForm
-          key={`${packageId}-${ticked.length}`}
+          key={packageId}
           {...props}
           title={pkg?.name}
           tasks={ticked.map((i) => ({ taskId: i.taskId, name: i.name }))}

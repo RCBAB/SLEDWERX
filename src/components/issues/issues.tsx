@@ -16,13 +16,15 @@ import {
 } from "@/app/garage/issue-actions";
 import { Sheet } from "@/components/board/sheet";
 import { useRegisterIssueOpener } from "@/components/issues/critical-warning";
+import { PartsNeeded, useIssueParts } from "@/components/issues/parts-needed";
 import { PRIORITY_STYLE, PriorityBadge } from "@/components/issues/priority-badge";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
-import { Field, SelectField, TextareaField } from "@/components/ui/field";
+import { CheckboxField, Field, SelectField, TextareaField } from "@/components/ui/field";
 import { FormActions } from "@/components/ui/form-actions";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { defaultSource, type NeededPart } from "@/lib/issues/parts";
 import type { ServiceOption } from "@/lib/issues/queries";
 import { PhotoError, uploadIssuePhoto } from "@/lib/issues/photo-upload";
 import { MAX_ISSUE_PHOTOS, PRIORITIES, PRIORITY_LABEL, issueDetailLine, type Issue, type IssuePriority } from "@/lib/issues/types";
@@ -30,6 +32,8 @@ import type { SledRole } from "@/lib/sleds/constants";
 import { formatDate, formatMiles } from "@/lib/sleds/format";
 import { serviceCapabilities } from "@/lib/sleds/permissions";
 import { useLocalToday, useTimeZone } from "@/lib/sleds/use-local-today";
+import { conditionLabel, formatQuantity } from "@/lib/parts/types";
+import { randomUuid } from "@/lib/uuid";
 
 /**
  * The issue log for one sled: open issues, a collapsed history of resolved
@@ -329,6 +333,8 @@ function IssueDetail({
         </div>
       ) : null}
 
+      <PartsNeeded issue={issue} role={role} userId={userId} />
+
       {canEdit || canDelete ? (
         <div className="flex flex-wrap gap-2 border-t border-white/10 pt-4">
           {canEdit && issue.status === "open" ? (
@@ -566,13 +572,18 @@ function ResolveForm({ sledId, issue, onDone }: { sledId: string; issue: Issue; 
       live = false;
     };
   }, [sledId]);
+  const key = useRef<string | null>(null);
   const [state, action] = useActionState<IssueActionState, FormData>(async (prev, formData) => {
+    key.current ??= randomUuid();
+    formData.set("idempotencyKey", key.current);
     const result = await resolveIssue(prev, formData);
     if (result.ok) onDone();
     return result;
   }, {});
   const errors = state.fieldErrors ?? {};
   const date = resolvedOn ?? today;
+  // Optional: deduct the parts used from the owner's inventory (Stage 2).
+  const { data: parts } = useIssueParts(issue.id);
 
   return (
     <form action={action} className="space-y-5" noValidate>
@@ -635,9 +646,89 @@ function ResolveForm({ sledId, issue, onDone }: { sledId: string; issue: Issue; 
         error={errors.resolvedOn?.[0]}
       />
       <TextareaField label="Notes (optional)" name="notes" maxLength={10_000} defaultValue={state.values?.notes ?? ""} error={errors.notes?.[0]} />
+      {parts?.owner && parts.lines.some((l) => l.availability?.sources.length) ? (
+        how === "manual" ? (
+          <ResolveDeductions lines={parts.lines} />
+        ) : (
+          <p className="text-sm text-muted" data-testid="deductions-by-service">
+            Parts used on the linked service record are deducted by that record, so nothing is deducted here.
+          </p>
+        )
+      ) : null}
       <FormActions>
         <SubmitButton pendingText="Saving…">Mark resolved</SubmitButton>
       </FormActions>
     </form>
+  );
+}
+
+/**
+ * "Deduct parts used" when resolving manually (owner, optional): each needed
+ * part that is in stock can be deducted from one place, in the same
+ * transaction as the resolve. Nothing is deducted unless ticked.
+ */
+function ResolveDeductions({ lines }: { lines: NeededPart[] }) {
+  const usable = lines.filter((l) => l.availability?.sources.some((s) => s.quantity > 0));
+  const [rows, setRows] = useState(() =>
+    usable.map((l) => {
+      const source = defaultSource(l);
+      return {
+        line: l,
+        on: false,
+        source: source ? `${source.partId}|${source.locationId}` : "",
+        quantity: String(source ? Math.min(l.quantity, source.quantity) : l.quantity),
+      };
+    }),
+  );
+  const chosen = rows.flatMap((r) => {
+    if (!r.on) return [];
+    const [partId, locationId] = r.source.split("|");
+    const quantity = Number(r.quantity.replace(/,/g, ""));
+    return partId ? [{ partId, locationId: locationId || undefined, quantity }] : [];
+  });
+  const update = (lineId: string, patch: Partial<(typeof rows)[number]>) => setRows((rs) => rs.map((r) => (r.line.id === lineId ? { ...r, ...patch } : r)));
+
+  return (
+    <fieldset className="space-y-3" data-testid="resolve-deductions">
+      <legend className="mb-1 text-sm font-medium text-foreground/90">Deduct parts used (optional)</legend>
+      <p className="text-sm text-muted">Tick the parts you used to take them out of your inventory when you save. Nothing is deducted otherwise.</p>
+      <input type="hidden" name="deductions" value={JSON.stringify(chosen)} />
+      {rows.map((r) => {
+        const sources = (r.line.availability?.sources ?? []).filter((s) => s.quantity > 0);
+        const picked = sources.find((s) => `${s.partId}|${s.locationId}` === r.source);
+        const qty = Number(r.quantity.replace(/,/g, ""));
+        const tooMany = r.on && picked && Number.isFinite(qty) && qty > picked.quantity;
+        return (
+          <div key={r.line.id} className={cn("space-y-2 rounded-xl border p-3", r.on ? "border-accent/60" : "border-white/10")} data-testid="resolve-deduction">
+            <CheckboxField
+              label={`Deduct ${r.line.name}`}
+              name={`deduct-${r.line.id}`}
+              checked={r.on}
+              onChange={(e) => update(r.line.id, { on: e.target.checked })}
+            />
+            {r.on ? (
+              <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
+                <SelectField label="Take from" name={`source-${r.line.id}`} value={r.source} onChange={(e) => update(r.line.id, { source: e.target.value })}>
+                  {sources.map((s) => (
+                    <option key={`${s.partId}|${s.locationId}`} value={`${s.partId}|${s.locationId}`}>
+                      {s.name}
+                      {s.condition ? ` (${conditionLabel(s.condition)})` : ""} · {s.location} · {formatQuantity(s.quantity)} on hand
+                    </option>
+                  ))}
+                </SelectField>
+                <Field
+                  label="Quantity"
+                  name={`quantity-${r.line.id}`}
+                  inputMode="decimal"
+                  value={r.quantity}
+                  onChange={(e) => update(r.line.id, { quantity: e.target.value })}
+                  error={tooMany ? `Only ${formatQuantity(picked.quantity)} there.` : !Number.isFinite(qty) || qty <= 0 ? "Enter a quantity." : undefined}
+                />
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </fieldset>
   );
 }

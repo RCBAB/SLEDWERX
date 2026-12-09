@@ -7,7 +7,8 @@ import { z } from "zod";
 import { getSessionUser } from "@/lib/auth/session";
 import { planFrom } from "@/lib/board/validation";
 import { taskOptionsForSled } from "@/lib/service/queries";
-import { serviceReading } from "@/lib/service/validation";
+import { partsForDatabase } from "@/lib/service/part-lines";
+import { jsonList, partItemSchema, serviceReading } from "@/lib/service/validation";
 import { sledErrorMessage } from "@/lib/sleds/errors";
 import { sledCapabilities } from "@/lib/sleds/permissions";
 import { getSled } from "@/lib/sleds/queries";
@@ -212,6 +213,9 @@ const completeSchema = z
         .min(1, { error: "Choose at least one task." })
         .max(100),
     ),
+    // Optional parts from the owner's inventory (Stage 2): saved as the
+    // record's part lines and deducted with it, atomically (D10).
+    parts: jsonList(partItemSchema, "parts"),
   })
   .superRefine((value, ctx) => {
     if (!value.mileageUnknown && value.odometer === undefined) {
@@ -224,7 +228,7 @@ export async function completeTasks(_prev: BoardActionState, formData: FormData)
   const user = await signedInUser(sledId ? `/garage/${sledId}` : "/garage");
   if (!sledId) return { error: "Snowmobile not found." };
 
-  const raw = formValues(formData, ["title", "notes", "performedOn", "mileageUnknown", "odometer", "engineHours", "idempotencyKey", "tasks"] as const);
+  const raw = formValues(formData, ["title", "notes", "performedOn", "mileageUnknown", "odometer", "engineHours", "idempotencyKey", "tasks", "parts"] as const);
   const parsed = completeSchema.safeParse(raw);
   if (!parsed.success) return { fieldErrors: fieldErrorsOf(parsed.error), values: raw };
   const input = parsed.data;
@@ -235,6 +239,7 @@ export async function completeTasks(_prev: BoardActionState, formData: FormData)
   if (!sled) return { error: "Snowmobile not found." };
   // Link each task the sled can use, so the board counts it; others (e.g. a
   // shared user's own package tasks) are saved by name.
+  if (input.parts.length && sled.role !== "owner") return { error: "Only the owner can use parts from inventory.", values: raw };
   const usable = new Set((await taskOptionsForSled(sled)).map((o) => o.id));
   const tasks = input.tasks.map((t) => (t.taskId && usable.has(t.taskId) ? { task_id: t.taskId, task_name: t.name } : { task_name: t.name }));
   const names = input.tasks.map((t) => t.name);
@@ -250,6 +255,8 @@ export async function completeTasks(_prev: BoardActionState, formData: FormData)
     p_tasks: tasks,
     // The record's own notes field, shown in the service history.
     p_notes: input.notes ?? undefined,
+    // Inventory parts (owner only: inventory is private to its owner).
+    ...(input.parts.length ? { p_parts: partsForDatabase(input.parts, { inventory: true }) } : {}),
   });
   if (error) {
     const message = sledErrorMessage(error, "service record");

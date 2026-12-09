@@ -191,6 +191,7 @@ async function SledDashboard({ params, searchParams }: Pick<PageProps<"/garage/[
         readings={rangeReadings}
         current={currentMeters}
         isOwner={sled.role === "owner"}
+        inventory={sled.role === "owner"}
         packageLinks={links}
       />
 

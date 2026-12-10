@@ -69,7 +69,10 @@ while snowmobile work is going on. Item 7e in the
 
 ## Status
 
-- 2026-12-09: built on branch `claude/free-draw-1796851245`, in review.
+- 2026-12-09: built on branch `claude/free-draw-1796851245`.
+- 2026-12-10: hands-on testing approved (drawing tools, touchscreen,
+  saving and reopening, gallery and PNG downloads, recovery after refresh,
+  returning to Garage Mode, existing Garage Board); merged and live.
 - Tests:
   - unit tests for fill and the return path;
   - browser test `e2e/free-draw.spec.ts` (desktop and phone).

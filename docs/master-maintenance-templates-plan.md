@@ -208,10 +208,13 @@ migration to existing data).
 | Simple bulk add to a snowmobile | Empty board → "Add tasks from your library"; or "Add tasks or package" → "All your tasks". The existing apply flow: tasks with defaults start selected, Select all / Deselect all, bulk starting points, duplicates skipped |
 | Single task added on a board | Add to board fills in the task's defaults; saved unchanged, the item is linked to them ("From your task defaults" in its details) |
 | Hidden and protected | Not in the package list, Add package or Complete Package; cannot be renamed, deleted, or have tasks removed (database triggers) |
+| Shared task notes | Optional notes on a library task (the existing `maintenance_tasks.notes`, up to 2,000 characters), set when the task is created and with "Add notes"/"Edit notes" on Tasks & packages. Shown as "Task notes" in the task's details on every snowmobile board that uses it; one note per task, no snowmobile-specific notes |
+| What a change to defaults affects | Before saving, every affected package item is listed as "package: task", under "Will change with these defaults" or "Keep their own settings, not changed" |
 | Complete Package | Unchanged |
 
 **Notes**
 
 - **Choice of name.** "Task defaults" is used in the app instead of "Library package", because the Library page is already called "Tasks & packages".
 - **Not offered:** duplicating the Task defaults. The database would allow it, creating an ordinary package, which is harmless.
-- **Between applying Migration 24 and merging,** the live app (which predates this work) shows a package called "Library" in its package lists. Don't edit it there; it disappears from those lists once this work is merged. The database already refuses renaming or deleting it.
+- **Deployment order:** a compatibility update (PR #60) was merged first, so the live app never lists the built-in Library, before or after Migration 24. Then Migration 24 is applied, the feature is tested on its preview, and merged after approval.
+- **Pause** stays snowmobile-specific and is not a default (confirmed 2026-12-23).

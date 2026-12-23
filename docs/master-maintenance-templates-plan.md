@@ -1,6 +1,8 @@
 # Master Maintenance Templates: plan for approval (Item 7g, Migration 24)
 
-**Status (2026-12-23): plan for approval. Nothing is built or applied.**
+**Status (2026-12-23): plan approved (M1–M7). Built and tested locally;
+Migration 24 is written and awaiting review. Nothing is applied to
+production.** See §6 for what was built.
 Item 7g in the [development plan](development-plan.md).
 
 **Goal:** configure each maintenance task once, in the Library, and set up a
@@ -183,3 +185,33 @@ task**. Its item for a task holds that task's **default settings**.
 
 **Out of scope:** merging existing duplicate tasks, barcode scanning, Quick
 Part Number Lookup, sharing, and all other deferred enhancements.
+
+## 6. As built (2026-12-23)
+
+**Database:** `supabase/migrations/20261230090000_library_task_defaults.sql`
+(Migration 24), tests in `supabase/tests/database/030_library_task_defaults.test.sql`,
+manual rollback in `supabase/rollback/20261230090000_rollback.sql` (tested by
+`scripts/test-migration-24-rollback.sh` in CI, including re-applying the
+migration to existing data).
+
+**In the app the built-in Library package is called "Task defaults".**
+
+| Requirement | Where |
+|---|---|
+| Full default settings when creating or editing a task | Tasks & packages → New task → "Set its default maintenance settings now" (the board's own schedule form). Each task shows its defaults with "Edit defaults" |
+| Replacement only, inspection only, or both; every board option | The same `ScheduleFields` form and `planFrom` validation as the Maintenance Board, without starting points and pause |
+| Edit several at once | Task defaults → Select → Edit settings (n) |
+| Duplicate detection before saving | New task (library and snowmobile-only), and "New task" in Add to board: similar names are suggested with their defaults; "Create anyway" saves. Exact duplicates are still refused by the database |
+| Copy from a configured snowmobile or a package, Select all and individual tasks | Task defaults → Copy from a board / Copy from a package. Tasks without defaults start selected; tasks with other defaults show both and are kept unless ticked; "Select all", "Deselect all", "Only tasks without defaults" |
+| Packages inherit | New package items start with the defaults. Package items marked "Uses task defaults" or "Own settings". Changing defaults updates items that use them (shown before saving); "Use task defaults (n)" resets selected items after showing what changes |
+| Boards never change silently | Every change ends with "Snowmobile boards weren't changed. Review them when you're ready", linking to the existing Synchronize preview (customized items not preselected; settings only) |
+| Simple bulk add to a snowmobile | Empty board → "Add tasks from your library"; or "Add tasks or package" → "All your tasks". The existing apply flow: tasks with defaults start selected, Select all / Deselect all, bulk starting points, duplicates skipped |
+| Single task added on a board | Add to board fills in the task's defaults; saved unchanged, the item is linked to them ("From your task defaults" in its details) |
+| Hidden and protected | Not in the package list, Add package or Complete Package; cannot be renamed, deleted, or have tasks removed (database triggers) |
+| Complete Package | Unchanged |
+
+**Notes**
+
+- **Choice of name.** "Task defaults" is used in the app instead of "Library package", because the Library page is already called "Tasks & packages".
+- **Not offered:** duplicating the Task defaults. The database would allow it, creating an ordinary package, which is harmless.
+- **Between applying Migration 24 and merging,** the live app (which predates this work) shows a package called "Library" in its package lists. Don't edit it there; it disappears from those lists once this work is merged. The database already refuses renaming or deleting it.

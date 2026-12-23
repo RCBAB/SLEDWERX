@@ -19,27 +19,30 @@ export const preselectCopy = (status: CopyStatus) => status === "no_defaults";
 /** Can be chosen: anything that would change. */
 export const canCopy = (status: CopyStatus) => status === "no_defaults" || status === "different";
 
-export type PackageItemSettings = { packageName: string; taskId: string; settings: TemplateSettings };
+export type PackageItemSettings = { packageName: string; taskId: string; taskName: string; settings: TemplateSettings };
+/** One package item: which package, which task. */
+export type ImpactItem = { packageName: string; taskName: string };
 
 /**
- * Changing these tasks' defaults: packages whose items use the current
- * defaults (they follow the change) and packages with their own settings for
- * them (never changed). Names are listed once, in order.
+ * Changing these tasks' defaults, item by item: package items that use the
+ * current defaults (they follow the change) and package items with their own
+ * settings (never changed). Sorted by package, then task.
  */
 export function packageImpact(
   items: PackageItemSettings[],
   defaults: Map<string, TemplateSettings>,
   taskIds: string[],
-): { follow: string[]; own: string[] } {
-  const follow = new Set<string>();
-  const own = new Set<string>();
+): { follow: ImpactItem[]; own: ImpactItem[] } {
+  const follow: ImpactItem[] = [];
+  const own: ImpactItem[] = [];
   for (const item of items) {
     if (!taskIds.includes(item.taskId)) continue;
     const current = defaults.get(item.taskId);
-    if (current && sameTemplate(item.settings, current)) follow.add(item.packageName);
-    else own.add(item.packageName);
+    (current && sameTemplate(item.settings, current) ? follow : own).push({ packageName: item.packageName, taskName: item.taskName });
   }
-  return { follow: [...follow].sort(), own: [...own].sort() };
+  const order = (a: ImpactItem, b: ImpactItem) =>
+    a.packageName.localeCompare(b.packageName) || a.taskName.localeCompare(b.taskName);
+  return { follow: follow.sort(order), own: own.sort(order) };
 }
 
 /** A package item next to the task defaults: "defaults" (same), "own" (different), or null when the task has no defaults. */

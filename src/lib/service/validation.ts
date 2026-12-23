@@ -126,4 +126,6 @@ export function serviceReading(input: MileageFields) {
 
 const libraryName = requiredText(120, "Name");
 export const taskNameSchema = z.object({ name: libraryName });
+/** Shared notes on a library task (shown wherever the task is used). */
+export const taskNotesSchema = z.object({ notes: optionalText(2000, "Notes") });
 export const packageNameSchema = z.object({ name: libraryName });

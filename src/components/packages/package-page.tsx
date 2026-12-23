@@ -24,7 +24,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { Field, SelectField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { canCopy, copyStatus, defaultsTag, packageImpact, preselectCopy, type CopyStatus } from "@/lib/library/defaults";
+import { canCopy, copyStatus, defaultsTag, packageImpact, preselectCopy, type CopyStatus, type ImpactItem } from "@/lib/library/defaults";
 import type { OwnedSled, PackageDetail, PackageTask, PackageWithSettings } from "@/lib/packages/queries";
 import { EMPTY_TEMPLATE, isConfigured, rowFromTemplate, sameTemplate, templateSummary, type TemplateSettings } from "@/lib/packages/settings";
 import type { LibraryTask } from "@/lib/service/queries";
@@ -97,7 +97,7 @@ export function PackagePage({
   const configured = pkg.tasks.filter((t) => isConfigured(t.settings)).length;
   const differsFromDefaults = selectedTasks.filter((t) => defaultsTag(t.settings, defaults[t.taskId]) === "own");
   const libraryItems = library
-    ? packages.flatMap((p) => p.items.map((i) => ({ packageName: p.name, taskId: i.taskId, settings: i.settings })))
+    ? packages.flatMap((p) => p.items.map((i) => ({ packageName: p.name, taskId: i.taskId, taskName: i.name, settings: i.settings })))
     : [];
   const currentDefaults = new Map(pkg.tasks.map((t) => [t.taskId, t.settings]));
   const finish = (next: Notice) => {
@@ -405,6 +405,29 @@ export function PackagePage({
   );
 }
 
+/** Package items affected by a change to task defaults, as "Package: task". */
+function ImpactList({ testId, title, hint, items, empty }: { testId: string; title: string; hint: string; items: ImpactItem[]; empty?: string }) {
+  return (
+    <div data-testid={testId}>
+      <p className="font-semibold">{title}</p>
+      {items.length ? (
+        <>
+          <p className="text-muted">{hint}</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            {items.map((i) => (
+              <li key={`${i.packageName}\u0000${i.taskName}`}>
+                {i.packageName}: {i.taskName}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="text-muted">{empty}</p>
+      )}
+    </div>
+  );
+}
+
 /** One task's settings, or several at once (each selected task gets these settings). */
 function SettingsForm({
   tasks,
@@ -412,8 +435,8 @@ function SettingsForm({
   onDone,
 }: {
   tasks: PackageTask[];
-  /** Task defaults: packages that follow this change, and packages that keep their own settings. */
-  impact: { follow: string[]; own: string[] } | null;
+  /** Task defaults: package items that follow this change, and items that keep their own settings. */
+  impact: { follow: ImpactItem[]; own: ImpactItem[] } | null;
   onDone: (notice: Notice) => void;
 }) {
   const [state, action] = useActionState<PackageActionState, FormData>(async (prev, formData) => {
@@ -436,16 +459,21 @@ function SettingsForm({
       ) : null}
       <ScheduleFields row={rowFromTemplate(shared)} state={state} current={NO_METERS} template />
       {impact ? (
-        <div className="space-y-1 rounded-xl border border-white/10 bg-black/20 p-3 text-sm" data-testid="defaults-impact">
-          {impact.follow.length ? (
-            <p>
-              <span className="font-semibold">Also updates:</span> {impact.follow.join(", ")} (they use these defaults).
-            </p>
-          ) : null}
+        <div className="space-y-3 rounded-xl border border-white/10 bg-black/20 p-3 text-sm" data-testid="defaults-impact">
+          <ImpactList
+            testId="impact-follow"
+            title={`Will change with these defaults (${impact.follow.length})`}
+            hint="These package items use the current defaults."
+            items={impact.follow}
+            empty="No package items use these defaults."
+          />
           {impact.own.length ? (
-            <p>
-              <span className="font-semibold">Keeps its own settings:</span> {impact.own.join(", ")}.
-            </p>
+            <ImpactList
+              testId="impact-own"
+              title={`Keep their own settings, not changed (${impact.own.length})`}
+              hint="These package items were set differently."
+              items={impact.own}
+            />
           ) : null}
           <p className="text-muted">Snowmobile boards don&apos;t change until you review them in Synchronize. History and starting points are never changed.</p>
         </div>

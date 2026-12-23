@@ -221,7 +221,7 @@ export async function taskOptionsForSleds(sleds: { id: string; ownerId: string }
   return options;
 }
 
-export type LibraryTask = { id: string; name: string; version: number };
+export type LibraryTask = { id: string; name: string; version: number; notes?: string | null };
 export type PackageItem = { id: string; taskId: string; name: string; position: number; version: number };
 export type MaintenancePackage = { id: string; name: string; version: number; items: PackageItem[] };
 
@@ -230,12 +230,24 @@ export async function listLibraryTasks(userId: string): Promise<LibraryTask[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("maintenance_tasks")
-    .select("id, name, version")
+    .select("id, name, version, notes")
     .eq("owner_id", userId)
     .is("deleted_at", null)
     .order("name", { ascending: true });
   if (error) throw new Error("Could not load your tasks.");
   return data ?? [];
+}
+
+/**
+ * Shared notes of the given tasks (Item 7g), by task id; tasks without notes
+ * are left out. Read under RLS: whoever sees the board item sees its task.
+ */
+export async function taskNotes(taskIds: string[]): Promise<Record<string, string>> {
+  if (!taskIds.length) return {};
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("maintenance_tasks").select("id, notes").in("id", taskIds).not("notes", "is", null);
+  if (error) return {};
+  return Object.fromEntries((data ?? []).filter((t) => t.notes?.trim()).map((t) => [t.id, t.notes as string]));
 }
 
 /** The user's packages with their tasks in order. */

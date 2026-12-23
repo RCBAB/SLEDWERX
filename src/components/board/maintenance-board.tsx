@@ -35,6 +35,8 @@ type Props = CompletionContext & {
   isOwner?: boolean;
   /** Each board item's package source and sync state, by plan id. */
   packageLinks?: Record<string, PackageLink>;
+  /** Shared notes of library tasks (Item 7g), by task id. */
+  taskNotes?: Record<string, string>;
   /** Owner: their library tasks' defaults, by task id (Migration 24), used to fill in Add to board. */
   taskDefaults?: Record<string, TemplateSettings>;
   /** Owner: their task defaults (built-in Library package), to add many tasks in one step. */
@@ -51,7 +53,7 @@ type OpenSheet =
   | null;
 
 export function MaintenanceBoard(props: Props) {
-  const { rows, canManage, canComplete, packages, isOwner, packageLinks = {}, libraryPackageId = null } = props;
+  const { rows, canManage, canComplete, packages, isOwner, packageLinks = {}, libraryPackageId = null, taskNotes = {} } = props;
   const libraryApply = isOwner && libraryPackageId ? `/garage/library/packages/${libraryPackageId}/apply?sled=${props.sledId}&from=board` : null;
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const [session, setSession] = useState(0);
@@ -307,6 +309,12 @@ export function MaintenanceBoard(props: Props) {
       <Sheet open={sheet?.kind === "schedule"} onClose={close} title={sheet?.kind === "schedule" ? sheet.row.taskName : "Schedule"}>
         {sheet?.kind === "schedule" ? (
           <>
+            {taskNotes[sheet.row.taskId] ? (
+              <div className="mb-4 rounded-xl border border-white/10 bg-black/20 p-3 text-sm" data-testid="board-task-notes">
+                <p className="font-semibold">Task notes</p>
+                <p className="mt-1 whitespace-pre-line break-words text-foreground/80">{taskNotes[sheet.row.taskId]}</p>
+              </div>
+            ) : null}
             {packageLinks[sheet.row.planId] ? <PackageLinkPanel sledId={props.sledId} link={packageLinks[sheet.row.planId]} planId={sheet.row.planId} onNavigate={close} /> : null}
             <ScheduleForm key={session} sledId={props.sledId} row={sheet.row} current={props.current} onDone={close} />
           </>

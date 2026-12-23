@@ -43,7 +43,9 @@ test("set defaults once, add every task to a new snowmobile, and keep packages a
   const form = page.getByTestId("new-task-form");
   await expect(form.getByText("Done before SledWerx?")).toHaveCount(0);
   await label(form, "Every … miles", true).fill("1000");
+  await label(form, "Notes (optional)").fill("Synthetic chaincase oil, 8 oz.");
   await visible(page.getByRole("button", { name: "Add task" })).click();
+  await expect(libraryTask(page, "Chaincase oil").getByTestId("task-notes")).toHaveText("Synthetic chaincase oil, 8 oz.");
   await expect(libraryTask(page, "Chaincase oil").getByTestId("task-defaults")).toHaveText("Replace every 1,000 mi");
   await addTask(page, "Spark plugs");
   await addTask(page, "Drive belt");
@@ -85,7 +87,8 @@ test("set defaults once, add every task to a new snowmobile, and keep packages a
   let dialog = page.getByRole("dialog", { name: "Edit defaults" });
   await dialog.getByText("Inspection only", { exact: true }).click();
   await label(dialog, "Every … miles", true).fill("500");
-  await expect(dialog.getByTestId("defaults-impact")).toContainText("Also updates: Pre-season");
+  await expect(dialog.getByTestId("impact-follow")).toContainText("Pre-season: Spark plugs");
+  await expect(dialog.getByTestId("impact-follow").getByRole("listitem")).toHaveCount(1);
   await dialog.getByRole("button", { name: "Save for 2 tasks" }).click();
   await expect(dialog).toBeHidden();
   await expect(packageTask(page, "Spark plugs")).toContainText("Check: every 500 mi");
@@ -112,14 +115,36 @@ test("set defaults once, add every task to a new snowmobile, and keep packages a
   await expect(dialog.getByTestId("package-link")).toContainText("From your task defaults");
   await expect(dialog.getByTestId("package-link-status")).toHaveText("Up to date");
   await expect(dialog.getByTestId("tracking-start")).toContainText("Tracking from today");
+  await expect(dialog.getByTestId("board-task-notes")).toContainText("Synthetic chaincase oil, 8 oz.");
   await dialog.getByRole("button", { name: "Close" }).click();
+  await boardRow(page, "Spark plugs").getByRole("button", { name: "Schedule for Spark plugs" }).click();
+  await expect(page.getByRole("dialog", { name: "Spark plugs" }).getByTestId("board-task-notes")).toHaveCount(0);
+  await page.getByRole("dialog", { name: "Spark plugs" }).getByRole("button", { name: "Close" }).click();
+
+  // A second package with its own settings for the oil change.
+  await page.goto("/garage/library");
+  await label(page, "New package", true).fill("Track day");
+  await visible(page.getByRole("button", { name: "Add package" })).click();
+  const track = page.getByTestId("package-card").filter({ hasText: "Track day" });
+  await label(track, "Add a task to Track day").selectOption({ label: "Chaincase oil" });
+  await track.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(track.getByRole("listitem").filter({ hasText: "Chaincase oil" })).toBeVisible();
+  await track.getByRole("link", { name: "Schedules, apply & synchronize" }).click();
+  await packageTask(page, "Chaincase oil").getByRole("button", { name: "Settings for Chaincase oil" }).click();
+  dialog = page.getByRole("dialog", { name: "Chaincase oil" });
+  await label(dialog, "Every … miles", true).fill("1500");
+  await dialog.getByRole("button", { name: "Save settings" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(packageTask(page, "Chaincase oil").getByTestId("defaults-tag")).toContainText("Own settings");
 
   // Change a default: the package follows; the board waits for Synchronize.
   await page.goto("/garage/library");
   await libraryTask(page, "Chaincase oil").getByRole("link", { name: /Edit defaults/ }).click();
   dialog = page.getByRole("dialog", { name: "Chaincase oil" });
   await label(dialog, "Every … miles", true).fill("800");
-  await expect(dialog.getByTestId("defaults-impact")).toContainText("Also updates: Pre-season");
+  await expect(dialog.getByTestId("impact-follow")).toContainText("Pre-season: Chaincase oil");
+  await expect(dialog.getByTestId("impact-own")).toContainText("Track day: Chaincase oil");
+  await expect(dialog.getByTestId("impact-follow")).not.toContainText("Track day");
   await dialog.getByRole("button", { name: "Save defaults" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId("review-boards")).toContainText("Snowmobile boards weren't changed");
@@ -137,6 +162,21 @@ test("set defaults once, add every task to a new snowmobile, and keep packages a
   await expect(page.getByTestId("sync-done")).toContainText("Synchronized");
   await page.goto(`/garage/${sledA}`);
   await expect(boardRow(page, "Chaincase oil")).toContainText("800 mi");
+
+  // The customized package item kept its own settings.
+  await page.goto("/garage/library");
+  await page.getByTestId("package-card").filter({ hasText: "Track day" }).getByRole("link", { name: "Schedules, apply & synchronize" }).click();
+  await expect(packageTask(page, "Chaincase oil")).toContainText("Replace every 1,500 mi");
+
+  // Shared notes: edited once, shown on the board.
+  await page.goto("/garage/library");
+  await libraryTask(page, "Chaincase oil").getByRole("button", { name: "Edit notes for Chaincase oil" }).click();
+  await label(page, "Notes for Chaincase oil").fill("Synthetic chaincase oil, 10 oz.");
+  await page.getByRole("button", { name: "Save notes" }).click();
+  await expect(libraryTask(page, "Chaincase oil").getByTestId("task-notes")).toHaveText("Synthetic chaincase oil, 10 oz.");
+  await page.goto(`/garage/${sledA}`);
+  await boardRow(page, "Chaincase oil").getByRole("button", { name: "Schedule for Chaincase oil" }).click();
+  await expect(page.getByRole("dialog", { name: "Chaincase oil" }).getByTestId("board-task-notes")).toContainText("Synthetic chaincase oil, 10 oz.");
 });
 
 test("copy a configured board into the defaults, keeping or replacing existing ones; Add to board fills them in", async ({ page }) => {

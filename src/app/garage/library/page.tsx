@@ -5,6 +5,7 @@ import { Play, Settings2 } from "lucide-react";
 import Link from "next/link";
 
 import { createPackage, createTask } from "@/app/garage/library/actions";
+import { TaskNotes } from "@/components/library/task-notes";
 import { NewTaskForm } from "@/components/library/new-task-form";
 import { AddNameForm, NamedRow, PackageCard } from "@/components/service/library";
 import { ButtonLink } from "@/components/ui/button";
@@ -102,6 +103,7 @@ async function Library() {
                         </Link>
                       ) : null}
                     </p>
+                    <TaskNotes id={task.id} name={task.name} version={task.version} notes={task.notes ?? null} />
                   </li>
                 );
               })}

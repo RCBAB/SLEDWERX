@@ -30,15 +30,20 @@ describe("packageImpact", () => {
     ["belt", EMPTY_TEMPLATE],
   ]);
   const items = [
-    { packageName: "Pre-season", taskId: "oil", settings: every(1000) },
-    { packageName: "Track", taskId: "oil", settings: every(500) },
-    { packageName: "Spring", taskId: "belt", settings: EMPTY_TEMPLATE },
-    { packageName: "Pre-season", taskId: "plugs", settings: every(2000) },
+    { packageName: "Pre-season", taskId: "oil", taskName: "Change oil", settings: every(1000) },
+    { packageName: "Track", taskId: "oil", taskName: "Change oil", settings: every(500) },
+    { packageName: "Spring", taskId: "belt", taskName: "Inspect belt", settings: EMPTY_TEMPLATE },
+    { packageName: "Pre-season", taskId: "belt", taskName: "Inspect belt", settings: every(3000) },
+    { packageName: "Pre-season", taskId: "plugs", taskName: "Spark plugs", settings: every(2000) },
   ];
+  const item = (packageName: string, taskName: string) => ({ packageName, taskName });
 
-  it("lists packages that follow the defaults and packages that keep their own settings", () => {
-    expect(packageImpact(items, defaults, ["oil"])).toEqual({ follow: ["Pre-season"], own: ["Track"] });
-    expect(packageImpact(items, defaults, ["oil", "belt"])).toEqual({ follow: ["Pre-season", "Spring"], own: ["Track"] });
+  it("lists each package item that follows the defaults and each that keeps its own settings", () => {
+    expect(packageImpact(items, defaults, ["oil"])).toEqual({ follow: [item("Pre-season", "Change oil")], own: [item("Track", "Change oil")] });
+    expect(packageImpact(items, defaults, ["oil", "belt"])).toEqual({
+      follow: [item("Pre-season", "Change oil"), item("Spring", "Inspect belt")],
+      own: [item("Pre-season", "Inspect belt"), item("Track", "Change oil")],
+    });
     expect(packageImpact(items, defaults, ["missing"])).toEqual({ follow: [], own: [] });
   });
 });

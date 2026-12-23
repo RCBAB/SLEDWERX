@@ -8,7 +8,7 @@ import { createTask, type LibraryActionState } from "@/app/garage/library/action
 import { ScheduleFields } from "@/components/board/schedule-fields";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
+import { Field, TextareaField } from "@/components/ui/field";
 
 import { hasSimilar, SimilarHint, type ExistingTask } from "./similar-hint";
 
@@ -70,6 +70,14 @@ function Form({
         onUse={(task) => {
           if (defaultsHref) router.push(`${defaultsHref}?edit=${task.id}`);
         }}
+      />
+      <TextareaField
+        label="Notes (optional)"
+        name="notes"
+        maxLength={2000}
+        defaultValue={state.values?.notes ?? ""}
+        error={state.fieldErrors?.notes?.[0]}
+        hint="Shared wherever this task is used, e.g. oil type or torque specs."
       />
       <label className="flex min-h-11 cursor-pointer items-center gap-3">
         <input

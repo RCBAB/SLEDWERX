@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth/session";
 import { TEMPLATE_FORM_FIELDS, templateFrom } from "@/lib/packages/form";
 import { libraryDefaults } from "@/lib/packages/queries";
-import { packageNameSchema, taskNameSchema } from "@/lib/service/validation";
+import { packageNameSchema, taskNameSchema, taskNotesSchema } from "@/lib/service/validation";
 import { sledErrorMessage } from "@/lib/sleds/errors";
 import { sledIdSchema } from "@/lib/sleds/validation";
 import { createClient } from "@/lib/supabase/server";
@@ -93,12 +93,20 @@ async function remove(table: Table, formData: FormData, what: string): Promise<L
 export async function createTask(_prev: LibraryActionState, formData: FormData): Promise<LibraryActionState> {
   await signedIn();
   const withDefaults = formData.get("withDefaults") === "1";
-  const raw = { name: String(formData.get("name") ?? ""), ...(withDefaults ? formValues(formData, TEMPLATE_FORM_FIELDS) : {}) };
-  const values = withDefaults ? { ...raw, withDefaults: "1" } : undefined;
+  const notesRaw = formData.get("notes");
+  const raw = {
+    name: String(formData.get("name") ?? ""),
+    ...(typeof notesRaw === "string" ? { notes: notesRaw } : {}),
+    ...(withDefaults ? formValues(formData, TEMPLATE_FORM_FIELDS) : {}),
+  };
+  const values = withDefaults || typeof notesRaw === "string" ? { ...raw, ...(withDefaults ? { withDefaults: "1" } : {}) } : undefined;
   const parsed = taskNameSchema.safeParse({ name: formData.get("name") });
   if (!parsed.success) return { fieldErrors: fieldErrorsOf(parsed.error), values };
   const sledId = formData.get("sledId") ? id(formData, "sledId") : null;
   if (formData.get("sledId") && !sledId) return { error: "Snowmobile not found." };
+  // Shared notes: library tasks only.
+  const notes = sledId ? null : taskNotesSchema.safeParse({ notes: notesRaw ?? undefined });
+  if (notes && !notes.success) return { fieldErrors: fieldErrorsOf(notes.error), values };
   // Default settings (Migration 24): the board's own validation, checked
   // before the task is created.
   const defaults = withDefaults && !sledId ? templateFrom(raw) : null;
@@ -109,7 +117,7 @@ export async function createTask(_prev: LibraryActionState, formData: FormData):
   // adds a new library task to the Library (Migration 24).
   const { data: task, error } = await supabase
     .from("maintenance_tasks")
-    .insert(sledId ? { sled_id: sledId, name: parsed.data.name } : { name: parsed.data.name })
+    .insert(sledId ? { sled_id: sledId, name: parsed.data.name } : { name: parsed.data.name, notes: notes?.data?.notes ?? null })
     .select("id")
     .single();
   if (error || !task) return { fieldErrors: { name: [nameMessage(error, "task")] }, values };
@@ -131,6 +139,26 @@ export async function createTask(_prev: LibraryActionState, formData: FormData):
 
 export async function renameTask(_prev: LibraryActionState, formData: FormData) {
   return rename("maintenance_tasks", formData, "task");
+}
+
+/** Shared notes on a library task: shown in the task's details on every board that uses it. */
+export async function saveTaskNotes(_prev: LibraryActionState, formData: FormData): Promise<LibraryActionState> {
+  await signedIn();
+  const rowId = id(formData);
+  const v = version(formData);
+  const parsed = taskNotesSchema.safeParse({ notes: formData.get("notes") ?? undefined });
+  if (!parsed.success) return { fieldErrors: fieldErrorsOf(parsed.error), values: { notes: String(formData.get("notes") ?? "") } };
+  if (!rowId || !v) return { error: "This task could not be found." };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("maintenance_tasks")
+    .update({ notes: parsed.data.notes ?? null, version: v })
+    .eq("id", rowId)
+    .not("owner_id", "is", null)
+    .select("id")
+    .maybeSingle();
+  if (error || !data) return { error: sledErrorMessage(error ?? { code: "42501" }, "task") };
+  return done();
 }
 
 export async function deleteTask(_prev: LibraryActionState, formData: FormData) {

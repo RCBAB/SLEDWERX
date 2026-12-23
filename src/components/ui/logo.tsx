@@ -15,8 +15,10 @@ const DOMAIN = { src: "/brand/mysledwerx-com.svg", width: 2514, height: 403 };
  * the Wall Display. Set its height with className (e.g. h-8); the width follows.
  */
 export function Logo({ href = "/", className, priority = true }: { href?: string | null; className?: string; priority?: boolean }) {
-  const image = <Image {...LOGO} alt="SledWerx: Wrench smarter, ride longer" priority={priority} className="h-full w-auto" />;
-  const classes = cn("inline-flex shrink-0 items-center", className);
+  const image = <Image {...LOGO} alt="SledWerx: Wrench smarter, ride longer" priority={priority} className="h-full w-auto max-w-full object-contain object-left" />;
+  // min-w-0 + object-contain: in a crowded header (a narrow phone with Garage Mode's
+  // extra buttons) the logo scales down in proportion instead of pushing the page sideways.
+  const classes = cn("inline-flex min-w-0 items-center", className);
   // href null: the logo alone (the Wall Display, where a stray tap shouldn't leave the board).
   if (href === null) {
     return (

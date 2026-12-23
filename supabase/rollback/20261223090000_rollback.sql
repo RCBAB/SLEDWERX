@@ -54,4 +54,12 @@ drop function private.tg_checklist_child_guard();
 drop function private.tg_checklist_guard();
 delete from supabase_migrations.schema_migrations where version = '20261223090000';
 
+do $$
+begin
+  if cardinality(private.cleanup_registry_problems()) > 0 then
+    raise exception 'Cleanup registry problems after the rollback: %. Nothing was changed.', private.cleanup_registry_problems();
+  end if;
+  raise notice 'Rollback complete: Migration 22 removed.';
+end $$;
+
 commit;

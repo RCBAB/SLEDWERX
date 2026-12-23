@@ -1,4 +1,3 @@
-
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
@@ -28,6 +27,72 @@ isOneToOne: false
       columns: ["sled_id"]
 isOneToOne: false
       referencedRelation: "sleds"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"checklist_categories": {
+                  Row: {
+                    "checklist_id": string,"created_at": string,"created_by": string | null,"id": string,"name": string,"owner_id": string,"position": number,"updated_at": string,"updated_by": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "checklist_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"owner_id"?: string,"position": number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "checklist_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"owner_id"?: string,"position"?: number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "checklist_categories_checklist_id_fkey"
+      columns: ["checklist_id"]
+isOneToOne: false
+      referencedRelation: "checklists"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"checklist_items": {
+                  Row: {
+                    "category_id": string | null,"checked": boolean,"checked_at": string | null,"checklist_id": string,"created_at": string,"created_by": string | null,"id": string,"label": string,"notes": string | null,"owner_id": string,"position": number,"updated_at": string,"updated_by": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category_id"?: string | null,"checked"?: boolean,"checked_at"?: string | null,"checklist_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"label": string,"notes"?: string | null,"owner_id"?: string,"position": number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "category_id"?: string | null,"checked"?: boolean,"checked_at"?: string | null,"checklist_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"label"?: string,"notes"?: string | null,"owner_id"?: string,"position"?: number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "checklist_items_category_fk"
+      columns: ["checklist_id","category_id"]
+isOneToOne: false
+      referencedRelation: "checklist_categories"
+      referencedColumns: ["checklist_id","id"]
+    },{
+      foreignKeyName: "checklist_items_checklist_id_fkey"
+      columns: ["checklist_id"]
+isOneToOne: false
+      referencedRelation: "checklists"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"checklists": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"departs_on": string | null,"destination": string | null,"hide_completed": boolean,"id": string,"kind": string,"name": string | null,"owner_id": string,"source_template_id": string | null,"updated_at": string,"updated_by": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"departs_on"?: string | null,"destination"?: string | null,"hide_completed"?: boolean,"id"?: string,"kind": string,"name"?: string | null,"owner_id"?: string,"source_template_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"departs_on"?: string | null,"destination"?: string | null,"hide_completed"?: boolean,"id"?: string,"kind"?: string,"name"?: string | null,"owner_id"?: string,"source_template_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "checklists_source_template_id_fkey"
+      columns: ["source_template_id"]
+isOneToOne: false
+      referencedRelation: "checklists"
       referencedColumns: ["id"]
     }
                   ]
@@ -1188,6 +1253,9 @@ isOneToOne: false
               "added": number,"skipped": number,"unchanged": number,"updated": number
             }[]
                            },
+"copy_checklist":
+{ Args: { "p_departs_on"?: string,"p_destination"?: string,"p_kind": string,"p_name"?: string,"p_new_id": string,"p_source_id": string }; Returns: string
+                           },
 "create_sled":
 { Args: { "p_engine_hours"?: number,"p_garage_id"?: string,"p_make": string,"p_model": string,"p_model_year": number,"p_nickname"?: string,"p_odometer_mi": number,"p_read_on"?: string,"p_vin"?: string }; Returns: string
                            },
@@ -1198,6 +1266,15 @@ isOneToOne: false
                            },
 "create_suspension_setup":
 { Args: { "p_copy_from_revision_id"?: string,"p_name": string,"p_notes"?: string,"p_sled_id": string }; Returns: Json
+                           },
+"delete_checklist":
+{ Args: { "p_checklist_id": string }; Returns: boolean
+                           },
+"delete_checklist_category":
+{ Args: { "p_category_id": string,"p_delete_items"?: boolean }; Returns: boolean
+                           },
+"delete_checklist_item":
+{ Args: { "p_item_id": string }; Returns: boolean
                            },
 "delete_service_record":
 { Args: { "p_entry_id": string,"p_return_parts"?: boolean,"p_version": number }; Returns: Json
@@ -1294,6 +1371,9 @@ isOneToOne: false
                            },
 "save_suspension_revision":
 { Args: { "p_base_revision_id": string,"p_changes": Json,"p_engine_hours"?: number,"p_idempotency_key"?: string,"p_note"?: string,"p_odometer_mi"?: number,"p_setup_id": string }; Returns: Json
+                           },
+"set_checklist_order":
+{ Args: { "p_category_ids": (string)[],"p_checklist_id": string,"p_item_ids": (string)[] }; Returns: undefined
                            },
 "suspension_trail_status":
 { Args: { "p_revision_ids": (string)[] }; Returns: {

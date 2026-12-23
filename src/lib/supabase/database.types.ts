@@ -334,14 +334,14 @@ isOneToOne: false
                   ]
                 },"maintenance_packages": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"name": string,"notes": string | null,"owner_id": string,"updated_at": string,"updated_by": string | null,"version": number
+                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"is_library": boolean,"name": string,"notes": string | null,"owner_id": string,"updated_at": string,"updated_by": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"name": string,"notes"?: string | null,"owner_id"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"is_library"?: boolean,"name": string,"notes"?: string | null,"owner_id"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"name"?: string,"notes"?: string | null,"owner_id"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"is_library"?: boolean,"name"?: string,"notes"?: string | null,"owner_id"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Relationships: [
                     
@@ -1256,6 +1256,11 @@ isOneToOne: false
 "copy_checklist":
 { Args: { "p_departs_on"?: string,"p_destination"?: string,"p_kind": string,"p_name"?: string,"p_new_id": string,"p_source_id": string }; Returns: string
                            },
+"copy_package_to_library":
+{ Args: { "p_package_id": string,"p_package_task_ids": (string)[] }; Returns: {
+              "unchanged": number,"updated": number
+            }[]
+                           },
 "create_sled":
 { Args: { "p_engine_hours"?: number,"p_garage_id"?: string,"p_make": string,"p_model": string,"p_model_year": number,"p_nickname"?: string,"p_odometer_mi": number,"p_read_on"?: string,"p_vin"?: string }; Returns: string
                            },
@@ -1303,6 +1308,12 @@ isOneToOne: false
 { Args: { "p_issue_id": string }; Returns: {
               "matches": Json,"needed_id": string,"on_hand": number,"quantity": number,"status": string
             }[]
+                           },
+"library_package_id":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"link_board_item_to_library":
+{ Args: { "p_plan_id": string }; Returns: boolean
                            },
 "package_link_status":
 { Args: { "p_sled_id": string }; Returns: {

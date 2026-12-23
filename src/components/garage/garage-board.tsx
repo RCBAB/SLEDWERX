@@ -18,6 +18,7 @@ import { SledOrders } from "@/components/parts/sled-orders";
 import { SuspensionSummary } from "@/components/suspension/suspension-summary";
 import { StatusBadge } from "@/components/sleds/status-badge";
 import { UpdateMetersButton } from "@/components/sleds/update-meters";
+import { Logo } from "@/components/ui/logo";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { STATUS_LABEL, STATUS_TONE, lastDoneLine, lastDoneShort, nextDueLine, nextDueShort, statusLine } from "@/lib/board/describe";
@@ -112,6 +113,7 @@ export function GarageBoard({ data, initialWall }: { data: GarageBoardData; init
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
+          {wall.active ? <Logo href={null} className="mb-3 h-10 sm:h-12" /> : null}
           <h1 className="font-display text-4xl font-extrabold uppercase italic tracking-tight sm:text-5xl">Garage Board</h1>
           {wall.active ? <WallClock updatedAt={wall.updatedAt} /> : null}
         </div>

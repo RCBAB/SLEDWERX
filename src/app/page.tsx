@@ -1,4 +1,5 @@
 import { ButtonLink } from "@/components/ui/button";
+import { BrandBadge, DomainMark } from "@/components/ui/logo";
 
 export default function Home() {
   return (
@@ -26,15 +27,10 @@ export default function Home() {
           Garage &amp; Maintenance
         </p>
 
-        <h1 className="mt-6 font-display text-7xl font-extrabold uppercase italic leading-none tracking-tight sm:text-8xl md:text-9xl">
-          Sled<span className="text-accent">Werx</span>
+        {/* The official badge already carries the name, racing stripes and slogan. */}
+        <h1 className="mt-6 w-full max-w-md sm:max-w-xl">
+          <BrandBadge />
         </h1>
-
-        <div aria-hidden className="mt-6 flex gap-2">
-          <span className="h-2 w-28 -skew-x-[30deg] bg-accent" />
-          <span className="h-2 w-12 -skew-x-[30deg] bg-accent-hot" />
-          <span className="h-2 w-6 -skew-x-[30deg] bg-foreground" />
-        </div>
 
         <p className="mt-8 font-display text-2xl font-semibold uppercase tracking-[0.2em] text-foreground/80 sm:text-3xl">
           Your Snowmobile Garage.
@@ -55,9 +51,10 @@ export default function Home() {
       </section>
 
       <footer className="relative border-t border-white/5 py-6">
-        <p className="mx-auto max-w-5xl px-6 font-mono text-xs uppercase tracking-[0.3em] text-muted sm:px-10">
-          Personal snowmobile maintenance logbook
-        </p>
+        <div className="mx-auto flex max-w-5xl flex-col gap-4 px-6 sm:flex-row sm:items-center sm:justify-between sm:px-10">
+          <p className="font-mono text-xs uppercase tracking-[0.3em] text-muted">Personal snowmobile maintenance logbook</p>
+          <DomainMark className="w-56 sm:w-64" />
+        </div>
       </footer>
     </main>
   );

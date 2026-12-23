@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 
+import Link from "next/link";
+
 import { GarageModeToggle } from "@/components/keyboard/garage-mode";
-import { Logo } from "@/components/ui/logo";
+import { BrandBadge } from "@/components/ui/logo";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
@@ -20,9 +22,9 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <GarageModeToggle className="absolute right-3 top-4 z-10" />
 
       <div className="relative w-full max-w-md">
-        <div className="mb-8 text-center">
-          <Logo className="text-4xl" />
-        </div>
+        <Link href="/" aria-label="SledWerx home" className="mx-auto mb-8 block w-64 sm:w-80">
+          <BrandBadge />
+        </Link>
         <div className="rounded-2xl border border-white/10 bg-surface/90 p-6 shadow-2xl shadow-black/40 backdrop-blur sm:p-8">
           {children}
         </div>

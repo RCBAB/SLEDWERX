@@ -1,8 +1,8 @@
 # Master Maintenance Templates: plan for approval (Item 7g, Migration 24)
 
-**Status (2026-12-23): plan approved (M1–M7). Built and tested locally;
-Migration 24 is written and awaiting review. Nothing is applied to
-production.** See §6 for what was built.
+**Status (2026-12-23): complete and live.** Plan approved (M1–M7);
+Migration 24 applied and verified in production; hands-on testing approved.
+See §6 for what was built.
 Item 7g in the [development plan](development-plan.md).
 
 **Goal:** configure each maintenance task once, in the Library, and set up a

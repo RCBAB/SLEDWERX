@@ -5,10 +5,12 @@ import {
   ArrowLeft,
   ArrowUp,
   Check,
+  CircleCheck,
   Copy,
   Eye,
   EyeOff,
   FolderPlus,
+  Flag,
   ListChecks,
   MoreHorizontal,
   Pencil,
@@ -31,6 +33,7 @@ import {
   deleteItem,
   renameCategory,
   resetChecklist,
+  setChecklistFinished,
   saveOrder,
   updateChecklist,
   updateItem,
@@ -43,6 +46,7 @@ import { Field, SelectField, TextareaField } from "@/components/ui/field";
 import {
   checklistTitle,
   clean,
+  formatFinished,
   LIMITS,
   moveCategory,
   moveItem,
@@ -65,6 +69,7 @@ type Dialog =
   | { kind: "category"; category: ChecklistCategory }
   | { kind: "deleteCategory"; category: ChecklistCategory }
   | { kind: "reset" }
+  | { kind: "finish" }
   | { kind: "remove" }
   | { kind: "saveTemplate" }
   | { kind: "duplicate" }
@@ -132,6 +137,16 @@ export function ChecklistScreen({ detail }: { detail: ChecklistDetail }) {
       itemIds: screenOrder(next.categories, next.items).map((i) => i.id),
     });
 
+  const finished = !isTemplate && Boolean(data.finishedAt);
+  const setFinished = (value: boolean) =>
+    change(
+      (d) => ({ ...d, finishedAt: value ? new Date().toISOString() : null }),
+      () => setChecklistFinished(data.id, value),
+    );
+  // Finishing with boxes still unticked asks first.
+  const finish = () => (progress.complete ? setFinished(true) : setDialog({ kind: "finish" }));
+  const remaining = progress.total - progress.done;
+
   const toggle = (item: ChecklistItem) =>
     change(
       (d) => ({ ...d, items: d.items.map((i) => (i.id === item.id ? { ...i, checked: !item.checked } : i)) }),
@@ -176,17 +191,44 @@ export function ChecklistScreen({ detail }: { detail: ChecklistDetail }) {
           </div>
         </div>
 
-        {!isTemplate ? <Progress done={progress.done} total={progress.total} large /> : null}
+        {!isTemplate ? <Progress done={progress.done} total={progress.total} large muted={finished} /> : null}
 
-        {!isTemplate && progress.complete ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4" data-testid="all-done">
-            <p className="text-lg font-semibold">All done. Have a great ride!</p>
+        {finished ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-white/5 p-4" data-testid="finished">
+            <p className="inline-flex items-center gap-2 text-lg font-semibold">
+              <CircleCheck aria-hidden className="size-6" />
+              {formatFinished(data.finishedAt!)}
+            </p>
             <div className="flex flex-wrap gap-2">
+              <Button type="button" size="lg" onClick={() => setFinished(false)}>
+                <RotateCcw aria-hidden className="size-5" />
+                Reopen
+              </Button>
               <Button type="button" variant="secondary" size="lg" onClick={() => setDialog({ kind: "reset" })}>
                 <RotateCcw aria-hidden className="size-5" />
                 Reset
               </Button>
-              <Button type="button" size="lg" onClick={() => setDialog({ kind: "remove" })}>
+              <Button type="button" variant="secondary" size="lg" onClick={() => setDialog({ kind: "remove" })}>
+                <Trash2 aria-hidden className="size-5" />
+                Remove checklist
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        {!isTemplate && !finished && progress.complete ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4" data-testid="all-done">
+            <p className="text-lg font-semibold">All done. Have a great ride!</p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="lg" onClick={finish}>
+                <Flag aria-hidden className="size-5" />
+                Finish checklist
+              </Button>
+              <Button type="button" variant="secondary" size="lg" onClick={() => setDialog({ kind: "reset" })}>
+                <RotateCcw aria-hidden className="size-5" />
+                Reset
+              </Button>
+              <Button type="button" variant="secondary" size="lg" onClick={() => setDialog({ kind: "remove" })}>
                 <Trash2 aria-hidden className="size-5" />
                 Remove checklist
               </Button>
@@ -390,7 +432,16 @@ export function ChecklistScreen({ detail }: { detail: ChecklistDetail }) {
             </>
           ) : (
             <>
-              <MenuButton icon={<RotateCcw aria-hidden className="size-6" />} onClick={() => setDialog({ kind: "reset" })} disabled={progress.done === 0}>
+              {finished ? (
+                <MenuButton icon={<RotateCcw aria-hidden className="size-6" />} onClick={() => { setDialog(null); setFinished(false); }}>
+                  Reopen checklist
+                </MenuButton>
+              ) : (
+                <MenuButton icon={<Flag aria-hidden className="size-6" />} onClick={() => { setDialog(null); finish(); }}>
+                  Finish checklist
+                </MenuButton>
+              )}
+              <MenuButton icon={<RotateCcw aria-hidden className="size-6" />} onClick={() => setDialog({ kind: "reset" })} disabled={progress.done === 0 && !finished}>
                 Reset all checkboxes
               </MenuButton>
               <MenuButton icon={<Save aria-hidden className="size-6" />} onClick={() => setDialog({ kind: "saveTemplate" })}>
@@ -499,12 +550,24 @@ export function ChecklistScreen({ detail }: { detail: ChecklistDetail }) {
       <ConfirmSheet
         open={dialog?.kind === "reset"}
         title="Reset all checkboxes?"
-        description="Every item is unticked. The items stay."
+        description={finished ? "Every item is unticked and the checklist is back in use. The items stay." : "Every item is unticked. The items stay."}
         yes="Reset"
         onClose={() => setDialog(null)}
         onYes={() => {
           setDialog(null);
-          change((d) => ({ ...d, items: d.items.map((i) => ({ ...i, checked: false })) }), () => resetChecklist(data.id));
+          change((d) => ({ ...d, finishedAt: null, items: d.items.map((i) => ({ ...i, checked: false })) }), () => resetChecklist(data.id));
+        }}
+      />
+
+      <ConfirmSheet
+        open={dialog?.kind === "finish"}
+        title="Finish with items unticked?"
+        description={`${remaining === 1 ? "1 item isn’t" : `${remaining} items aren’t`} ticked yet. You can reopen the checklist later.`}
+        yes="Finish anyway"
+        onClose={() => setDialog(null)}
+        onYes={() => {
+          setDialog(null);
+          setFinished(true);
         }}
       />
 

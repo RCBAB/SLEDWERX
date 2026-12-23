@@ -12,7 +12,7 @@ export async function listChecklists(): Promise<ChecklistSummary[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("checklists")
-    .select("id, kind, name, destination, departs_on, source_template_id, created_at, checklist_items(checked)")
+    .select("id, kind, name, destination, departs_on, source_template_id, finished_at, created_at, checklist_items(checked)")
     .order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
   const names = new Map(data.filter((c) => c.kind === "template").map((c) => [c.id, c.name]));
@@ -27,6 +27,7 @@ export async function listChecklists(): Promise<ChecklistSummary[]> {
     total: c.checklist_items.length,
     done: c.checklist_items.filter((i) => i.checked).length,
     createdAt: c.created_at,
+    finishedAt: c.finished_at,
   }));
 }
 
@@ -36,7 +37,7 @@ export async function getChecklist(id: string): Promise<ChecklistDetail | null> 
   const { data, error } = await supabase
     .from("checklists")
     .select(
-      "id, kind, name, destination, departs_on, hide_completed, source:source_template_id(name), " +
+      "id, kind, name, destination, departs_on, hide_completed, finished_at, source:source_template_id(name), " +
         "checklist_categories(id, name, position), checklist_items(id, label, notes, category_id, position, checked)",
     )
     .eq("id", id)
@@ -53,6 +54,7 @@ export async function getChecklist(id: string): Promise<ChecklistDetail | null> 
     destination: string | null;
     departs_on: string | null;
     hide_completed: boolean;
+    finished_at: string | null;
     source: { name: string | null } | null;
     checklist_categories: { id: string; name: string; position: number }[];
     checklist_items: { id: string; label: string; notes: string | null; category_id: string | null; position: number; checked: boolean }[];
@@ -64,6 +66,7 @@ export async function getChecklist(id: string): Promise<ChecklistDetail | null> 
     destination: row.destination,
     departsOn: row.departs_on,
     hideCompleted: row.hide_completed,
+    finishedAt: row.finished_at,
     sourceTemplateName: row.source?.name ?? null,
     categories: [...row.checklist_categories].sort((a, b) => a.position - b.position),
     items: row.checklist_items

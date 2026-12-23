@@ -1,8 +1,10 @@
-# Trip Checklist: implementation plan (Migration 22)
+# Trip Checklist: implementation plan (Migrations 22 and 23)
 
-**Status (2026-12-23): built; awaiting hands-on testing on the preview.** Decisions
-T1–T11 and Migration 22 were approved as recommended on 2026-12-23. Migration
-22 is applied to production by the owner in the SQL Editor. Item 7f in the [development plan](development-plan.md).
+**Status (2026-12-23): hands-on tested; Finish Checklist refinement (F1,
+Migration 23) awaiting approval.** Decisions T1–T11 and Migration 22 were
+approved as recommended on 2026-12-23. Migration 22 is applied to production
+(SQL Editor, 2026-12-23, with the same-owner template check). Migration 23 is
+written and tested locally, not applied. Item 7f in the [development plan](development-plan.md).
 
 Purpose: reusable packing and preparation checklists for trips, kept in sync
 between the phone, the garage screen and any other device, and completely
@@ -75,6 +77,24 @@ follow the checkbox, and the T11 limits.
 
 ---
 
+## 3a. Refinement F1: Finish Checklist (Migration 23, additive only)
+
+Requested after hands-on testing. Finishing is a third option next to Reset
+and Remove.
+
+- `checklists.finished_at` (nullable timestamp; null = in use) and a check
+  that templates are never finished. Stored, so it syncs across devices like
+  every other change. The existing owner-only policies and grants cover it.
+- Finish checklist: on the All done banner and in More. With unticked items
+  it asks first ("Finish with items unticked?").
+- The main screen marks finished checklists "Finished <date>", greys them
+  (still readable) and lists them below the ones in use.
+- Reopen returns a finished checklist to use, boxes unchanged. Reset unticks
+  everything and reopens it. Remove is unchanged.
+- Copies never carry finished status: templates are untouched, and a
+  checklist started from a template (or saved as one) starts unfinished.
+- No trip history or archive: a finished checklist is the same row.
+
 ## 4. Interface (after approval)
 
 - **Trip Checklist page** (`/garage/checklists`):
@@ -127,7 +147,9 @@ offline use, links to snowmobiles, maintenance or parts.
 | 1 | **Approved (2026-12-23):** plan (T1–T11 as recommended), Migration 22 and database tests |
 | 2 | After approval, you apply Migration 22 in the SQL Editor, as with Migrations 20 and 21. It only adds new tables, so nothing existing changes and the live app is unaffected until the interface ships |
 | 3 | **Built (2026-12-23):** interface on a Vercel preview for hands-on testing (needs Migration 22 applied first) |
-| 4 | Merge after your hands-on approval |
+| 4 | **Hands-on tested (2026-12-23).** Refinement F1 (Finish Checklist) requested |
+| 5 | F1 built with Migration 23 on the preview; you apply Migration 23 (preflight, transactional apply, verification) after approval |
+| 6 | Merge after your final approval |
 
 Project 2 (Master Maintenance Templates) starts after Trip Checklist is
 complete, with its own review and plan.

@@ -238,3 +238,100 @@ async function openNavItemFromMore(page: Page, label: string) {
   await sheet.getByRole("link", { name: label }).click();
   await expect(sheet).toBeHidden();
 }
+
+test("Trip Checklist: finish, reopen and reset a checklist; finished ones sort last and sync", async ({ page, browser }) => {
+  const email = uniqueEmail("trip-finish");
+  await signUp(page, email);
+  await page.goto("/garage/checklists");
+
+  // A blank trip first, then a newer one from a template (newest is listed first).
+  await page.getByRole("button", { name: "Start a checklist" }).click();
+  let start = page.getByRole("dialog", { name: "Start a checklist" });
+  await start.getByLabel("Trip name (optional)").fill("Trip B");
+  await start.getByRole("button", { name: "Start checklist" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Trip B" })).toBeVisible();
+
+  await page.goto("/garage/checklists");
+  await page.getByRole("button", { name: "New template" }).click();
+  await page.getByRole("dialog", { name: "New template" }).getByLabel("Template name").fill("Day ride");
+  await page.getByRole("button", { name: "Create template" }).click();
+  await expect(page).toHaveURL(/\/garage\/checklists\/[0-9a-f-]{36}$/);
+  const templateUrl = page.url();
+  await quickAdd(page, "Fuel");
+  await quickAdd(page, "Helmet");
+  await page.waitForTimeout(800);
+  await page.goto("/garage/checklists");
+  await page.getByRole("button", { name: "Start Day ride" }).click();
+  start = page.getByRole("dialog", { name: "Start a checklist" });
+  await start.getByLabel("Trip name (optional)").fill("Trip A");
+  await start.getByRole("button", { name: "Start checklist" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Trip A" })).toBeVisible();
+  const tripUrl = page.url();
+
+  // Finishing with an unticked item asks first.
+  await page.getByRole("checkbox", { name: "Fuel" }).click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("button", { name: "Finish checklist" }).click();
+  const confirm = page.getByRole("dialog", { name: "Finish with items unticked?" });
+  await expect(confirm).toContainText("1 item isn’t ticked yet.");
+  await confirm.getByRole("button", { name: "Finish anyway" }).click();
+  await expect(page.getByTestId("finished")).toContainText("Finished");
+  await page.waitForTimeout(800);
+
+  // The list: finished below the ones in use, greyed, marked Finished.
+  await page.goto("/garage/checklists");
+  const cards = page.getByTestId("active-checklist");
+  await expect(cards.locator(".card-title")).toHaveText(["Trip B", "Trip A"]);
+  await expect(cards.nth(1)).toHaveAttribute("data-finished", "yes");
+  await expect(cards.nth(1).getByTestId("finished-badge")).toContainText("Finished");
+  await expect(cards.nth(0).getByTestId("finished-badge")).toHaveCount(0);
+
+  // Another device sees it finished.
+  const other = await browser.newContext();
+  const phone = await other.newPage();
+  await phone.goto(`/login?next=${encodeURIComponent(new URL(tripUrl).pathname)}`);
+  await signIn(phone, email);
+  await expect(phone.getByTestId("finished")).toBeVisible();
+
+  // Reopen, here; the other device picks it up.
+  await page.goto(tripUrl);
+  await page.getByTestId("finished").getByRole("button", { name: "Reopen" }).click();
+  await expect(page.getByTestId("finished")).toHaveCount(0);
+  await page.waitForTimeout(800);
+  await phone.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(phone.getByTestId("finished")).toHaveCount(0, { timeout: 20_000 });
+  await other.close();
+
+  // All ticked: Finish needs no confirmation.
+  await page.getByRole("checkbox", { name: "Helmet" }).click();
+  await page.getByTestId("all-done").getByRole("button", { name: "Finish checklist" }).click();
+  await expect(page.getByTestId("finished")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Reset clears the boxes and brings it back into use.
+  await page.getByTestId("finished").getByRole("button", { name: "Reset" }).click();
+  const reset = page.getByRole("dialog", { name: "Reset all checkboxes?" });
+  await expect(reset).toContainText("back in use");
+  await reset.getByRole("button", { name: "Reset" }).click();
+  await expect(page.getByTestId("finished")).toHaveCount(0);
+  await expect(page.getByTestId("checklist-progress")).toContainText("0 of 2 done");
+  await reloadAndWait(page);
+  await expect(page.getByTestId("finished")).toHaveCount(0);
+  await expect(page.getByTestId("checklist-progress")).toContainText("0 of 2 done");
+
+  // The template is unchanged and never shows as finished.
+  await page.goto(templateUrl);
+  await expect(labels(page)).toHaveText(["Fuel", "Helmet"]);
+  await expect(page.getByTestId("finished")).toHaveCount(0);
+
+  // Remove still works on a finished checklist; the template stays.
+  await page.goto(tripUrl);
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("button", { name: "Finish checklist" }).click();
+  await page.getByRole("dialog", { name: "Finish with items unticked?" }).getByRole("button", { name: "Finish anyway" }).click();
+  await page.getByTestId("finished").getByRole("button", { name: "Remove checklist" }).click();
+  await page.getByRole("dialog", { name: "Remove this checklist?" }).getByRole("button", { name: "Remove" }).click();
+  await expect(page).toHaveURL(/\/garage\/checklists$/);
+  await expect(page.getByTestId("active-checklist").locator(".card-title")).toHaveText(["Trip B"]);
+  await expect(page.getByTestId("template").filter({ hasText: "Day ride" })).toContainText("2 items");
+});

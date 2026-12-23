@@ -78,14 +78,14 @@ isOneToOne: false
                   ]
                 },"checklists": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"departs_on": string | null,"destination": string | null,"hide_completed": boolean,"id": string,"kind": string,"name": string | null,"owner_id": string,"source_template_id": string | null,"updated_at": string,"updated_by": string | null,"version": number
+                    "created_at": string,"created_by": string | null,"departs_on": string | null,"destination": string | null,"finished_at": string | null,"hide_completed": boolean,"id": string,"kind": string,"name": string | null,"owner_id": string,"source_template_id": string | null,"updated_at": string,"updated_by": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"departs_on"?: string | null,"destination"?: string | null,"hide_completed"?: boolean,"id"?: string,"kind": string,"name"?: string | null,"owner_id"?: string,"source_template_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "created_at"?: string,"created_by"?: string | null,"departs_on"?: string | null,"destination"?: string | null,"finished_at"?: string | null,"hide_completed"?: boolean,"id"?: string,"kind": string,"name"?: string | null,"owner_id"?: string,"source_template_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"departs_on"?: string | null,"destination"?: string | null,"hide_completed"?: boolean,"id"?: string,"kind"?: string,"name"?: string | null,"owner_id"?: string,"source_template_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "created_at"?: string,"created_by"?: string | null,"departs_on"?: string | null,"destination"?: string | null,"finished_at"?: string | null,"hide_completed"?: boolean,"id"?: string,"kind"?: string,"name"?: string | null,"owner_id"?: string,"source_template_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {

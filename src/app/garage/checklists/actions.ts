@@ -129,11 +129,30 @@ export async function deleteChecklist(id: string): Promise<ChecklistResult> {
   return error ? failure(error) : { ok: true };
 }
 
-/** Unchecks every box (Reset all). */
+/** Finish an active checklist, or reopen a finished one (Migration 23). */
+export async function setChecklistFinished(id: string, finished: boolean): Promise<ChecklistResult> {
+  if (!uuid.safeParse(id).success || typeof finished !== "boolean") return invalid();
+  const supabase = await client();
+  if (!supabase) return invalid("Sign in again to continue.");
+  const { data, error } = await supabase
+    .from("checklists")
+    .update({ finished_at: finished ? new Date().toISOString() : null })
+    .eq("id", id)
+    .eq("kind", "active")
+    .select("id")
+    .maybeSingle();
+  if (error) return failure(error);
+  return data ? { ok: true } : invalid("This checklist no longer exists. Reload the page.");
+}
+
+/** Unchecks every box (Reset all). A finished checklist becomes active again. */
 export async function resetChecklist(id: string): Promise<ChecklistResult> {
   if (!uuid.safeParse(id).success) return invalid();
   const supabase = await client();
   if (!supabase) return invalid("Sign in again to continue.");
+  // Reopen first: if unticking then fails, the checklist is simply back in use.
+  const reopened = await supabase.from("checklists").update({ finished_at: null }).eq("id", id).not("finished_at", "is", null);
+  if (reopened.error) return failure(reopened.error);
   const { error } = await supabase.from("checklist_items").update({ checked: false }).eq("checklist_id", id).eq("checked", true);
   return error ? failure(error) : { ok: true };
 }

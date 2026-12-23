@@ -1,4 +1,4 @@
-// Trip Checklist (Migration 22): shapes and pure helpers shared by the
+// Trip Checklist (Migrations 22 and 23): shapes and pure helpers shared by the
 // server queries, the server actions and the checklist screens.
 
 export type ChecklistKind = "template" | "active";
@@ -14,6 +14,8 @@ export type ChecklistSummary = {
   total: number;
   done: number;
   createdAt: string;
+  /** When an active checklist was finished; null while it is in use. */
+  finishedAt: string | null;
 };
 
 export type ChecklistCategory = { id: string; name: string; position: number };
@@ -34,6 +36,7 @@ export type ChecklistDetail = {
   destination: string | null;
   departsOn: string | null;
   hideCompleted: boolean;
+  finishedAt: string | null;
   sourceTemplateName: string | null;
   categories: ChecklistCategory[];
   items: ChecklistItem[];
@@ -109,4 +112,16 @@ export function clean(text: string | null | undefined) {
 export function formatDeparture(date: string) {
   const [y, m, d] = date.split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+}
+
+/** Active checklists in use first, then finished ones; each group keeps its order (newest first). */
+export function activeFirst<T extends { finishedAt: string | null }>(checklists: T[]): T[] {
+  return [...checklists.filter((c) => !c.finishedAt), ...checklists.filter((c) => c.finishedAt)];
+}
+
+/** "Finished Dec 28" (with the year when it isn't this year). */
+export function formatFinished(iso: string, now = new Date()) {
+  const d = new Date(iso);
+  const sameYear = d.getFullYear() === now.getFullYear();
+  return `Finished ${d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) })}`;
 }

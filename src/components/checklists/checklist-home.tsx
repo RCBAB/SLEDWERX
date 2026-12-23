@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Copy, MapPin, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, CircleCheck, Copy, MapPin, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLayoutEffect, useState, useTransition } from "react";
@@ -10,7 +10,7 @@ import { Sheet } from "@/components/board/sheet";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { Field } from "@/components/ui/field";
-import { checklistTitle, formatDeparture, LIMITS, type ChecklistSummary } from "@/lib/checklists/types";
+import { activeFirst, checklistTitle, formatDeparture, formatFinished, LIMITS, type ChecklistSummary } from "@/lib/checklists/types";
 import { randomUuid } from "@/lib/uuid";
 
 import { ConfirmSheet, Message, Progress, TripFields, useAutoRefresh, type TripValues } from "./shared";
@@ -32,7 +32,7 @@ export function ChecklistHome({ checklists }: { checklists: ChecklistSummary[] }
   useLayoutEffect(() => () => setDialog(null), []);
   useAutoRefresh();
 
-  const active = checklists.filter((c) => c.kind === "active");
+  const active = activeFirst(checklists.filter((c) => c.kind === "active"));
   const templates = checklists.filter((c) => c.kind === "template").sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
 
   const duplicate = (t: ChecklistSummary) =>
@@ -70,15 +70,25 @@ export function ChecklistHome({ checklists }: { checklists: ChecklistSummary[] }
               <li key={c.id}>
                 <Link
                   href={`/garage/checklists/${c.id}`}
-                  className="block h-full space-y-3 rounded-2xl border border-white/10 bg-surface/70 p-4 transition-colors hover:border-white/25 focus-visible:outline-2 focus-visible:outline-accent"
+                  className={cn(
+                    "block h-full space-y-3 rounded-2xl border p-4 transition-colors hover:border-white/25 focus-visible:outline-2 focus-visible:outline-accent",
+                    c.finishedAt ? "border-white/5 bg-white/[0.03] text-foreground/75" : "border-white/10 bg-surface/70",
+                  )}
                   data-testid="active-checklist"
+                  data-finished={c.finishedAt ? "yes" : "no"}
                 >
                   <div className="space-y-1">
+                    {c.finishedAt ? (
+                      <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-sm font-semibold text-foreground/85" data-testid="finished-badge">
+                        <CircleCheck aria-hidden className="size-4" />
+                        {formatFinished(c.finishedAt)}
+                      </p>
+                    ) : null}
                     <p className="card-title">{checklistTitle(c)}</p>
                     <TripLine checklist={c} />
                     {c.sourceTemplateName ? <p className="card-detail text-muted">From “{c.sourceTemplateName}”</p> : null}
                   </div>
-                  <Progress done={c.done} total={c.total} />
+                  <Progress done={c.done} total={c.total} muted={Boolean(c.finishedAt)} />
                 </Link>
               </li>
             ))}

@@ -104,7 +104,7 @@ export function TripFields({ values, onChange }: { values: TripValues; onChange:
 }
 
 /** "12 of 30" with a bar; green once everything is ticked. */
-export function Progress({ done, total, large }: { done: number; total: number; large?: boolean }) {
+export function Progress({ done, total, large, muted }: { done: number; total: number; large?: boolean; muted?: boolean }) {
   const percent = total ? Math.round((done / total) * 100) : 0;
   const complete = total > 0 && done === total;
   return (
@@ -120,7 +120,7 @@ export function Progress({ done, total, large }: { done: number; total: number; 
         aria-valuenow={done}
         className={cn("overflow-hidden rounded-full bg-white/10", large ? "h-3" : "h-2")}
       >
-        <div className={cn("h-full rounded-full", complete ? "bg-emerald-500" : "bg-accent")} style={{ width: `${percent}%` }} />
+        <div className={cn("h-full rounded-full", muted ? "bg-white/35" : complete ? "bg-emerald-500" : "bg-accent")} style={{ width: `${percent}%` }} />
       </div>
     </div>
   );

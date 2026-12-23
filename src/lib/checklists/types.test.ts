@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checklistTitle, clean, formatDeparture, moveCategory, moveItem, progressOf, screenOrder, sectionsOf, type ChecklistItem } from "./types";
+import { activeFirst, checklistTitle, clean, formatDeparture, formatFinished, moveCategory, moveItem, progressOf, screenOrder, sectionsOf, type ChecklistItem } from "./types";
 
 const cats = [
   { id: "tools", name: "Tools", position: 1 },
@@ -60,5 +60,23 @@ describe("text", () => {
   });
   it("formats the departure as a calendar date", () => {
     expect(formatDeparture("2027-01-15")).toBe("Fri, Jan 15, 2027");
+  });
+});
+
+describe("finished checklists", () => {
+  it("lists checklists in use first, then finished ones, each in their order", () => {
+    const list = [
+      { id: "a", finishedAt: "2026-12-20T10:00:00Z" },
+      { id: "b", finishedAt: null },
+      { id: "c", finishedAt: "2026-12-21T10:00:00Z" },
+      { id: "d", finishedAt: null },
+    ];
+    expect(activeFirst(list).map((c) => c.id)).toEqual(["b", "d", "a", "c"]);
+  });
+
+  it("says when a checklist was finished, with the year only when it differs", () => {
+    const now = new Date("2026-12-28T12:00:00");
+    expect(formatFinished("2026-12-27T15:00:00", now)).toBe("Finished Dec 27");
+    expect(formatFinished("2025-02-03T15:00:00", now)).toBe("Finished Feb 3, 2025");
   });
 });

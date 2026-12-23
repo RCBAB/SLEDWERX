@@ -87,6 +87,8 @@ user_data() {
 
 check '! ls supabase/migrations | grep -qi rollback' "no rollback script is inside supabase/migrations/"
 check '[[ "$(has_m24)" == "1" ]]' "Migration 24 is applied before the test"
+# Start from an empty throwaway database (earlier CI steps leave their own users behind).
+query "delete from auth.users;" > /dev/null
 BEFORE="$(fingerprint)"
 
 # --- Library tasks with a default, a user package, a board item linked to the Library

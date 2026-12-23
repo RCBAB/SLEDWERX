@@ -18,9 +18,50 @@ below call for it, and preferably after talking it through.
 
 ## Order matters
 
-Roll back the newest migration first: Migration 21, then 20, then 19, then 18, then 17, then 16, then 15, then 14, then 13, then 12, then 11, then 10, then 9, then 8, then 7, then 6, then 5, then 4, then 3, then 2, then 1. Each
+Roll back the newest migration first: Migration 23, then 22, then 21, then 20, then 19, then 18, then 17, then 16, then 15, then 14, then 13, then 12, then 11, then 10, then 9, then 8, then 7, then 6, then 5, then 4, then 3, then 2, then 1. Each
 older rollback fails safely (changing nothing) while a newer migration that
 depends on it is still applied.
+
+---
+
+## `20261228090000_rollback.sql` (Migration 23)
+
+Undoes `supabase/migrations/20261228090000_checklist_finished.sql` (Finish
+Checklist): removes the `checklists.finished_at` column and its
+`checklists_template_not_finished` constraint. Every checklist, template and
+item is kept; finished checklists simply become active again.
+
+It refuses while any checklist is finished, because that status would be
+lost, unless that is confirmed too:
+
+```sql
+set sledwerx.confirm_rollback = '20261228090000';
+set sledwerx.rollback_discard_finished = 'yes';  -- only if checklists are finished
+-- then run the whole file in the same session.
+```
+
+Tested by `scripts/test-migration-23-rollback.sh` (CI, local stack only).
+
+---
+
+## `20261223090000_rollback.sql` (Migration 22)
+
+Undoes `supabase/migrations/20261223090000_trip_checklists.sql` (Trip
+Checklist): removes the `checklists`, `checklist_categories` and
+`checklist_items` tables with their triggers and policies, and the
+`copy_checklist`, `set_checklist_order` and delete functions. Nothing else
+depends on them.
+
+It refuses while any checklist or template exists, because they would be
+lost, unless that is confirmed too:
+
+```sql
+set sledwerx.confirm_rollback = '20261223090000';
+set sledwerx.rollback_discard_checklists = 'yes';  -- only if checklists exist
+-- then run the whole file in the same session.
+```
+
+Tested by `scripts/test-migration-22-rollback.sh` (CI, local stack only).
 
 ---
 

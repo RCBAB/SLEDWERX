@@ -87,3 +87,20 @@ export async function shareSled(ownerEmail: string, sledId: string, recipientEma
   const { error: acceptError } = await recipient.rpc("accept_sled_invitation", { p_token: invitation![0].token });
   expect(acceptError).toBeNull();
 }
+
+/**
+ * Follows a main navigation item. On phones, Tasks & packages and Parts Fiche
+ * are under More in the bottom bar; elsewhere every item is in the sidebar.
+ */
+export async function openNavItem(page: Page, label: string) {
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const link = nav.getByRole("link", { name: label, exact: true }).filter({ visible: true });
+  if (await link.count()) return link.first().click();
+  await nav.getByRole("button", { name: "More" }).filter({ visible: true }).click();
+  await page.getByRole("dialog", { name: "More" }).getByRole("link", { name: label, exact: true }).click();
+}
+
+/** The visible main navigation entry marked as the current page (on phones, More for its items). */
+export function currentNavEntry(page: Page) {
+  return page.getByRole("navigation", { name: "Main" }).locator("[aria-current=page]").filter({ visible: true });
+}

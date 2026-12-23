@@ -26,11 +26,16 @@ designed and its open decisions settled before any implementation starts.
 | 7c | [Parts Inventory](parts-inventory-plan.md) | **Complete (2026-12-09).** Stage 1 (2026-12-08): Migrations 20 and 21 applied to production; hands-on testing approved and merged. Stage 2 (2026-12-09): Maintenance Board / Garage Board completion inventory (Mark Done, Replaced, Complete Package), issue Parts Needed with availability, shortages and optional deductions, CSV import with condition grouping (no database change); hands-on testing approved and merged |
 | 7d | [Parts Fiche, Version 1](parts-fiche-plan.md) | **Complete (2026-12-09).** External manufacturer catalog links (Arctic Cat, Polaris) from the main navigation and from each snowmobile, with year, model and VIN to copy; hands-on testing approved and merged. No paid data, no database change. Native OEM integration is a deferred future enhancement (research kept in the plan) |
 | 7e | [Free Draw (Garage Mode)](free-draw-plan.md) | **Complete (2026-12-10).** A drawing board for kids in Garage Mode: pencil, marker, highlighter, eraser, fill, shapes, stamps, undo/redo, backgrounds, one-touch Save, an on-device gallery, PNG download. Drawings are stored only in this browser (IndexedDB); no database change, no cloud storage, no dependencies. Hands-on testing approved and merged |
+| 7f | [Trip Checklist](trip-checklist-plan.md) | **Complete (2026-12-23).** Reusable templates and active trip checklists in a new Trip Checklist section, synced across devices, independent of snowmobiles, maintenance and parts, with Finish Checklist (finish, reopen, finished cards sorted last). Migrations 22 and 23 applied and verified in production; hands-on testing approved and merged |
+| 7g | Master Maintenance Templates | **Next (2026-12-23): review and plan for approval.** Library tasks with full board settings, duplicate task detection, package inheritance, synchronizing Library defaults to packages and boards, and Add All Tasks to Board. Starts after Trip Checklist, with its own review and plan |
 
-Production context (as of 2026-12-09):
+Production context (as of 2026-12-23):
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
-  Production only). Migrations 1–21 are applied (20: Parts Inventory;
-  21: part conditions, shopping list snowmobiles and installed dates).
+  Production only). Migrations 1–23 are applied (20: Parts Inventory;
+  21: part conditions, shopping list snowmobiles and installed dates;
+  22: Trip Checklist; 23: Finish Checklist. 22 and 23 were applied in the
+  SQL Editor on 2026-12-23 with a read-only preflight, a transactional
+  apply and a read-only verification).
 - Parts Inventory is complete and live: inventory, conditions, locations,
   stock actions, shopping list, parts on order, Log Service integration,
   inventory in the Maintenance Board / Garage Board completion windows,
@@ -49,6 +54,9 @@ actual use. Item 7 (sharing) is on hold.
   [the plan](parts-inventory-plan.md)). Parts Fiche Version 1 (external
   catalog links, item 7d) is complete and live; native OEM integration is
   deferred.
+- Trip Checklist (item 7f): complete and live (2026-12-23), with Finish
+  Checklist. Master Maintenance Templates (item 7g) is next: review and plan
+  for approval before implementation.
 - Free Draw (item 7e): complete and live (2026-12-10). Quick Part Number
   Lookup and Barcode/QR Scanning (research on branch
   `claude/lookup-scan-research-1796849735`) are paused until their

@@ -7,6 +7,7 @@ import { BackLink } from "@/components/sleds/back-link";
 import { FormSkeleton } from "@/components/sleds/skeletons";
 import { requireUser } from "@/lib/auth/session";
 import { getPackage, ownedSleds } from "@/lib/packages/queries";
+import { isConfigured } from "@/lib/packages/settings";
 
 export const metadata: Metadata = { title: "Apply package" };
 
@@ -30,15 +31,19 @@ async function Content({ params, searchParams }: Pick<PageProps<"/garage/library
   if (!pkg) notFound();
   const fromSled = list(query.sled).filter((id) => sleds.some((s) => s.id === id));
   const tasks = list(query.tasks).filter((id) => pkg.tasks.some((t) => t.id === id));
+  // Task defaults (Migration 24): tasks with defaults start selected; Select
+  // all adds the rest.
+  const configured = pkg.isLibrary ? pkg.tasks.filter((t) => isConfigured(t.settings)).map((t) => t.id) : [];
+  const initial = tasks.length ? tasks : configured.length && configured.length < pkg.tasks.length ? configured : null;
   const returnTo = fromSled.length === 1 && query.from === "board" ? `/garage/${fromSled[0]}` : `/garage/library/packages/${pkg.id}`;
   return (
     <>
-      <BackLink href={returnTo}>{query.from === "board" ? "Maintenance board" : pkg.name}</BackLink>
-      <h1 className="mt-3 font-display text-3xl font-extrabold uppercase italic tracking-tight sm:text-4xl">Apply {pkg.name}</h1>
+      <BackLink href={returnTo}>{query.from === "board" ? "Maintenance board" : pkg.isLibrary ? "Task defaults" : pkg.name}</BackLink>
+      <h1 className="mt-3 font-display text-3xl font-extrabold uppercase italic tracking-tight sm:text-4xl">{pkg.isLibrary ? "Add tasks to snowmobiles" : `Apply ${pkg.name}`}</h1>
       {pkg.tasks.length ? (
-        <ApplyFlow pkg={pkg} sleds={sleds} initialSleds={fromSled} initialTasks={tasks.length ? tasks : null} returnTo={returnTo} />
+        <ApplyFlow pkg={pkg} sleds={sleds} initialSleds={fromSled} initialTasks={initial} returnTo={returnTo} />
       ) : (
-        <p className="mt-4 text-muted">This package has no tasks yet.</p>
+        <p className="mt-4 text-muted">{pkg.isLibrary ? "Your library has no tasks yet." : "This package has no tasks yet."}</p>
       )}
     </>
   );

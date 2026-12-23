@@ -19,7 +19,7 @@ export type PackageTask = {
   settings: TemplateSettings;
   settingsUpdatedAt: string | null;
 };
-export type PackageDetail = { id: string; name: string; version: number; tasks: PackageTask[] };
+export type PackageDetail = { id: string; name: string; version: number; isLibrary: boolean; tasks: PackageTask[] };
 export type OwnedSled = { id: string; name: string; odometer: number | null; engineHours: number | null };
 
 /** One package with its tasks (in order) and their template settings. */
@@ -27,7 +27,7 @@ export async function getPackage(userId: string, packageId: string): Promise<Pac
   const supabase = await createClient();
   const { data: pkg } = await supabase
     .from("maintenance_packages")
-    .select("id, name, version")
+    .select("id, name, version, is_library")
     .eq("id", packageId)
     .eq("owner_id", userId)
     .is("deleted_at", null)
@@ -52,9 +52,8 @@ export async function getPackage(userId: string, packageId: string): Promise<Pac
     version: number;
     settings_updated_at: string | null;
   })[];
-  return {
-    ...pkg,
-    tasks: rows
+  const { is_library: isLibrary, ...rest } = pkg;
+  const list: PackageTask[] = rows
       .filter((i) => taskName.has(i.task_id))
       .map((i) => ({
         id: i.id,
@@ -64,8 +63,84 @@ export async function getPackage(userId: string, packageId: string): Promise<Pac
         version: i.version,
         settings: toTemplate(i),
         settingsUpdatedAt: i.settings_updated_at,
-      })),
-  };
+      }));
+  // The Library (Migration 24) lists its tasks by name.
+  if (isLibrary) list.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  return { ...rest, isLibrary, tasks: list };
+}
+
+// ---------------------------------------------------------------------------
+// The built-in Library package (Migration 24): every library task with its
+// default settings.
+// ---------------------------------------------------------------------------
+
+/** The owner's Library package id, created on first use. Null before Migration 24. */
+export async function libraryPackageId(userId: string): Promise<string | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("maintenance_packages")
+    .select("id")
+    .eq("owner_id", userId)
+    .eq("is_library", true)
+    .maybeSingle();
+  if (data) return data.id;
+  if (error) return null;
+  const created = await supabase.rpc("library_package_id");
+  return created.error ? null : (created.data ?? null);
+}
+
+export type LibraryDefault = { itemId: string; version: number; settings: TemplateSettings };
+
+/** Each library task's defaults, by task id. Empty before Migration 24. */
+export async function libraryDefaults(userId: string): Promise<Map<string, LibraryDefault>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("maintenance_package_tasks")
+    .select(`id, task_id, version, ${TEMPLATE_KEYS.join(", ")}, maintenance_packages!inner(is_library)`)
+    .eq("owner_id", userId)
+    .eq("maintenance_packages.is_library", true)
+    .is("deleted_at", null);
+  if (error || !data) return new Map();
+  const rows = data as unknown as (Record<string, unknown> & { id: string; task_id: string; version: number })[];
+  return new Map(rows.map((r) => [r.task_id, { itemId: r.id, version: r.version, settings: toTemplate(r) }]));
+}
+
+export type PackageWithSettings = {
+  id: string;
+  name: string;
+  items: { id: string; taskId: string; name: string; settings: TemplateSettings }[];
+};
+
+/** The owner's own packages (not the Library) with every item's settings. */
+export async function packagesWithSettings(userId: string): Promise<PackageWithSettings[]> {
+  const supabase = await createClient();
+  const [packages, items, tasks] = await Promise.all([
+    supabase
+      .from("maintenance_packages")
+      .select("id, name")
+      .eq("owner_id", userId)
+      .eq("is_library", false)
+      .is("deleted_at", null)
+      .order("name"),
+    supabase
+      .from("maintenance_package_tasks")
+      .select(`id, package_id, task_id, position, created_at, ${TEMPLATE_KEYS.join(", ")}`)
+      .eq("owner_id", userId)
+      .is("deleted_at", null)
+      .order("position")
+      .order("created_at"),
+    supabase.from("maintenance_tasks").select("id, name").eq("owner_id", userId).is("deleted_at", null),
+  ]);
+  if (packages.error || items.error || tasks.error) return [];
+  const taskName = new Map((tasks.data ?? []).map((t) => [t.id, t.name]));
+  const rows = (items.data ?? []) as unknown as (Record<string, unknown> & { id: string; package_id: string; task_id: string })[];
+  return (packages.data ?? []).map((p) => ({
+    id: p.id,
+    name: p.name,
+    items: rows
+      .filter((i) => i.package_id === p.id && taskName.has(i.task_id))
+      .map((i) => ({ id: i.id, taskId: i.task_id, name: taskName.get(i.task_id)!, settings: toTemplate(i) })),
+  }));
 }
 
 /** The user's own snowmobiles (packages apply only to those), with current meters. */
@@ -119,6 +194,8 @@ export type PackageLink = {
   customized: boolean;
   outOfDate: boolean | null;
   status: "in_package" | "not_in_package" | "package_removed" | null;
+  /** Linked to the owner's Library (Migration 24) rather than a package. */
+  isLibrary: boolean;
 };
 
 /** Each board item's package source and sync state (task details). Empty before Migration 19. */
@@ -126,6 +203,12 @@ export async function packageLinks(sledId: string): Promise<Record<string, Packa
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("package_link_status", { p_sled_id: sledId });
   if (error || !data) return {};
+  const ids = [...new Set(data.map((r) => r.package_id).filter((id): id is string => Boolean(id)))];
+  const libraries = new Set<string>();
+  if (ids.length) {
+    const { data: kinds } = await supabase.from("maintenance_packages").select("id, is_library").in("id", ids);
+    for (const k of kinds ?? []) if (k.is_library) libraries.add(k.id);
+  }
   return Object.fromEntries(
     data.map((r) => [
       r.plan_id,
@@ -137,6 +220,7 @@ export async function packageLinks(sledId: string): Promise<Record<string, Packa
         customized: Boolean(r.customized),
         outOfDate: r.out_of_date,
         status: (r.link_status as PackageLink["status"]) ?? null,
+        isLibrary: Boolean(r.package_id && libraries.has(r.package_id)),
       },
     ]),
   );

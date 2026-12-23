@@ -96,6 +96,11 @@ export function sameTemplate(a: TemplateSettings, b: TemplateSettings): boolean 
   return TEMPLATE_KEYS.every((k) => a[k] === b[k]);
 }
 
+/** Settings that differ from a new task's (Migration 24: a task "has defaults"). */
+export function isConfigured(s: TemplateSettings): boolean {
+  return !sameTemplate(s, EMPTY_TEMPLATE);
+}
+
 export function isScheduled(s: TemplateSettings): boolean {
   return templateSummary(s) !== "Not scheduled";
 }

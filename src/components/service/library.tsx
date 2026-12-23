@@ -2,7 +2,7 @@
 
 import { ArrowDown, ArrowUp, Check, Pencil, Plus, Settings2, Trash2, X } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 
 import {
   addPackageTask,
@@ -16,6 +16,7 @@ import {
 } from "@/app/garage/library/actions";
 import { Button } from "@/components/ui/button";
 import { Field, SelectField } from "@/components/ui/field";
+import { hasSimilar, SimilarHint, type ExistingTask } from "@/components/library/similar-hint";
 import type { LibraryTask, MaintenancePackage } from "@/lib/service/queries";
 
 type Action = (prev: LibraryActionState, formData: FormData) => Promise<LibraryActionState>;
@@ -29,29 +30,52 @@ export function AddNameForm({
   button,
   sledId,
   placeholder,
+  existing,
 }: {
   action: Action;
   label: string;
   button: string;
   sledId?: string;
   placeholder?: string;
+  /** Existing tasks: ones that look the same are suggested before saving (Item 7g). */
+  existing?: ExistingTask[];
 }) {
   const [state, formAction, pending] = useActionState(action, {});
+  const [name, setName] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const similar = existing ? hasSimilar(name, existing) : false;
   return (
-    <form action={formAction} className="flex items-start gap-2" key={state.savedAt ?? "form"} noValidate>
-      {sledId ? <input type="hidden" name="sledId" value={sledId} /> : null}
-      <Field
-        label={label}
-        name="name"
-        maxLength={120}
-        placeholder={placeholder}
-        error={state.fieldErrors?.name?.[0] ?? state.error}
-        className="min-w-0 flex-1"
-      />
-      <Button type="submit" variant="secondary" className="mt-7 h-12 shrink-0" disabled={pending}>
-        <Plus aria-hidden className="size-4" />
-        {button}
-      </Button>
+    <form action={formAction} className="space-y-2" key={state.savedAt ?? "form"} noValidate>
+      <div className="flex items-start gap-2">
+        {sledId ? <input type="hidden" name="sledId" value={sledId} /> : null}
+        <Field
+          label={label}
+          name="name"
+          maxLength={120}
+          placeholder={placeholder}
+          error={state.fieldErrors?.name?.[0] ?? state.error}
+          className="min-w-0 flex-1"
+          onChange={existing ? (e) => setName(e.target.value) : undefined}
+          ref={input}
+          autoComplete="off"
+        />
+        <Button type="submit" variant="secondary" className="mt-7 h-12 shrink-0" disabled={pending}>
+          <Plus aria-hidden className="size-4" />
+          {similar ? "Create anyway" : button}
+        </Button>
+      </div>
+      {existing ? (
+        <SimilarHint
+          name={name}
+          existing={existing}
+          useLabel="Keep the existing task"
+          onUse={() => {
+            // The existing task is already available on this snowmobile: nothing to add.
+            setName("");
+            if (input.current) input.current.value = "";
+          }}
+        />
+      ) : null}
     </form>
   );
 }

@@ -178,7 +178,7 @@ export function SyncFlow({
           {candidates.length ? (
             <CheckList testId="sync-sleds" items={candidates.map((s) => ({ id: s.id, label: s.name, detail: meterText(s) }))} selected={sledIds} onChange={setSledIds} />
           ) : (
-            <p className="text-muted">This package hasn&apos;t been applied to a snowmobile yet.</p>
+            <p className="text-muted">{pkg.isLibrary ? "No snowmobile has tasks added from your task defaults yet." : "This package hasn't been applied to a snowmobile yet."}</p>
           )}
         </section>
       ) : null}
@@ -198,7 +198,7 @@ export function SyncFlow({
             ) : null}
           </div>
 
-          {bySled.length === 0 ? <p className="text-muted">Nothing from this package is on these snowmobiles.</p> : null}
+          {bySled.length === 0 ? <p className="text-muted">{pkg.isLibrary ? "Nothing from your task defaults is on these snowmobiles." : "Nothing from this package is on these snowmobiles."}</p> : null}
 
           {bySled.map(({ id, linked: items, additions: adds }) => {
             const sled = sledById.get(id);
@@ -237,14 +237,14 @@ export function SyncFlow({
                   ) : null}
                   {removed.length ? (
                     <div className="rounded-xl border border-white/10 p-3 text-sm" data-testid="not-in-package">
-                      <p className="font-semibold">No longer in the package</p>
+                      <p className="font-semibold">{pkg.isLibrary ? "No longer in your library" : "No longer in the package"}</p>
                       <p className="text-muted">{removed.map((r) => r.taskName).join(", ")}</p>
                       <p className="mt-1 text-muted">Left on the board. Remove them from the board individually if you don&apos;t need them.</p>
                     </div>
                   ) : null}
                   {adds.length ? (
                     <div>
-                      <h3 className="mt-2 font-semibold">In the package, not on this board</h3>
+                      <h3 className="mt-2 font-semibold">{pkg.isLibrary ? "In your library, not on this board" : "In the package, not on this board"}</h3>
                       <ul className="divide-y divide-white/10">
                         {adds.map((r) => {
                           const key = taskKey(r.sledId, r.packageTaskId);

@@ -25,7 +25,7 @@ import { requireUser } from "@/lib/auth/session";
 import type { RangeReading } from "@/lib/service/meter-range";
 import { getBoard } from "@/lib/board/queries";
 import { issuesResolvedByEntry, listSledIssues } from "@/lib/issues/queries";
-import { packageLinks } from "@/lib/packages/queries";
+import { libraryDefaults, libraryPackageId, packageLinks } from "@/lib/packages/queries";
 import { listDeletedServiceRecords, listSledOrders, serviceInventoryStatus } from "@/lib/parts/queries";
 import type { SledOrder } from "@/lib/parts/types";
 import { hasCriticalIssue } from "@/lib/issues/types";
@@ -98,11 +98,15 @@ async function SledDashboard({ params, searchParams }: Pick<PageProps<"/garage/[
     getActiveSuspensions([sled.id]),
   ]);
   const canRestoreServices = sled.role === "owner" || sled.role === "editor";
-  const [links, deletedServices, orders] = await Promise.all([
+  const isOwner = sled.role === "owner";
+  const [links, deletedServices, orders, defaults, libraryId] = await Promise.all([
     packageLinks(sled.id),
     canRestoreServices ? listDeletedServiceRecords(sled.id) : Promise.resolve([]),
     // The owner's shopping list only (informational; never affects readiness).
     sled.role === "owner" ? listSledOrders([sled.id]) : Promise.resolve(new Map<string, SledOrder[]>()),
+    // The owner's task defaults (Migration 24) fill in Add to board.
+    isOwner ? libraryDefaults(user.id) : Promise.resolve(new Map()),
+    isOwner ? libraryPackageId(user.id) : Promise.resolve(null),
   ]);
   // Stock history is the owner's only; others see no inventory status.
   const inventoryStatus =
@@ -198,6 +202,8 @@ async function SledDashboard({ params, searchParams }: Pick<PageProps<"/garage/[
         isOwner={sled.role === "owner"}
         inventory={sled.role === "owner"}
         packageLinks={links}
+        taskDefaults={Object.fromEntries([...defaults].map(([taskId, d]) => [taskId, d.settings]))}
+        libraryPackageId={libraryId}
       />
 
       <section className="mt-10 scroll-mt-24" id="issues" aria-labelledby="issues-heading">

@@ -242,7 +242,14 @@ export async function listLibraryTasks(userId: string): Promise<LibraryTask[]> {
 export async function listPackages(userId: string): Promise<MaintenancePackage[]> {
   const supabase = await createClient();
   const [packages, items, tasks] = await Promise.all([
-    supabase.from("maintenance_packages").select("id, name, version").eq("owner_id", userId).is("deleted_at", null).order("name"),
+    // The built-in Library (Migration 24) is not a package you complete.
+    supabase
+      .from("maintenance_packages")
+      .select("id, name, version")
+      .eq("owner_id", userId)
+      .eq("is_library", false)
+      .is("deleted_at", null)
+      .order("name"),
     supabase
       .from("maintenance_package_tasks")
       .select("id, package_id, task_id, position, version, created_at")

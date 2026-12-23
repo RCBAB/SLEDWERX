@@ -44,7 +44,7 @@ export function CheckList({
           Select all
         </Button>
         <Button type="button" variant="secondary" onClick={() => onChange([])}>
-          Select none
+          Deselect all
         </Button>
         <span className="self-center text-sm text-muted">
           {selected.length} of {items.length} selected

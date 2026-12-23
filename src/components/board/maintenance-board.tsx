@@ -6,7 +6,7 @@ import { useActionState, useLayoutEffect, useState } from "react";
 
 import { addToBoard, removeFromBoard, saveSchedule, type BoardActionState } from "@/app/garage/board-actions";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { Field, SelectField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -14,7 +14,10 @@ import { STATUS_LABEL, STATUS_TONE, lastDoneLine, scheduleSummary, statusLine } 
 import { checksDue, itemState, itemTone, quickCheckItems, tracksInspection, type CheckItem } from "@/lib/board/tracking";
 import type { BoardRow } from "@/lib/board/types";
 import type { PackageLink } from "@/lib/packages/queries";
+import { isConfigured, rowFromTemplate, templateSummary, type TemplateSettings } from "@/lib/packages/settings";
 import { useTimeZone } from "@/lib/sleds/use-local-today";
+
+import { hasSimilar, SimilarHint } from "@/components/library/similar-hint";
 
 import { CheckForm } from "./check-form";
 import { PackageLinkPanel } from "./package-link";
@@ -32,6 +35,10 @@ type Props = CompletionContext & {
   isOwner?: boolean;
   /** Each board item's package source and sync state, by plan id. */
   packageLinks?: Record<string, PackageLink>;
+  /** Owner: their library tasks' defaults, by task id (Migration 24), used to fill in Add to board. */
+  taskDefaults?: Record<string, TemplateSettings>;
+  /** Owner: their task defaults (built-in Library package), to add many tasks in one step. */
+  libraryPackageId?: string | null;
 };
 
 type OpenSheet =
@@ -44,7 +51,8 @@ type OpenSheet =
   | null;
 
 export function MaintenanceBoard(props: Props) {
-  const { rows, canManage, canComplete, packages, isOwner, packageLinks = {} } = props;
+  const { rows, canManage, canComplete, packages, isOwner, packageLinks = {}, libraryPackageId = null } = props;
+  const libraryApply = isOwner && libraryPackageId ? `/garage/library/packages/${libraryPackageId}/apply?sled=${props.sledId}&from=board` : null;
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const [session, setSession] = useState(0);
   const [selecting, setSelecting] = useState(false);
@@ -95,10 +103,10 @@ export function MaintenanceBoard(props: Props) {
               Complete package
             </Button>
           ) : null}
-          {isOwner && packages.length && !selecting ? (
+          {isOwner && (packages.length || libraryApply) && !selecting ? (
             <Button type="button" variant="secondary" onClick={() => open({ kind: "addPackage" })}>
               <PackagePlus aria-hidden className="size-4" />
-              Add package
+              Add tasks or package
             </Button>
           ) : null}
           {canManage && !selecting ? (
@@ -209,8 +217,18 @@ export function MaintenanceBoard(props: Props) {
               ? "Add the maintenance you want to keep track of, like oil, belts or a preseason check."
               : "The owner hasn't added any maintenance to track yet."}
           </p>
+          {libraryApply ? (
+            <Link
+              href={libraryApply}
+              className={buttonClasses("primary", "md", "mt-4 mr-2")}
+              data-testid="add-from-library"
+            >
+              <PackagePlus aria-hidden className="size-4" />
+              Add tasks from your library
+            </Link>
+          ) : null}
           {canManage ? (
-            <Button type="button" className="mt-4" onClick={() => open({ kind: "add" })}>
+            <Button type="button" className="mt-4" variant={libraryApply ? "secondary" : "primary"} onClick={() => open({ kind: "add" })}>
               <Plus aria-hidden className="size-4" />
               Add to board
             </Button>
@@ -295,9 +313,24 @@ export function MaintenanceBoard(props: Props) {
         ) : null}
       </Sheet>
 
-      <Sheet open={sheet?.kind === "addPackage"} onClose={close} title="Add package" description="Choose a package to apply to this snowmobile. You'll review everything before it's applied.">
+      <Sheet
+        open={sheet?.kind === "addPackage"}
+        onClose={close}
+        title="Add tasks or package"
+        description="Add many tasks at once, with their settings. You choose the tasks and starting points, and review everything before it's added."
+      >
         {sheet?.kind === "addPackage" ? (
           <ul className="divide-y divide-white/10 rounded-xl border border-white/10" data-testid="add-package-list">
+            {libraryApply ? (
+              <li>
+                <Link href={libraryApply} onClick={close} className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 hover:bg-white/5">
+                  <span>
+                    <span className="card-title block">All your tasks</span>
+                    <span className="block text-sm text-muted">With their task defaults</span>
+                  </span>
+                </Link>
+              </li>
+            ) : null}
             {packages.map((p) => (
               <li key={p.id}>
                 <Link
@@ -365,7 +398,7 @@ function ScheduleForm({ sledId, row, current, onDone }: { sledId: string; row: B
   );
 }
 
-function AddForm({ sledId, rows, taskOptions, current, onDone }: Props & { onDone: () => void }) {
+function AddForm({ sledId, rows, taskOptions, current, taskDefaults = {}, onDone }: Props & { onDone: () => void }) {
   const timeZone = useTimeZone();
   const onBoard = new Set(rows.map((r) => r.taskId));
   const available = taskOptions.filter((o) => !onBoard.has(o.id));
@@ -375,6 +408,17 @@ function AddForm({ sledId, rows, taskOptions, current, onDone }: Props & { onDon
     return result;
   }, {});
   const errors = state.fieldErrors ?? {};
+  const [taskId, setTaskId] = useState(state.values?.taskId ?? "");
+  const [newName, setNewName] = useState(state.values?.newTaskName ?? "");
+  // The chosen task's defaults (Migration 24) fill in the schedule; added
+  // unchanged, the item is linked to them so later changes can be synchronized.
+  const defaults = taskId && !newName.trim() ? taskDefaults[taskId] : undefined;
+  const prefill = defaults && isConfigured(defaults) && !state.values ? defaults : null;
+  const existing = taskOptions.map((o) => ({
+    id: o.id,
+    name: o.name,
+    summary: onBoard.has(o.id) ? "Already on this board" : taskDefaults[o.id] && isConfigured(taskDefaults[o.id]) ? templateSummary(taskDefaults[o.id]) : null,
+  }));
 
   return (
     <form action={action} className="space-y-5" noValidate key={state.values ? JSON.stringify(state.values) : "form"}>
@@ -382,7 +426,7 @@ function AddForm({ sledId, rows, taskOptions, current, onDone }: Props & { onDon
       <input type="hidden" name="timeZone" value={timeZone} />
       {state.error ? <Alert tone="error">{state.error}</Alert> : null}
       {available.length ? (
-        <SelectField label="Task" name="taskId" defaultValue={state.values?.taskId ?? ""} error={errors.taskId?.[0]}>
+        <SelectField label="Task" name="taskId" value={taskId} onChange={(e) => setTaskId(e.target.value)} error={errors.taskId?.[0]}>
           <option value="">Choose a task, or type a new one below…</option>
           {available.map((o) => (
             <option key={o.id} value={o.id}>
@@ -397,11 +441,26 @@ function AddForm({ sledId, rows, taskOptions, current, onDone }: Props & { onDon
         name="newTaskName"
         maxLength={120}
         placeholder="e.g. Change chaincase oil"
-        defaultValue={state.values?.newTaskName ?? ""}
+        value={newName}
+        onChange={(e) => setNewName(e.target.value)}
+        autoComplete="off"
         error={errors.newTaskName?.[0] ?? (available.length ? undefined : errors.taskId?.[0])}
       />
-      <ScheduleFields state={state} current={current} />
-      <SubmitButton pendingText="Adding…">Add to board</SubmitButton>
+      <SimilarHint
+        name={newName}
+        existing={existing}
+        onUse={(task) => {
+          setNewName("");
+          if (!onBoard.has(task.id)) setTaskId(task.id);
+        }}
+      />
+      {prefill ? (
+        <p className="rounded-xl bg-black/20 p-3 text-sm" data-testid="defaults-prefilled">
+          Filled in from this task&apos;s defaults. Keep them unchanged to link it to your task defaults, so later changes can be synchronized.
+        </p>
+      ) : null}
+      <ScheduleFields key={prefill ? taskId : "blank"} row={prefill ? rowFromTemplate(prefill) : undefined} state={state} current={current} />
+      <SubmitButton pendingText="Adding…">{newName.trim() && hasSimilar(newName, existing) ? "Create anyway and add" : "Add to board"}</SubmitButton>
     </form>
   );
 }

@@ -1,10 +1,9 @@
 # Trip Checklist: implementation plan (Migrations 22 and 23)
 
-**Status (2026-12-23): hands-on tested; Finish Checklist refinement (F1,
-Migration 23) awaiting approval.** Decisions T1–T11 and Migration 22 were
-approved as recommended on 2026-12-23. Migration 22 is applied to production
-(SQL Editor, 2026-12-23, with the same-owner template check). Migration 23 is
-written and tested locally, not applied. Item 7f in the [development plan](development-plan.md).
+**Status (2026-12-23): complete and live.** Decisions T1–T11, Migration 22
+(with the same-owner template check) and refinement F1 (Finish Checklist,
+Migration 23) were approved, applied and verified in production on
+2026-12-23, hands-on tested, and merged. Item 7f in the [development plan](development-plan.md).
 
 Purpose: reusable packing and preparation checklists for trips, kept in sync
 between the phone, the garage screen and any other device, and completely
@@ -148,8 +147,8 @@ offline use, links to snowmobiles, maintenance or parts.
 | 2 | After approval, you apply Migration 22 in the SQL Editor, as with Migrations 20 and 21. It only adds new tables, so nothing existing changes and the live app is unaffected until the interface ships |
 | 3 | **Built (2026-12-23):** interface on a Vercel preview for hands-on testing (needs Migration 22 applied first) |
 | 4 | **Hands-on tested (2026-12-23).** Refinement F1 (Finish Checklist) requested |
-| 5 | F1 built with Migration 23 on the preview; you apply Migration 23 (preflight, transactional apply, verification) after approval |
-| 6 | Merge after your final approval |
+| 5 | **Done (2026-12-23):** F1 built; Migrations 22 and 23 applied and verified in production (preflight, transactional apply, verification) |
+| 6 | **Done (2026-12-23):** final hands-on approval; merged |
 
 Project 2 (Master Maintenance Templates) starts after Trip Checklist is
 complete, with its own review and plan.

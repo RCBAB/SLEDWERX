@@ -8,7 +8,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(74);
+select plan(79);
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('e1111111-1111-1111-1111-111111111122', 'tc-owner@example.com', now()),
@@ -132,11 +132,22 @@ select throws_ok($$ select copy_checklist(pg_temp.v('tpl'), gen_random_uuid(), '
                  'another user cannot copy it');
 select throws_ok($$ select set_checklist_order(pg_temp.v('tpl'), array[pg_temp.v('tools')], null) $$, 'P0002', null,
                  'another user cannot reorder it');
+-- A direct API request cannot point a checklist at someone else's template,
+-- and the answer is the same as for a template that does not exist.
+select throws_ok($$ insert into checklists (kind, source_template_id) values ('active', pg_temp.v('tpl')) $$,
+                 '23503', 'Template not found.', 'another user cannot start a checklist "from" the owner''s template');
+select throws_ok($$ insert into checklists (kind, source_template_id) values ('active', gen_random_uuid()) $$,
+                 '23503', 'Template not found.', 'a template that does not exist gets the same answer');
+insert into checklists (id, kind) values ('e2222222-0000-0000-0000-000000000001', 'active');
+select throws_ok($$ update checklists set source_template_id = pg_temp.v('tpl') where id = 'e2222222-0000-0000-0000-000000000001' $$,
+                 '23503', 'Template not found.', 'or point an existing checklist at it');
 
 select pg_temp.as_user('e1111111-1111-1111-1111-111111111122');
 select is((select count(*)::int from checklist_items where checklist_id = pg_temp.v('tpl')), 4, 'the other user''s deletes changed nothing');
 select is((select count(*)::int from checklist_items where checklist_id = pg_temp.v('tpl') and checked), 0,
           'the other user''s update changed nothing');
+select is((select count(*)::int from checklists where source_template_id = pg_temp.v('tpl')), 0,
+          'nothing points at the owner''s template');
 
 -- ---------------------------------------------------------------------------
 -- Start an active checklist from the template
@@ -147,6 +158,8 @@ select is(copy_checklist(pg_temp.v('tpl'), pg_temp.v('trip'), 'active', ' Tug Hi
 select results_eq($$ select kind, name, destination, departs_on, source_template_id from checklists where id = pg_temp.v('trip') $$,
                   $$ values ('active'::text, 'Tug Hill'::text, 'Tug Hill, NY'::text, date '2027-01-15', pg_temp.v('tpl')) $$,
                   'with the trip details and the template it came from');
+select throws_ok($$ insert into checklists (kind, source_template_id) values ('active', pg_temp.v('trip')) $$,
+                 '23503', 'Template not found.', 'a checklist can only be "from" a template, not another active checklist');
 select is(pg_temp.contents(pg_temp.v('trip')), pg_temp.contents(pg_temp.v('tpl')),
           'categories, items, notes and order are copied, all unchecked');
 select is((select count(*)::int from checklist_items i join checklist_items s on s.id = i.id

@@ -109,6 +109,7 @@ create index checklist_items_category_idx on public.checklist_items (category_id
 -- -----------------------------------------------------------------------------
 
 -- Checklists: the owner is the signed-in user; owner and kind never change;
+-- a checklist can only be "from" one of its owner's own templates;
 -- at most 200 checklists per owner.
 create function private.tg_checklist_guard()
 returns trigger
@@ -124,14 +125,24 @@ begin
       raise exception 'You have reached the limit of 200 checklists. Remove some you no longer need.'
         using errcode = '54000';
     end if;
-    return new;
+  else
+    if new.owner_id is distinct from old.owner_id then
+      raise exception 'owner_id cannot be changed.' using errcode = '42501';
+    end if;
+    if new.kind is distinct from old.kind then
+      raise exception 'A checklist cannot change between template and active.' using errcode = '42501';
+    end if;
   end if;
 
-  if new.owner_id is distinct from old.owner_id then
-    raise exception 'owner_id cannot be changed.' using errcode = '42501';
-  end if;
-  if new.kind is distinct from old.kind then
-    raise exception 'A checklist cannot change between template and active.' using errcode = '42501';
+  -- The "from" template must be one of the owner's own templates. This runs
+  -- before the foreign key check, so someone else's template and one that does
+  -- not exist get the same answer. (Clearing it, as deleting the template does,
+  -- is always allowed.)
+  if new.source_template_id is not null
+     and (tg_op = 'INSERT' or new.source_template_id is distinct from old.source_template_id)
+     and not exists (select 1 from public.checklists s
+                     where s.id = new.source_template_id and s.owner_id = new.owner_id and s.kind = 'template') then
+    raise exception 'Template not found.' using errcode = '23503';
   end if;
   return new;
 end;

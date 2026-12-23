@@ -1,12 +1,11 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-import { NEEDS_SUPABASE, addSled, hasSupabase, signUp, uniqueEmail } from "./helpers";
+import { NEEDS_SUPABASE, addSled, hasSupabase, signUp, uniqueEmail, currentNavEntry } from "./helpers";
 
 // Parts Fiche, Version 1: external manufacturer catalogs (links only), from
 // the main navigation and from each sled, with year, model and VIN to copy.
 test.skip(!hasSupabase, NEEDS_SUPABASE);
 
-const visible = (locator: Locator) => locator.filter({ visible: true });
 
 test("Parts Fiche: sled sheet with copy, matching catalog, and the standalone page", async ({ page, context, browserName }) => {
   if (browserName === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -53,7 +52,8 @@ test("Parts Fiche: sled sheet with copy, matching catalog, and the standalone pa
   await expect(page.getByTestId("fiche-catalog-arctic-cat")).toBeVisible();
   await expect(page.getByTestId("fiche-catalog-polaris")).toBeVisible();
   await expect(page.getByTestId("fiche-open-polaris")).toHaveAttribute("target", "_blank");
-  await expect(visible(page.getByRole("link", { name: "Parts Fiche" })).first()).toHaveAttribute("aria-current", "page");
+  // The sidebar marks Parts Fiche; on phones, More (Parts Fiche is under it).
+  await expect(currentNavEntry(page)).toHaveText(test.info().project.name === "mobile" ? "More" : "Parts Fiche");
 
   // Opening a catalog leaves SledWerx open: a new tab is requested. The
   // external site itself is not loaded by the test.

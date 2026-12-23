@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { NEEDS_SUPABASE, addSled, hasSupabase, shareSled, signUp, uniqueEmail } from "./helpers";
+import { NEEDS_SUPABASE, addSled, hasSupabase, shareSled, signUp, uniqueEmail, openNavItem } from "./helpers";
 
 // Needs the local Supabase stack with Migration 4.
 test.skip(!hasSupabase, NEEDS_SUPABASE);
@@ -193,7 +193,7 @@ test("task library, packages, and applying a package to a service", async ({ pag
   await signUp(page, uniqueEmail("library"));
   const sledId = await addSled(page, { make: "Arctic Cat", model: "Riot", year: "2023", odometer: "300" });
 
-  await visible(page.getByRole("link", { name: "Tasks & packages" })).first().click();
+  await openNavItem(page, "Tasks & packages");
   await expect(page).toHaveURL(/\/garage\/library$/);
   for (const task of ["Check track tension", "Grease suspension", "Inspect belt"]) {
     await label(page, "New task", true).fill(task);

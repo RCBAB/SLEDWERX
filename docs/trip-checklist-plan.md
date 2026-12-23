@@ -1,8 +1,8 @@
 # Trip Checklist: implementation plan (Migration 22)
 
-**Status (2026-12-23): awaiting approval.** The plan, Migration 22 and its
-database tests are ready for review. Nothing is applied to production and the
-interface is not built yet. Item 7f in the [development plan](development-plan.md).
+**Status (2026-12-23): built; awaiting hands-on testing on the preview.** Decisions
+T1–T11 and Migration 22 were approved as recommended on 2026-12-23. Migration
+22 is applied to production by the owner in the SQL Editor. Item 7f in the [development plan](development-plan.md).
 
 Purpose: reusable packing and preparation checklists for trips, kept in sync
 between the phone, the garage screen and any other device, and completely
@@ -124,9 +124,9 @@ offline use, links to snowmobiles, maintenance or parts.
 
 | Step | Content |
 |---|---|
-| 1 | **Ready (2026-12-23):** plan, Migration 22 and database tests, tested locally and presented for approval |
+| 1 | **Approved (2026-12-23):** plan (T1–T11 as recommended), Migration 22 and database tests |
 | 2 | After approval, you apply Migration 22 in the SQL Editor, as with Migrations 20 and 21. It only adds new tables, so nothing existing changes and the live app is unaffected until the interface ships |
-| 3 | Interface on a Vercel preview for hands-on testing |
+| 3 | **Built (2026-12-23):** interface on a Vercel preview for hands-on testing (needs Migration 22 applied first) |
 | 4 | Merge after your hands-on approval |
 
 Project 2 (Master Maintenance Templates) starts after Trip Checklist is

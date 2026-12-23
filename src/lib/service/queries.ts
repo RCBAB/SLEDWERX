@@ -5,6 +5,7 @@ import type { SledRole } from "@/lib/sleds/constants";
 import { sledIdSchema } from "@/lib/sleds/validation";
 
 import type { ServiceCategory } from "./constants";
+import { isUserPackage } from "./user-packages";
 
 // Every query runs as the signed-in user, so Row Level Security decides what
 // is visible. Nothing here bypasses it.
@@ -238,11 +239,12 @@ export async function listLibraryTasks(userId: string): Promise<LibraryTask[]> {
   return data ?? [];
 }
 
-/** The user's packages with their tasks in order. */
+/** The user's own packages (never the built-in Library) with their tasks in order. */
 export async function listPackages(userId: string): Promise<MaintenancePackage[]> {
   const supabase = await createClient();
   const [packages, items, tasks] = await Promise.all([
-    supabase.from("maintenance_packages").select("id, name, version").eq("owner_id", userId).is("deleted_at", null).order("name"),
+    // "*" rather than named columns: works before and after Migration 24 adds is_library.
+    supabase.from("maintenance_packages").select("*").eq("owner_id", userId).is("deleted_at", null).order("name"),
     supabase
       .from("maintenance_package_tasks")
       .select("id, package_id, task_id, position, version, created_at")
@@ -254,7 +256,7 @@ export async function listPackages(userId: string): Promise<MaintenancePackage[]
   ]);
   if (packages.error || items.error || tasks.error) throw new Error("Could not load your packages.");
   const taskName = new Map((tasks.data ?? []).map((t) => [t.id, t.name]));
-  return (packages.data ?? []).map((p) => ({
+  return (packages.data ?? []).filter(isUserPackage).map((p) => ({
     id: p.id,
     name: p.name,
     version: p.version,

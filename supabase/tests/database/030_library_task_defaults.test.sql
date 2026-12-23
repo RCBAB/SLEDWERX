@@ -10,7 +10,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(54);
+select plan(59);
 
 -- O owner, E editor of O's sled, X another owner.
 insert into auth.users (id, email, email_confirmed_at) values
@@ -96,6 +96,22 @@ select throws_ok($$ update public.maintenance_packages set is_library = true whe
   '42501', null, 'a package cannot be turned into the Library');
 select throws_ok($$ update public.maintenance_package_tasks set deleted_at = now() where id = (pg_temp.item(pg_temp.lib(), 'Belt')).id $$,
   '42501', 'Tasks leave your library only when you delete the task.', 'a Library item cannot be removed on its own');
+-- Direct API requests cannot move a Library item or swap its task (Migration 2's check_links trigger).
+select throws_ok($$ update public.maintenance_package_tasks set package_id = pg_temp.v('named')::uuid
+                    where id = (pg_temp.item(pg_temp.lib(), 'Belt')).id $$,
+  '42501', 'Package items cannot be moved.', 'a Library item cannot be moved to another package');
+select throws_ok($$ update public.maintenance_package_tasks set task_id = pg_temp.task('Spark plugs')
+                    where id = (pg_temp.item(pg_temp.lib(), 'Belt')).id $$,
+  '42501', 'Package items cannot be moved.', 'a Library item''s task cannot be swapped');
+select throws_ok($$ update public.maintenance_package_tasks set task_id = pg_temp.task('Spark plugs'), package_id = pg_temp.v('named')::uuid
+                    where id = (pg_temp.item(pg_temp.lib(), 'Belt')).id $$,
+  '42501', 'Package items cannot be moved.', 'nor both at once');
+select throws_ok($$ insert into public.maintenance_package_tasks (package_id, task_id, position)
+                    values (pg_temp.lib(), pg_temp.task('Belt'), 99) $$,
+  '23505', null, 'the Library cannot hold a task twice');
+select throws_ok($$ insert into public.maintenance_package_tasks (package_id, task_id, position)
+                    values (pg_temp.lib(), pg_temp.task('Studs'), 99) $$,
+  '42501', 'Only tasks from your own library can be added to a package.', 'a snowmobile-only task cannot be put in the Library');
 update public.maintenance_tasks set deleted_at = now() where id = pg_temp.task('Belt');
 select is((select count(*)::int from public.maintenance_package_tasks where package_id = pg_temp.lib() and deleted_at is null),
   3, 'deleting a task removes it from the Library');

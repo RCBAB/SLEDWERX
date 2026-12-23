@@ -222,7 +222,7 @@ export async function taskOptionsForSleds(sleds: { id: string; ownerId: string }
   return options;
 }
 
-export type LibraryTask = { id: string; name: string; version: number };
+export type LibraryTask = { id: string; name: string; version: number; notes?: string | null };
 export type PackageItem = { id: string; taskId: string; name: string; position: number; version: number };
 export type MaintenancePackage = { id: string; name: string; version: number; items: PackageItem[] };
 
@@ -231,7 +231,7 @@ export async function listLibraryTasks(userId: string): Promise<LibraryTask[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("maintenance_tasks")
-    .select("id, name, version")
+    .select("id, name, version, notes")
     .eq("owner_id", userId)
     .is("deleted_at", null)
     .order("name", { ascending: true });
@@ -239,12 +239,30 @@ export async function listLibraryTasks(userId: string): Promise<LibraryTask[]> {
   return data ?? [];
 }
 
-/** The user's own packages (never the built-in Library) with their tasks in order. */
+/**
+ * Shared notes of the given tasks (Item 7g), by task id; tasks without notes
+ * are left out. Read under RLS: whoever sees the board item sees its task.
+ */
+export async function taskNotes(taskIds: string[]): Promise<Record<string, string>> {
+  if (!taskIds.length) return {};
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("maintenance_tasks").select("id, notes").in("id", taskIds).not("notes", "is", null);
+  if (error) return {};
+  return Object.fromEntries((data ?? []).filter((t) => t.notes?.trim()).map((t) => [t.id, t.notes as string]));
+}
+
+/** The user's packages with their tasks in order. */
 export async function listPackages(userId: string): Promise<MaintenancePackage[]> {
   const supabase = await createClient();
   const [packages, items, tasks] = await Promise.all([
-    // "*" rather than named columns: works before and after Migration 24 adds is_library.
-    supabase.from("maintenance_packages").select("*").eq("owner_id", userId).is("deleted_at", null).order("name"),
+    // The built-in Library (Migration 24) is not a package you complete.
+    supabase
+      .from("maintenance_packages")
+      .select("id, name, version")
+      .eq("owner_id", userId)
+      .eq("is_library", false)
+      .is("deleted_at", null)
+      .order("name"),
     supabase
       .from("maintenance_package_tasks")
       .select("id, package_id, task_id, position, version, created_at")

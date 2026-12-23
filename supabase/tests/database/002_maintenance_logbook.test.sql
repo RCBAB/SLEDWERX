@@ -457,7 +457,7 @@ reset role;
 set local request.jwt.claims = '';
 delete from auth.users where id = '51111111-1111-1111-1111-111111111111';
 select is((select count(*)::int from public.maintenance_tasks where owner_id = '51111111-1111-1111-1111-111111111111')
-        + (select count(*)::int from public.maintenance_packages)
+        + (select count(*)::int from public.maintenance_packages where owner_id = '51111111-1111-1111-1111-111111111111')
         + (select count(*)::int from public.sled_readings)
         + (select count(*)::int from public.maintenance_entries)
         + (select count(*)::int from public.maintenance_plans)

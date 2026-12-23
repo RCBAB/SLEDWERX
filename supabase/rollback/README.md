@@ -18,9 +18,31 @@ below call for it, and preferably after talking it through.
 
 ## Order matters
 
-Roll back the newest migration first: Migration 23, then 22, then 21, then 20, then 19, then 18, then 17, then 16, then 15, then 14, then 13, then 12, then 11, then 10, then 9, then 8, then 7, then 6, then 5, then 4, then 3, then 2, then 1. Each
+Roll back the newest migration first: Migration 24, then 23, then 22, then 21, then 20, then 19, then 18, then 17, then 16, then 15, then 14, then 13, then 12, then 11, then 10, then 9, then 8, then 7, then 6, then 5, then 4, then 3, then 2, then 1. Each
 older rollback fails safely (changing nothing) while a newer migration that
 depends on it is still applied.
+
+---
+
+## `20261230090000_rollback.sql` (Migration 24)
+
+Undoes `supabase/migrations/20261230090000_library_task_defaults.sql` (Master
+Maintenance Templates): removes the built-in Library packages and their items
+(the task defaults), the `maintenance_packages.is_library` column, its
+triggers and functions, and restores the package-name rule and Migration 19's
+settings trigger. Every task, package, package setting and board item is
+kept; board items linked to a Library lose only that link.
+
+It refuses while any task has defaults, because they would be lost, unless
+that is confirmed too:
+
+```sql
+set sledwerx.confirm_rollback = '20261230090000';
+set sledwerx.rollback_discard_library_defaults = 'yes';  -- only if tasks have defaults
+-- then run the whole file in the same session.
+```
+
+Tested by `scripts/test-migration-24-rollback.sh` (CI, local stack only).
 
 ---
 

@@ -155,7 +155,7 @@ export function ApplyFlow({
   if (results) {
     return (
       <div className="mt-6 space-y-4" data-testid="apply-done">
-        <Alert tone="success">{pkg.name} applied.</Alert>
+        <Alert tone="success">{pkg.isLibrary ? "Tasks added with their defaults." : `${pkg.name} applied.`}</Alert>
         <ul className="space-y-2">
           {results.map((r) => (
             <li key={r.sledId} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-surface/70 p-4">

@@ -33,8 +33,8 @@ async function Content({ params, searchParams }: Pick<PageProps<"/garage/library
   const returnTo = sled && query.from === "board" ? `/garage/${sled}` : `/garage/library/packages/${pkg.id}`;
   return (
     <>
-      <BackLink href={returnTo}>{query.from === "board" ? "Maintenance board" : pkg.name}</BackLink>
-      <h1 className="mt-3 font-display text-3xl font-extrabold uppercase italic tracking-tight sm:text-4xl">Synchronize {pkg.name}</h1>
+      <BackLink href={returnTo}>{query.from === "board" ? "Maintenance board" : pkg.isLibrary ? "Task defaults" : pkg.name}</BackLink>
+      <h1 className="mt-3 font-display text-3xl font-extrabold uppercase italic tracking-tight sm:text-4xl">{pkg.isLibrary ? "Synchronize task defaults" : `Synchronize ${pkg.name}`}</h1>
       <SyncFlow
         pkg={pkg}
         sleds={sleds}

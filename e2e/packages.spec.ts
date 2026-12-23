@@ -176,10 +176,10 @@ test("set up a package, apply it to two snowmobiles, synchronize, duplicate and 
   page.once("dialog", (d) => d.accept());
   await dialog.getByRole("button", { name: "Remove from board" }).click();
   await expect(boardRow(page, "Grease suspension")).toHaveCount(0);
-  await visible(board(page).getByRole("button", { name: "Add package" })).click();
+  await visible(board(page).getByRole("button", { name: "Add tasks or package" })).click();
   await page.getByTestId("add-package-list").getByRole("link", { name: /Preseason/ }).click();
   await expect(page.getByTestId("apply-flow")).toBeVisible();
-  await page.getByRole("button", { name: "Select none" }).click();
+  await page.getByRole("button", { name: "Deselect all" }).click();
   await page.getByTestId("apply-tasks").getByRole("button", { name: /Grease suspension/ }).click();
   await next(page);
   await next(page, "Review");

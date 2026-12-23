@@ -201,7 +201,9 @@ test("task library, packages, and applying a package to a service", async ({ pag
     await expect(page.getByTestId("library-tasks")).toContainText(task);
   }
   await label(page, "New task", true).fill("check track TENSION");
-  await visible(page.getByRole("button", { name: "Add task" })).click();
+  // Duplicate detection suggests the existing task before saving.
+  await expect(page.getByTestId("similar-tasks")).toContainText("Check track tension");
+  await visible(page.getByRole("button", { name: "Create anyway" })).click();
   await expect(visible(page.getByText("You already have a task with that name."))).toBeVisible();
 
   await label(page, "New package", true).fill("Preseason service");

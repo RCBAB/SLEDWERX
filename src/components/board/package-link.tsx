@@ -11,8 +11,10 @@ import { formatDate } from "@/lib/sleds/format";
  */
 export function packageStatusText(link: PackageLink): { text: string; tone: "ok" | "warn" | "muted" } {
   if (link.status === "package_removed") return { text: "Package removed", tone: "muted" };
-  if (link.status === "not_in_package") return { text: "No longer in the package", tone: "muted" };
-  if (link.outOfDate) return { text: "Package updated since: review in Synchronize", tone: "warn" };
+  if (link.status === "not_in_package") return { text: link.isLibrary ? "No longer in your library" : "No longer in the package", tone: "muted" };
+  if (link.outOfDate) {
+    return { text: link.isLibrary ? "Defaults updated since: review in Synchronize" : "Package updated since: review in Synchronize", tone: "warn" };
+  }
   if (link.customized) return { text: "Changed on this snowmobile", tone: "warn" };
   return { text: "Up to date", tone: "ok" };
 }
@@ -44,7 +46,13 @@ export function PackageLinkPanel({
       <p className="flex flex-wrap items-center gap-x-2">
         <Package aria-hidden className="size-4 shrink-0 text-muted" />
         <span>
-          From package: <span className="font-semibold">{link.packageName ?? "Removed package"}</span>
+          {link.isLibrary ? (
+            <span className="font-semibold">From your task defaults</span>
+          ) : (
+            <>
+              From package: <span className="font-semibold">{link.packageName ?? "Removed package"}</span>
+            </>
+          )}
           {link.syncedAt ? <span className="text-muted"> · synchronized {formatDate(link.syncedAt.slice(0, 10))}</span> : null}
         </span>
       </p>
@@ -62,7 +70,7 @@ export function PackageLinkPanel({
           className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-4 font-semibold hover:bg-white/10"
         >
           <RefreshCw aria-hidden className="size-4" />
-          Synchronize from package
+          {link.isLibrary ? "Synchronize from defaults" : "Synchronize from package"}
         </Link>
       ) : null}
     </div>

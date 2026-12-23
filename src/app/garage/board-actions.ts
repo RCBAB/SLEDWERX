@@ -132,10 +132,18 @@ export async function addToBoard(_prev: BoardActionState, formData: FormData): P
     taskId = task.id;
   }
 
-  const { error: planError } = await supabase.from("maintenance_plans").insert({ sled_id: sledId, task_id: taskId, ...schedule });
-  if (planError) {
-    return { error: planError.code === "23505" ? "That task is already on the board." : sledErrorMessage(planError, "board item"), values: raw };
+  const { data: plan, error: planError } = await supabase
+    .from("maintenance_plans")
+    .insert({ sled_id: sledId, task_id: taskId, ...schedule })
+    .select("id")
+    .single();
+  if (planError || !plan) {
+    return { error: planError?.code === "23505" ? "That task is already on the board." : sledErrorMessage(planError, "board item"), values: raw };
   }
+  // Added with the task's defaults unchanged: link it to them (Migration 24),
+  // so later changes to the defaults can be synchronized. The database checks
+  // ownership and that the settings match; anything else stays unlinked.
+  if (sled.role === "owner") await supabase.rpc("link_board_item_to_library", { p_plan_id: plan.id });
   return done();
 }
 

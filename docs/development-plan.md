@@ -29,7 +29,26 @@ designed and its open decisions settled before any implementation starts.
 | 7f | [Trip Checklist](trip-checklist-plan.md) | **Complete (2026-12-23).** Reusable templates and active trip checklists in a new Trip Checklist section, synced across devices, independent of snowmobiles, maintenance and parts, with Finish Checklist (finish, reopen, finished cards sorted last). Migrations 22 and 23 applied and verified in production; hands-on testing approved and merged |
 | 7g | [Master Maintenance Templates](master-maintenance-templates-plan.md) | **Complete (2026-12-23).** Task defaults: Library tasks with full board settings and optional shared notes, duplicate task suggestions, package inheritance with an item-level preview, copying settings from a board or package, synchronizing defaults to boards, and adding every task to a snowmobile in one step. A compatibility update (PR #60) shipped first; Migration 24 applied and verified in production; hands-on testing approved and merged |
 
-Production context (as of 2026-12-23):
+Production context (as of 2026-12-24):
+- **Official domain: https://mysledwerx.com (2026-12-24).** The owner
+  connected the Name.com domain to Vercel production (DNS and SSL verified),
+  set it as the Supabase Site URL, added it to the Supabase Redirect URLs, and
+  signed in successfully with existing garage data intact. The code now treats
+  mysledwerx.com as the canonical address in production (metadata base URL,
+  canonical links, Open Graph, robots.txt and sitemap; `src/lib/site.ts`),
+  while previews and local builds keep their own addresses and are not
+  crawled. `https://sledwerx.vercel.app` stays available for now (same
+  production deployment, canonical links point to mysledwerx.com). Auth emails
+  use `{{ .SiteURL }}`, so confirmation and password-reset links open on
+  mysledwerx.com. No database change.
+- **Branding (2026-12-23, #62):** official SledWerx artwork extracted from
+  the vector PDF; primary logo, outlined badge, MYSLEDWERX.COM artwork and the
+  snowmobile app icon are live. Visual only.
+- **Next assignments (after weekend testing):** subscriptions, promotional
+  codes and iOS/Android apps. A research and feasibility review (2026-12-24)
+  recommends a staged web-first plan (installable web app, then web
+  subscriptions with entitlements in Supabase, then Capacitor store apps with
+  RevenueCat). Nothing is approved or built; no iOS development has started.
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
   Production only). Migrations 1–24 are applied (20: Parts Inventory;
   21: part conditions, shopping list snowmobiles and installed dates;

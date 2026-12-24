@@ -1,5 +1,9 @@
+import type { Metadata } from "next";
+
 import { ButtonLink } from "@/components/ui/button";
 import { BrandBadge, DomainMark } from "@/components/ui/logo";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default function Home() {
   return (

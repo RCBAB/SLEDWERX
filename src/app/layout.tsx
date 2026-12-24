@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Geist, Geist_Mono } from "next/font/google";
 import { GarageModeRoot } from "@/components/keyboard/garage-mode";
+import { siteUrl } from "@/lib/site";
 
 import "./globals.css";
 
@@ -22,6 +23,9 @@ const display = Barlow_Condensed({
 });
 
 export const metadata: Metadata = {
+  // Absolute URLs in metadata (canonical, Open Graph) use mysledwerx.com in
+  // production and the deployment's own address in previews and locally.
+  metadataBase: siteUrl(),
   title: {
     default: "SledWerx",
     template: "%s | SledWerx",
@@ -31,6 +35,12 @@ export const metadata: Metadata = {
   icons: {
     icon: "/icons/icon.svg",
     apple: "/icons/icon.svg",
+  },
+  openGraph: {
+    type: "website",
+    siteName: "SledWerx",
+    title: "SledWerx",
+    description: "Your Snowmobile Garage.",
   },
   appleWebApp: {
     capable: true,

@@ -188,10 +188,12 @@ Snowmobile photos are stored in the private `sled-photos` Storage bucket created
 Set these once per project under **Authentication**:
 
 1. **URL Configuration**
-   - Site URL: `https://sledwerx.vercel.app`
-   - Redirect URLs: `https://sledwerx.vercel.app/**`, `https://*-sledwerx.vercel.app/**` (preview deployments), `http://localhost:3000/**`
+   - Site URL: `https://mysledwerx.com` (the official domain; email links use it)
+   - Redirect URLs: `https://mysledwerx.com/**`, `https://www.mysledwerx.com/**` (if the www address is connected), `https://sledwerx.vercel.app/**` (kept available for now), `https://*-sledwerx.vercel.app/**` (preview deployments), `http://localhost:3000/**`
 2. **Email Templates** (so email links work across browsers and devices)
    - Confirm signup: link to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/garage`
    - Reset password: link to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery`
+
+Because the templates use `{{ .SiteURL }}`, confirmation and password-reset emails always open on mysledwerx.com, even when the request came from a preview or sledwerx.vercel.app. The app itself builds `emailRedirectTo` from the address the visitor is using, so sign-up and reset requests work on every deployment.
 
 `/auth/confirm` also accepts the default `?code=` links, which work when the link is opened in the same browser that requested it.

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
 
@@ -6,6 +7,9 @@ import { FreeDrawLink } from "@/components/draw/free-draw-link";
 import { BottomNav, SideNav } from "@/components/app/nav";
 import { GarageModeToggle } from "@/components/keyboard/garage-mode";
 import { Logo } from "@/components/ui/logo";
+
+/** Private, signed-in pages: never indexed. */
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default function GarageLayout({ children }: { children: ReactNode }) {
   return (

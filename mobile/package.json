@@ -1,0 +1,20 @@
+{
+  "name": "sledwerx-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SledWerx iOS proof of concept: a Capacitor shell that loads mysledwerx.com. Kept separate from the website's dependencies.",
+  "scripts": {
+    "sync": "cap sync ios"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1",
+    "typescript": "5.9.3"
+  }
+}

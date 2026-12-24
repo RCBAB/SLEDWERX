@@ -28,7 +28,7 @@ designed and its open decisions settled before any implementation starts.
 | 7e | [Free Draw (Garage Mode)](free-draw-plan.md) | **Complete (2026-12-10).** A drawing board for kids in Garage Mode: pencil, marker, highlighter, eraser, fill, shapes, stamps, undo/redo, backgrounds, one-touch Save, an on-device gallery, PNG download. Drawings are stored only in this browser (IndexedDB); no database change, no cloud storage, no dependencies. Hands-on testing approved and merged |
 | 7f | [Trip Checklist](trip-checklist-plan.md) | **Complete (2026-12-23).** Reusable templates and active trip checklists in a new Trip Checklist section, synced across devices, independent of snowmobiles, maintenance and parts, with Finish Checklist (finish, reopen, finished cards sorted last). Migrations 22 and 23 applied and verified in production; hands-on testing approved and merged |
 | 7g | [Master Maintenance Templates](master-maintenance-templates-plan.md) | **Complete (2026-12-23).** Task defaults: Library tasks with full board settings and optional shared notes, duplicate task suggestions, package inheritance with an item-level preview, copying settings from a board or package, synchronizing defaults to boards, and adding every task to a snowmobile in one step. A compatibility update (PR #60) shipped first; Migration 24 applied and verified in production; hands-on testing approved and merged |
-| 9 | [Mobile applications (iOS first)](#9-mobile-applications-ios-first) | **Approved direction (2026-12-24); not started.** Preparing the iOS application is the next approved development direction. Research and planning only: no implementation until the owner approves the first mobile development assignment |
+| 9 | [Mobile applications (iOS first)](#9-mobile-applications-ios-first) | **iOS proof of concept in progress (approved 2026-12-24).** A Capacitor shell that loads mysledwerx.com, strictly as a proof of concept, built in Codemagic for internal TestFlight testing on a draft branch; see [ios-proof-of-concept.md](ios-proof-of-concept.md). No website, database or Supabase changes. Other mobile assignments not started |
 
 Production context (as of 2026-12-24):
 - **Official domain: https://mysledwerx.com (2026-12-24).** The owner
@@ -1164,13 +1164,45 @@ stage, and no payments or subscription provider at launch.
 - Promotional codes for lifetime access, temporary free access, percentage
   discounts and fixed-dollar discounts.
 
-### Candidate assignments (proposed order, none approved)
+### First assignment: iOS proof of concept (approved 2026-12-24)
+
+Details, owner setup and the test script: [ios-proof-of-concept.md](ios-proof-of-concept.md).
+
+Decisions approved by the owner on 2026-12-24:
+
+1. **Capacitor remote-URL loading** (`server.url` to mysledwerx.com),
+   strictly for the proof of concept. Capacitor documents it as not
+   intended for production and App Store approval is uncertain; the
+   production architecture is chosen after the proof of concept, with a
+   sizing of the bundled alternative.
+2. **Individual Apple Developer membership** under the owner's legal name;
+   converting to an organization later is possible through Apple.
+3. **Three-stage testing** without production deployments: the unchanged
+   site, then fixes inside the app shell, then (only if unavoidable) website
+   changes on a branch preview.
+4. **A dedicated test account**, never the owner's primary account.
+5. **Codemagic cloud builds** on the free allowance (the owner has no Mac
+   that runs Xcode 26).
+6. App name SledWerx, bundle ID `com.mysledwerx.app`, iPhone and iPad,
+   future Android compatibility, official vector branding, persistent login,
+   existing functionality and photo uploads, clear no-internet handling.
+7. Minimal native plugins, the native bridge limited to trusted content,
+   and no credentials or bypass secrets in the app. **Internal TestFlight
+   only**; external TestFlight and App Store submission need separate
+   approval. No payments, subscriptions, push notifications or offline use.
+
+Status: the shell, icons, offline screen and Codemagic workflow are on
+branch `claude/project-thread-wgz9ut` (draft PR). Next: the owner's Apple
+Developer and Codemagic setup, the first TestFlight build, and the test
+script.
+
+### Candidate assignments (proposed order, after the proof of concept)
 
 Proposals only, to be planned and approved one at a time. The first is
 expected to be the iOS proof of concept, since its findings decide the
 architecture for the rest.
 
-1. **iOS proof of concept (Capacitor):** wrap the existing app, confirm
+1. **iOS proof of concept (Capacitor), approved and in progress:** wrap the existing app, confirm
    sign-in persists across app restarts, check Garage Mode, photos and file
    downloads in the iOS shell, and report what Apple review would require.
 2. **Six-digit email codes** for verification and password recovery.

@@ -1,0 +1,61 @@
+# Codemagic cloud builds for the SledWerx iOS proof of concept.
+#
+# Builds the Capacitor shell in mobile/ on a cloud Mac, signs it with the
+# owner's Apple developer account and uploads it to App Store Connect for
+# INTERNAL TestFlight testing only. External TestFlight and App Store
+# submission need separate approval and are not configured here.
+#
+# Started by hand from the Codemagic dashboard (no automatic triggers), so
+# builds only use free minutes when someone asks for one.
+#
+# No credentials live in this file. Signing uses the App Store Connect API
+# key stored in Codemagic as the integration named below, and the
+# distribution certificate stored in Codemagic's code signing identities.
+# Setup steps: docs/ios-proof-of-concept.md.
+workflows:
+  ios-poc-testflight:
+    name: iOS proof of concept to TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    integrations:
+      app_store_connect: SledWerx App Store Connect
+    environment:
+      node: latest
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.mysledwerx.app
+    scripts:
+      - name: Check tool versions
+        script: |
+          node --version
+          xcodebuild -version
+      - name: Install the mobile shell's dependencies
+        script: |
+          cd mobile
+          npm ci
+      - name: Sync the Capacitor iOS project
+        script: |
+          cd mobile
+          npx cap sync ios
+      - name: Apply signing profiles
+        script: xcode-project use-profiles
+      - name: Set the build number
+        # Codemagic's build counter, so every upload has a new build number.
+        script: |
+          sed -i '' -E "s/CURRENT_PROJECT_VERSION = [0-9]+;/CURRENT_PROJECT_VERSION = $BUILD_NUMBER;/" \
+            mobile/ios/App/App.xcodeproj/project.pbxproj
+      - name: Build the signed app
+        script: |
+          xcode-project build-ipa \
+            --project "mobile/ios/App/App.xcodeproj" \
+            --scheme "App"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Internal testers only. Submitting to external testers starts
+        # Apple's Beta App Review and needs the owner's separate approval.
+        submit_to_testflight: false

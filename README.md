@@ -2,16 +2,16 @@
 
 **Your Snowmobile Garage.** SledWerx is a snowmobile garage and maintenance management application.
 
-> Status: project foundation only. The app currently shows a placeholder homepage. Authentication, database access, and maintenance features have not been built yet.
+> Status: live at [mysledwerx.com](https://mysledwerx.com). Garage, maintenance, suspension, parts inventory, trip checklist and Garage Mode features are in production. The next approved direction is preparing the iOS app (then Android) for the App Store and Google Play; implementation has not started. See [docs/development-plan.md](docs/development-plan.md) for status and the roadmap.
 
 ## Tech stack
 
 - [Next.js](https://nextjs.org) (App Router) with TypeScript
 - [Tailwind CSS](https://tailwindcss.com) v4
 - ESLint (`eslint-config-next`)
-- [Supabase](https://supabase.com) for auth, PostgreSQL, and storage (clients configured with `@supabase/ssr`; schema built in staged migrations; no auth screens yet)
-- [Vercel](https://vercel.com) for hosting (not deployed yet)
-- Progressive Web App support (a web app manifest is in place; offline/service worker support comes later)
+- [Supabase](https://supabase.com) for auth, PostgreSQL, and storage (clients configured with `@supabase/ssr`; schema built in staged migrations)
+- [Vercel](https://vercel.com) for hosting (production at https://mysledwerx.com)
+- A web app manifest is in place. The app requires an internet connection; offline support is not planned
 
 ## Prerequisites
 

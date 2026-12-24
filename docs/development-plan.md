@@ -28,6 +28,7 @@ designed and its open decisions settled before any implementation starts.
 | 7e | [Free Draw (Garage Mode)](free-draw-plan.md) | **Complete (2026-12-10).** A drawing board for kids in Garage Mode: pencil, marker, highlighter, eraser, fill, shapes, stamps, undo/redo, backgrounds, one-touch Save, an on-device gallery, PNG download. Drawings are stored only in this browser (IndexedDB); no database change, no cloud storage, no dependencies. Hands-on testing approved and merged |
 | 7f | [Trip Checklist](trip-checklist-plan.md) | **Complete (2026-12-23).** Reusable templates and active trip checklists in a new Trip Checklist section, synced across devices, independent of snowmobiles, maintenance and parts, with Finish Checklist (finish, reopen, finished cards sorted last). Migrations 22 and 23 applied and verified in production; hands-on testing approved and merged |
 | 7g | [Master Maintenance Templates](master-maintenance-templates-plan.md) | **Complete (2026-12-23).** Task defaults: Library tasks with full board settings and optional shared notes, duplicate task suggestions, package inheritance with an item-level preview, copying settings from a board or package, synchronizing defaults to boards, and adding every task to a snowmobile in one step. A compatibility update (PR #60) shipped first; Migration 24 applied and verified in production; hands-on testing approved and merged |
+| 9 | [Mobile applications (iOS first)](#9-mobile-applications-ios-first) | **Approved direction (2026-12-24); not started.** Preparing the iOS application is the next approved development direction. Research and planning only: no implementation until the owner approves the first mobile development assignment |
 
 Production context (as of 2026-12-24):
 - **Official domain: https://mysledwerx.com (2026-12-24).** The owner
@@ -44,11 +45,17 @@ Production context (as of 2026-12-24):
 - **Branding (2026-12-23, #62):** official SledWerx artwork extracted from
   the vector PDF; primary logo, outlined badge, MYSLEDWERX.COM artwork and the
   snowmobile app icon are live. Visual only.
-- **Next assignments (after weekend testing):** subscriptions, promotional
-  codes and iOS/Android apps. A research and feasibility review (2026-12-24)
-  recommends a staged web-first plan (installable web app, then web
-  subscriptions with entitlements in Supabase, then Capacitor store apps with
-  RevenueCat). Nothing is approved or built; no iOS development has started.
+- **Next approved development direction (2026-12-24): preparing the iOS
+  application**, then Android, for real App Store and Google Play
+  distribution (see [item 9](#9-mobile-applications-ios-first)). Nothing is
+  built and no iOS development has started; implementation waits for the
+  owner's approval of the first mobile development assignment. The feature
+  development freeze stays in place for unrelated features. This replaces
+  the earlier feasibility review's staged web-first plan (installable web app
+  with offline support and push, then web subscriptions, then store apps
+  with RevenueCat): the app needs an internet connection, has no offline
+  mode and no push notifications initially, and launches free and
+  invitation-only with no payments.
 - Measurement photo uploads are live (`SUSPENSION_PHOTO_UPLOADS=on`,
   Production only). Migrations 1–24 are applied (20: Parts Inventory;
   21: part conditions, shopping list snowmobiles and installed dates;
@@ -79,6 +86,8 @@ actual use. Item 7 (sharing) is on hold.
 - Master Maintenance Templates (item 7g): complete and live (2026-12-23),
   in real-world user testing. No further assignment is active; deferred
   enhancements stay on hold until that feedback.
+- Mobile applications (item 9, 2026-12-24): approved direction, iOS first.
+  Planning only until the first mobile development assignment is approved.
 - Free Draw (item 7e): complete and live (2026-12-10). Quick Part Number
   Lookup and Barcode/QR Scanning (research on branch
   `claude/lookup-scan-research-1796849735`) are paused until their
@@ -1093,4 +1102,87 @@ After the sharing screens, each planned and approved separately:
   (`docs/cleanup-release-runbook.md`).
 - **Restoring removed suspension photos in the app** (deferred at an
   earlier checkpoint; they stay in Recently Deleted for 30 days).
+- **On hold (2026-12-24):** garage sharing (item 7), barcode and QR
+  scanning, Quick Part Number Lookup, native Parts Fiche (OEM) integration
+  and the other deferred enhancements stay on hold until the owner lifts the
+  feature freeze for them.
 
+## 9. Mobile applications (iOS first)
+
+**Approved direction 2026-12-24. Not started.** Preparing the iOS
+application is the next approved development direction. Research and
+planning are allowed; **no implementation (app code, dependencies, database
+or production changes) begins until the owner approves the first mobile
+development assignment.** Each assignment is planned, its open decisions
+settled, and approved separately, one at a time.
+
+This direction supersedes the mobile and subscription notes from the
+2026-12-24 research and feasibility review where they differ: no offline
+support, no push notifications initially, no web-first installable-app
+stage, and no payments or subscription provider at launch.
+
+### Approved direction
+
+- **iOS first, then Android**, targeting actual Apple App Store and Google
+  Play Store distribution.
+- **Investigate Capacitor** to reuse the existing Next.js application, and
+  build an **early iOS proof of concept** before committing to any major
+  architectural change.
+- One primary codebase and one Supabase database; reuse existing
+  functionality rather than rebuilding it; avoid unnecessary dependencies,
+  infrastructure and recurring costs.
+- **mysledwerx.com** is the official production domain.
+- Preserve existing functionality and the official vector branding.
+- **Persistent login is essential**: users should not need to sign in every
+  time they open the app.
+- Keep **email and password** authentication.
+- **Six-digit email codes** for email verification and password recovery
+  (today both use emailed links through `/auth/confirm`).
+- **Account deletion** and the applicable privacy requirements (App Store
+  and Google Play rules, privacy policy).
+- **Internet connection required.** No offline functionality.
+- **No push notifications** initially.
+- The permanent acceptance requirements still apply: complete touchscreen
+  operation and readability from a distance in Garage Mode.
+
+### Initial launch
+
+- Operates under the owner's personal name (individual developer accounts).
+- **Invitation-only** account registration (today sign-up is open to
+  anyone with an email address).
+- Every invited member receives **free lifetime access**.
+- **Admin-managed lifetime invitation codes** with redemption limits and
+  optional expiration.
+- **No credit cards, payment processing or paid subscriptions** initially.
+
+### Future commercial launch (deferred, not planned yet)
+
+- $4.99 per month or $29.99 per year, with all standard features included.
+- 30-day free trial without a credit card.
+- Read-only access after a subscription expires.
+- Founding members keep their lifetime access.
+- Promotional codes for lifetime access, temporary free access, percentage
+  discounts and fixed-dollar discounts.
+
+### Candidate assignments (proposed order, none approved)
+
+Proposals only, to be planned and approved one at a time. The first is
+expected to be the iOS proof of concept, since its findings decide the
+architecture for the rest.
+
+1. **iOS proof of concept (Capacitor):** wrap the existing app, confirm
+   sign-in persists across app restarts, check Garage Mode, photos and file
+   downloads in the iOS shell, and report what Apple review would require.
+2. **Six-digit email codes** for verification and password recovery.
+3. **Invitation-only registration** with admin-managed lifetime invitation
+   codes (a database migration, with verification and rollback).
+4. **Account deletion** and privacy requirements.
+5. **App Store submission** under the owner's name, then **Android**.
+
+### Manual steps for the owner (when the assignments start)
+
+- Apple Developer Program and Google Play Console accounts under the
+  owner's personal name (each has a fee).
+- A Mac with Xcode, or a hosted macOS build service, for iOS builds.
+- Supabase email template changes for six-digit codes.
+- Privacy policy and support pages on mysledwerx.com.

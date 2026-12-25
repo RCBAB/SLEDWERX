@@ -98,7 +98,7 @@ Each step is given in the project thread when the previous one is done.
    (personal account, free plan) and add the SLEDWERX repository only.
 7. **Connect the key in Codemagic.** Personal account settings,
    Integrations, Developer Portal, Manage keys: add the key with the name
-   **SledWerx App Store Connect** (exactly, it is referenced by
+   **SledWerx Codemagic** (exactly, it is referenced by
    `codemagic.yaml`), the Issuer ID, Key ID and `.p8` file.
 8. **Signing certificate.** Codemagic, Code signing identities, iOS
    certificates: Generate certificate (Apple Distribution) using that key.

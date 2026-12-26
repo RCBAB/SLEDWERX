@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     "src/lib/supabase/database.types.ts",
     "playwright-report/**",
     "test-results/**",
+    // iOS proof of concept: its own package, not part of the website.
+    "mobile/**",
   ]),
 ]);
 

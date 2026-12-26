@@ -1,5 +1,7 @@
-# Codemagic cloud builds for the SledWerx iOS proof of concept.
+# Codemagic cloud builds for the SledWerx iOS and Android proofs of concept.
+# Both workflows build the same Capacitor shell in mobile/.
 #
+# iOS workflow:
 # Builds the Capacitor shell in mobile/ on a cloud Mac, signs it with the
 # owner's Apple developer account and uploads it to App Store Connect for
 # INTERNAL TestFlight testing only. External TestFlight and App Store
@@ -59,3 +61,46 @@ workflows:
         # Internal testers only. Submitting to external testers starts
         # Apple's Beta App Review and needs the owner's separate approval.
         submit_to_testflight: false
+
+  # Android: builds a signed Android App Bundle (.aab) for Google Play
+  # INTERNAL testing only. Nothing is uploaded automatically: the owner
+  # downloads the .aab from the build's artifacts and uploads it in Play
+  # Console. Closed, open and production testing need separate approval.
+  #
+  # Runs on the same Mac mini M2 as iOS so it uses the account's free macOS
+  # minutes (Linux machines have no free minutes on Codemagic).
+  #
+  # Signing uses the upload key stored in Codemagic under Code signing
+  # identities > Android keystores with the reference name below. Google Play
+  # App Signing holds the key that signs the installed app.
+  # Setup steps: docs/android-proof-of-concept.md.
+  android-poc-internal:
+    name: Android proof of concept for Play internal testing
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      node: latest
+      java: 21
+      android_signing:
+        - SledWerx Android Upload
+    scripts:
+      - name: Check tool versions
+        script: |
+          node --version
+          java -version
+      - name: Install the mobile shell's dependencies
+        script: |
+          cd mobile
+          npm ci
+      - name: Sync the Capacitor Android project
+        script: |
+          cd mobile
+          npx cap sync android
+      - name: Build the signed App Bundle
+        # The version code comes from Codemagic's build counter
+        # (BUILD_NUMBER, read in mobile/android/app/build.gradle).
+        script: |
+          cd mobile/android
+          ./gradlew bundleRelease
+    artifacts:
+      - mobile/android/app/build/outputs/bundle/release/*.aab

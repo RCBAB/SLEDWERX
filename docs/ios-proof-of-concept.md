@@ -28,6 +28,7 @@ mobile/                      # Separate package: not part of the website build
 └── ios/App/                 # Xcode project (Swift Package Manager)
     ├── App/Info.plist       # Permissions, app-bound domains, dark appearance
     └── App/Assets.xcassets  # App icon and launch screen from the official artwork
+mobile/assets/               # Approved app icon (SVG source and 1024 × 1024 PNG), shared with Android
 codemagic.yaml               # Cloud build, signing and TestFlight upload
 ```
 
@@ -67,6 +68,7 @@ codemagic.yaml               # Cloud build, signing and TestFlight upload
 | Bundle ID | `com.mysledwerx.app` |
 | Devices | iPhone and iPad, all orientations on iPad |
 | Minimum iOS | 16 |
+| App icon | Approved 2026-12-26: solid black, white SLED above red WERX, red, orange and white stripes beneath; the original logo paths and colors, rearranged only (`mobile/assets/app-icon.svg`). From Version 1.0, Build 2 |
 | Appearance | Dark, light status bar text, `#0b0d10` background |
 | Safe areas | Content kept clear of the notch, Dynamic Island and home bar by the shell (`contentInset: automatic`), with no website change |
 | Camera and photos | Permission messages for camera, photo library and saving to Photos; uploads use the website's existing photo pickers |

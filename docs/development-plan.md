@@ -28,7 +28,7 @@ designed and its open decisions settled before any implementation starts.
 | 7e | [Free Draw (Garage Mode)](free-draw-plan.md) | **Complete (2026-12-10).** A drawing board for kids in Garage Mode: pencil, marker, highlighter, eraser, fill, shapes, stamps, undo/redo, backgrounds, one-touch Save, an on-device gallery, PNG download. Drawings are stored only in this browser (IndexedDB); no database change, no cloud storage, no dependencies. Hands-on testing approved and merged |
 | 7f | [Trip Checklist](trip-checklist-plan.md) | **Complete (2026-12-23).** Reusable templates and active trip checklists in a new Trip Checklist section, synced across devices, independent of snowmobiles, maintenance and parts, with Finish Checklist (finish, reopen, finished cards sorted last). Migrations 22 and 23 applied and verified in production; hands-on testing approved and merged |
 | 7g | [Master Maintenance Templates](master-maintenance-templates-plan.md) | **Complete (2026-12-23).** Task defaults: Library tasks with full board settings and optional shared notes, duplicate task suggestions, package inheritance with an item-level preview, copying settings from a board or package, synchronizing defaults to boards, and adding every task to a snowmobile in one step. A compatibility update (PR #60) shipped first; Migration 24 applied and verified in production; hands-on testing approved and merged |
-| 9 | [Mobile applications (iOS first)](#9-mobile-applications-ios-first) | **iOS proof of concept in progress (approved 2026-12-24).** A Capacitor shell that loads mysledwerx.com, strictly as a proof of concept, built in Codemagic for internal TestFlight testing on a draft branch; see [ios-proof-of-concept.md](ios-proof-of-concept.md). No website, database or Supabase changes. Other mobile assignments not started |
+| 9 | [Mobile applications (iOS first)](#9-mobile-applications-ios-first) | **iOS proof of concept in progress (approved 2026-12-24).** A Capacitor shell that loads mysledwerx.com, strictly as a proof of concept, built in Codemagic for internal TestFlight testing on a draft branch; see [ios-proof-of-concept.md](ios-proof-of-concept.md). **Android proof of concept in progress (approved 2026-12-26)**: the same shell for Google Play internal testing, on a separate draft branch; see [android-proof-of-concept.md](android-proof-of-concept.md). No website, database or Supabase changes. Other mobile assignments not started |
 
 Production context (as of 2026-12-24):
 - **Official domain: https://mysledwerx.com (2026-12-24).** The owner
@@ -1195,6 +1195,33 @@ Status: the shell, icons, offline screen and Codemagic workflow are on
 branch `claude/project-thread-wgz9ut` (draft PR). Next: the owner's Apple
 Developer and Codemagic setup, the first TestFlight build, and the test
 script.
+
+### Second assignment: Android proof of concept (approved 2026-12-26)
+
+Details, owner setup and the test script: [android-proof-of-concept.md](android-proof-of-concept.md).
+
+Decisions approved by the owner on 2026-12-26:
+
+1. **Codemagic builds on the Mac mini M2**, sharing the account's 250 free
+   macOS minutes a month with iOS (Linux has no free minutes).
+2. **Manual upload** of the signed App Bundle to Google Play internal
+   testing (no service account).
+3. **The owner creates the upload key** on their own computer and stores it
+   only in Codemagic; Google Play App Signing holds the app signing key.
+4. **A separate branch and draft pull request** built on the iOS branch,
+   with both apps in the same `mobile/` project; iOS unchanged.
+5. **Device verification on the tester's phone**, borrowed briefly.
+6. Same app ID `com.mysledwerx.app`, official branding, mysledwerx.com and
+   the existing Supabase database, persistent login, phones and tablets.
+   **Internal testing only**; closed, open and production testing need
+   separate approval. No payments, subscriptions, offline use, push
+   notifications or added paid services. Only new cost: the $25 Google Play
+   registration.
+
+Status: the Android project, icons, launch screen and Codemagic workflow are
+on branch `claude/project-thread-ahd3ia` (draft PR). Next: the owner's
+Google Play registration and upload key, the first build and the tester's
+test script.
 
 ### Candidate assignments (proposed order, after the proof of concept)
 

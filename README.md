@@ -2,7 +2,7 @@
 
 **Your Snowmobile Garage.** SledWerx is a snowmobile garage and maintenance management application.
 
-> Status: live at [mysledwerx.com](https://mysledwerx.com). Garage, maintenance, suspension, parts inventory, trip checklist and Garage Mode features are in production. The next approved direction is preparing the iOS app (then Android) for the App Store and Google Play; an iOS proof of concept is in progress (see [docs/ios-proof-of-concept.md](docs/ios-proof-of-concept.md)). See [docs/development-plan.md](docs/development-plan.md) for status and the roadmap.
+> Status: live at [mysledwerx.com](https://mysledwerx.com). Garage, maintenance, suspension, parts inventory, trip checklist and Garage Mode features are in production. The next approved direction is preparing the iOS app (then Android) for the App Store and Google Play; iOS and Android proofs of concept are in progress (see [docs/ios-proof-of-concept.md](docs/ios-proof-of-concept.md) and [docs/android-proof-of-concept.md](docs/android-proof-of-concept.md)). See [docs/development-plan.md](docs/development-plan.md) for status and the roadmap.
 
 ## Tech stack
 
@@ -101,6 +101,7 @@ Vercel detects Next.js and runs `npm run build`; no extra configuration is neede
 .
 ├── .github/workflows/      # CI (lint, typecheck, unit, build, database and browser tests)
 ├── docs/
+│   ├── android-proof-of-concept.md # Android app proof of concept: setup, signing, test script
 │   ├── database.md         # Data model, permissions, migration workflow
 │   ├── ios-proof-of-concept.md # iOS app proof of concept: Capacitor shell, setup, test script
 │   ├── suspension-tuning.md # Suspension Quick Tune (Phase 6.2): Trail configurations, skis/carbides, evaluations, photo flag
@@ -132,8 +133,8 @@ Vercel detects Next.js and runs `npm run build`; no extra configuration is neede
 │   ├── rollback/           # Manual-only rollback scripts (never run by CLI or CI)
 │   └── tests/              # pgTAP database tests
 ├── e2e/                    # Playwright browser tests
-├── mobile/                 # iOS proof of concept (Capacitor shell, separate package)
-├── codemagic.yaml          # Cloud iOS builds for internal TestFlight
+├── mobile/                 # iOS and Android proofs of concept (Capacitor shell, separate package)
+├── codemagic.yaml          # Cloud builds: iOS for internal TestFlight, Android for Play internal testing
 ├── .env.example            # Template for local environment variables
 ├── eslint.config.mjs
 ├── next.config.ts
